@@ -40,6 +40,21 @@ Copy-Item -LiteralPath $openMp.FullName -Destination $output -Force
 
 $toolsDirectory = New-Item -Path (Join-Path $output 'FFmpeg') -ItemType Directory -Force
 Copy-Item -LiteralPath $FFmpegPath, $probe -Destination $toolsDirectory.FullName -Force
+$notices = New-Item -Path (Join-Path $output 'Licenses') -ItemType Directory -Force
+Get-ChildItem -LiteralPath (Join-Path $projectRoot 'licenses') -File | Copy-Item -Destination $notices.FullName -Force
+$dotnetDirectory = Split-Path (Get-Command dotnet.exe).Source
+foreach ($name in 'LICENSE.txt', 'ThirdPartyNotices.txt') {
+    Copy-Item -LiteralPath (Join-Path $dotnetDirectory $name) -Destination (Join-Path $notices.FullName "DotNet-$name") -Force
+}
+$assets = Get-Content -Raw -LiteralPath (Join-Path $projectRoot 'src/App/obj/project.assets.json') | ConvertFrom-Json
+foreach ($packageName in 'Whisper.net', 'Microsoft.WindowsAppSDK') {
+    $package = $assets.libraries.PSObject.Properties | Where-Object Name -like "$packageName/*" | Select-Object -First 1
+    $folder = $assets.packageFolders.PSObject.Properties.Name |
+        ForEach-Object { Join-Path $_ $package.Value.path } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.BaseName -in 'LICENSE','NOTICE' } |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $notices.FullName "$packageName-$($_.BaseName).txt") -Force }
+}
+& $FFmpegPath -version | Set-Content -LiteralPath (Join-Path $notices.FullName 'FFmpeg-build.txt') -Encoding utf8
 if (Test-Path -LiteralPath $ModelPath -PathType Leaf) {
     $modelsDirectory = New-Item -Path (Join-Path $output 'Models') -ItemType Directory -Force
     Copy-Item -LiteralPath $ModelPath -Destination (Join-Path $modelsDirectory.FullName 'ggml-small-q5_1.bin') -Force
