@@ -49,6 +49,10 @@ var progress = new ObservedProgress();
 var segments = new List<SpeechSegment>();
 await foreach (var segment in files.TranscribeAsync(args[0], new SpeechOptions(), progress))
 {
+    if (progress.Updates.Count == 0 || progress.Updates[^1].Processed < segment.End)
+    {
+        throw new InvalidOperationException("Progress must cover each displayed subtitle cue.");
+    }
     Console.WriteLine($"[{segment.Start:g}–{segment.End:g}] {segment.Text}");
     segments.Add(segment);
 }

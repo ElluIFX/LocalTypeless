@@ -31,8 +31,7 @@ public sealed class WhisperSpeechRecognizer(SpeechModelStore models, bool prefer
             {
                 var startOffset = TimeSpan.FromSeconds((double)offset / SampleRate);
                 var duration = TimeSpan.FromSeconds((double)count / SampleRate);
-                var segments = await DecodeWindowAsync(samples, options, cancellationToken).ConfigureAwait(false);
-                foreach (var segment in segments)
+                await foreach (var segment in DecodeWindowAsync(samples, options, cancellationToken).ConfigureAwait(false))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var start = segment.Start < TimeSpan.Zero ? TimeSpan.Zero : segment.Start;
@@ -47,8 +46,8 @@ public sealed class WhisperSpeechRecognizer(SpeechModelStore models, bool prefer
         }
     }
 
-    private async Task<List<SpeechSegment>> DecodeWindowAsync(
-        ReadOnlyMemory<float> samples, SpeechOptions options, CancellationToken cancellationToken)
+    private async IAsyncEnumerable<SpeechSegment> DecodeWindowAsync(
+        ReadOnlyMemory<float> samples, SpeechOptions options, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await _decodeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -74,16 +73,14 @@ public sealed class WhisperSpeechRecognizer(SpeechModelStore models, bool prefer
             }
 
             await using var processor = builder.Build();
-            var segments = new List<SpeechSegment>();
             await foreach (var segment in processor.ProcessAsync(samples, cancellationToken).ConfigureAwait(false))
             {
                 if (!string.IsNullOrWhiteSpace(segment.Text))
                 {
-                    segments.Add(new SpeechSegment(segment.Start, segment.End, segment.Text.Trim()));
+                    yield return new SpeechSegment(segment.Start, segment.End, segment.Text.Trim());
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
-            return segments;
         }
         finally
         {

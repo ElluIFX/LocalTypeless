@@ -79,6 +79,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
                     var end = segment.End > chunkDuration ? chunkDuration : segment.End;
                     if (end > start)
                     {
+                        progress?.Report(new TranscriptionProgress(end + offset, duration));
                         yield return new SpeechSegment(start + offset, end + offset, segment.Text);
                     }
                 }
