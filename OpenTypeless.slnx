@@ -1,12 +1,12 @@
 <Solution>
-  <Folder Name="/src/" />
-  <Folder Name="/src/App/">
+  <Folder Name="/src/">
     <Project Path="src/App/OpenTypeless.csproj" />
-  </Folder>
-  <Folder Name="/src/Core/">
     <Project Path="src/Core/OpenTypeless.Core.csproj" />
-  </Folder>
-  <Folder Name="/src/Speech/">
     <Project Path="src/Speech/OpenTypeless.Speech.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CoreChecks/CoreChecks.csproj" />
+    <Project Path="tests/DesktopChecks/OpenTypeless.DesktopChecks.csproj" />
+    <Project Path="tests/SpeechChecks/SpeechChecks.csproj" />
   </Folder>
 </Solution>
