@@ -1,0 +1,85 @@
+using System.Net;
+using System.Text.Json;
+using OpenTypeless.Core;
+
+string directory = Path.Combine(Path.GetTempPath(), "OpenTypeless.CoreChecks", Guid.NewGuid().ToString("N"));
+var store = new SettingsStore(directory);
+AppSettings initial = store.Load();
+Require(!initial.PolishEnabled && !initial.DefaultRoleEnabled && initial.Roles.Count == 3, "Initial raw dictation");
+ProviderSettings openAi = new() { Name = "OpenAI fixture", BaseUrl = "https://example.test/proxy/v1/" };
+ProviderSettings anthropic = openAi with { Id = Guid.NewGuid(), Name = "Anthropic fixture", Protocol = ProviderProtocol.Anthropic };
+RoleSettings polish = initial.Roles.Single(role => role.Kind == RoleKind.Polish) with { ProviderId = openAi.Id, Model = "demo" };
+RoleSettings shortRole = new() { Name = "Short", TriggerPrefix = "翻译", ProviderId = anthropic.Id, Model = "demo" };
+RoleSettings longRole = shortRole with { Id = Guid.NewGuid(), TriggerPrefix = "翻译一下", Prompt = "{{input}} + {{selection}}" };
+AppSettings settings = initial with
+{
+    Roles = [polish, shortRole, longRole],
+    Providers = [openAi, anthropic],
+    PolishEnabled = true,
+    Vocabulary = [new("凯瑟", "Kaiser"), new("Kaiser", "Incorrect second pass"), new("box", "crate")]
+};
+store.Save(settings);
+settings = store.Load();
+Require(settings.Roles.Count == 3 && settings.Providers.Count == 2, "Settings round trip");
+Require(RoleRouter.GetPotentialContext(settings) == RoleContext.Selection, "Prefix role context availability");
+Require(RoleRouter.Resolve(settings, "翻译一下，凯瑟", shortRole.Id).Role?.Id == shortRole.Id, "Explicit shortcut priority");
+RoleRoute route = RoleRouter.Resolve(settings, "，翻译一下，凯瑟 boxing box");
+Require(route.Role?.Id == longRole.Id && route.Input == "Kaiser boxing crate", "Longest trigger and simultaneous correction");
+Require(RoleRouter.Expand("{{input}} {{selection}}", "{{selection}}", "selected", null) == "{{selection}} selected", "Template values are not recursively expanded");
+
+store.Credentials.Set(openAi.Id, "fixture-openai-secret");
+store.Credentials.Set(anthropic.Id, "fixture-anthropic-secret");
+Require(store.Credentials.Get(openAi.Id) == "fixture-openai-secret", "DPAPI round trip");
+Require(!File.ReadAllText(Path.Combine(directory, "settings.json")).Contains("fixture-openai-secret"), "Secret excluded from settings");
+Require(!File.ReadAllText(Directory.GetFiles(Path.Combine(directory, "credentials"))[0]).Contains("fixture-"), "Encrypted credential storage");
+
+int calls = 0;
+using var http = new HttpClient(new FixtureHandler(async (request, cancellationToken) =>
+{
+    calls++;
+    using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+    Require(request.Method == HttpMethod.Post, "POST protocol");
+    Require(body.RootElement.GetProperty("model").GetString() == "demo", "Model request field");
+    string? prompt = body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString();
+    if (request.RequestUri!.AbsolutePath == "/proxy/v1/messages")
+    {
+        Require(request.Headers.GetValues("x-api-key").Single() == "fixture-anthropic-secret", "Anthropic authentication");
+        Require(request.Headers.GetValues("anthropic-version").Single() == "2023-06-01", "Anthropic version");
+        Require(body.RootElement.GetProperty("max_tokens").GetInt32() == 2048, "Anthropic output limit");
+        Require(prompt == "Kaiser boxing crate + context", "Anthropic exact prompt");
+        return Response(HttpStatusCode.OK, """{"content":[{"type":"thinking","thinking":"hidden"},{"type":"text","text":"First"},{"type":"text","text":" second"}]}""");
+    }
+
+    Require(request.RequestUri.AbsolutePath == "/proxy/v1/chat/completions", "OpenAI provider path");
+    Require(request.Headers.Authorization?.Parameter == "fixture-openai-secret", "OpenAI authentication");
+    Require(prompt!.Contains("Kaiser"), "OpenAI assembled prompt");
+    return Response(HttpStatusCode.OK, """{"choices":[{"message":{"content":""}}]}""");
+}));
+var pipeline = new RolePipeline(http, store.Credentials);
+RoleResult success = await pipeline.ProcessAsync(settings, route, "context", "not sent");
+Require(success.Outcome == RoleOutcome.Processed && success.Text == "First second", "Anthropic response");
+RoleResult missingContext = await pipeline.ProcessAsync(settings, route, null, null);
+Require(missingContext.Outcome == RoleOutcome.Failed && missingContext.Text == route.OriginalText && calls == 1, "Explicit failure recovery");
+RoleResult fallback = await pipeline.ProcessAsync(settings, RoleRouter.Resolve(settings, "凯瑟"), null, null);
+Require(fallback.Outcome == RoleOutcome.Fallback && fallback.Text == "Kaiser" && calls == 2, "Blank polish response falls back without a second request");
+
+var stats = new StatisticsStore(directory);
+Guid sessionId = Guid.NewGuid();
+var count = stats.Record(sessionId, "语音 isn't 123", TimeSpan.FromSeconds(5));
+Require(count == new DictationStatistics(1, 4, TimeSpan.FromSeconds(5)), "Aggregate counting");
+Require(new StatisticsStore(directory).Record(sessionId, "retry", TimeSpan.FromSeconds(10)) == count, "Persisted deduplication");
+store.Credentials.Delete(openAi.Id);
+Require(store.Credentials.Get(openAi.Id) is null, "Credential removal");
+Console.WriteLine("Core checks passed.");
+
+static void Require(bool condition, string description)
+{
+    if (!condition) throw new InvalidOperationException(description);
+}
+
+static HttpResponseMessage Response(HttpStatusCode status, string body) => new(status) { Content = new StringContent(body) };
+
+sealed class FixtureHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
+}

@@ -1,0 +1,173 @@
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace OpenTypeless.Core;
+
+public sealed class SettingsStore(string directory)
+{
+    private readonly string _path = Path.Combine(directory, "settings.json");
+
+    public ICredentialStore Credentials { get; } = new DpapiCredentialStore(Path.Combine(directory, "credentials"));
+
+    public AppSettings Load() => JsonFile.Read<AppSettings>(_path) ?? new AppSettings();
+
+    public void Save(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Validate(settings);
+        JsonFile.Write(_path, settings);
+    }
+
+    private static void Validate(AppSettings settings)
+    {
+        if (settings.Roles.Select(role => role.Id).Distinct().Count() != settings.Roles.Count ||
+            settings.Providers.Select(provider => provider.Id).Distinct().Count() != settings.Providers.Count)
+        {
+            throw new ArgumentException("角色或服务的标识重复");
+        }
+
+        var activeRoles = settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom).ToArray();
+        var shortcuts = activeRoles.Select(role => role.Shortcut).OfType<Hotkey>().Append(settings.Shortcut).ToArray();
+        if (shortcuts.Distinct().Count() != shortcuts.Length)
+        {
+            throw new ArgumentException("听写或角色快捷键重复");
+        }
+
+        var prefixes = activeRoles.Select(role => RoleRouter.NormalizePrefix(role.TriggerPrefix))
+            .Where(prefix => prefix.Length > 0).ToArray();
+        if (prefixes.Distinct(StringComparer.OrdinalIgnoreCase).Count() != prefixes.Length)
+        {
+            throw new ArgumentException("角色触发词重复");
+        }
+
+        foreach (ProviderSettings provider in settings.Providers)
+        {
+            ProviderClient.GetEndpoint(provider);
+        }
+
+        foreach (RoleSettings role in settings.Roles)
+        {
+            if (role.MaxOutputTokens is <= 0 || role.Temperature is double temperature &&
+                (!double.IsFinite(temperature) || temperature < 0 || temperature > 2))
+            {
+                throw new ArgumentException("模型参数超出范围");
+            }
+        }
+    }
+}
+
+public interface ICredentialStore
+{
+    string? Get(Guid providerId);
+    void Set(Guid providerId, string secret);
+    void Delete(Guid providerId);
+}
+
+public sealed class DpapiCredentialStore(string directory) : ICredentialStore
+{
+    public string? Get(Guid providerId)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        byte[] encrypted;
+        try
+        {
+            encrypted = File.ReadAllBytes(FilePath(providerId));
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
+
+        byte[] plaintext = Unprotect(encrypted, providerId);
+        try
+        {
+            return Encoding.UTF8.GetString(plaintext);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+        }
+    }
+
+    public void Set(Guid providerId, string secret)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        byte[] plaintext = Encoding.UTF8.GetBytes(secret);
+        try
+        {
+            JsonFile.WriteBytes(FilePath(providerId), Protect(plaintext, providerId));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+        }
+    }
+
+    public void Delete(Guid providerId) => File.Delete(FilePath(providerId));
+
+    private string FilePath(Guid providerId) => Path.Combine(directory, providerId.ToString("N") + ".dat");
+
+    [SupportedOSPlatform("windows")]
+    private static byte[] Protect(byte[] plaintext, Guid providerId) =>
+        ProtectedData.Protect(plaintext, providerId.ToByteArray(), DataProtectionScope.CurrentUser);
+
+    [SupportedOSPlatform("windows")]
+    private static byte[] Unprotect(byte[] encrypted, Guid providerId) =>
+        ProtectedData.Unprotect(encrypted, providerId.ToByteArray(), DataProtectionScope.CurrentUser);
+}
+
+internal static class JsonFile
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public static T? Read<T>(string path) where T : class
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return JsonSerializer.Deserialize<T>(stream, Options);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public static void Write<T>(string path, T value) => WriteBytes(path, JsonSerializer.SerializeToUtf8Bytes(value, Options));
+
+    public static void WriteBytes(string path, byte[] bytes)
+    {
+        path = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+}

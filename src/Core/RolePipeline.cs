@@ -1,0 +1,175 @@
+using System.Globalization;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
+namespace OpenTypeless.Core;
+
+[Flags]
+public enum RoleContext { None = 0, Selection = 1, Clipboard = 2 }
+
+public sealed record RoleRoute(RoleSettings? Role, string Input, string OriginalText)
+{
+    public RoleContext Context => RoleRouter.GetRequiredContext(Role);
+}
+
+public static partial class RoleRouter
+{
+    [GeneratedRegex(@"\{\{(input|selection|clipboard)\}\}", RegexOptions.CultureInvariant)]
+    private static partial Regex Variables();
+
+    public static RoleRoute Resolve(AppSettings settings, string transcript, Guid? explicitRoleId = null)
+    {
+        string spoken = transcript.Trim();
+        if (string.IsNullOrWhiteSpace(spoken)) return new(null, "", "");
+
+        if (explicitRoleId is Guid roleId)
+        {
+            RoleSettings? explicitRole = settings.Roles.FirstOrDefault(role => role.Id == roleId && role.Enabled);
+            return CreateRoute(explicitRole, spoken, spoken, settings.Vocabulary);
+        }
+
+        string normalized = spoken.TrimStart(Separators);
+        var prefixRoles = settings.Roles.Where(role => role.Kind == RoleKind.Custom && role.Enabled)
+            .Select(role => (Role: role, Prefix: NormalizePrefix(role.TriggerPrefix)))
+            .Where(item => item.Prefix.Length != 0)
+            .OrderByDescending(item => item.Prefix.Length);
+        foreach (var (role, prefix) in prefixRoles)
+        {
+            if (!normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                !Vocabulary.HasBoundaryAfter(normalized, prefix.Length, prefix))
+            {
+                continue;
+            }
+
+            string payload = normalized[prefix.Length..].TrimStart(Separators);
+            return CreateRoute(role, payload, spoken, settings.Vocabulary);
+        }
+
+        return CreateRoute(FindOrdinaryRole(settings), spoken, spoken, settings.Vocabulary);
+    }
+
+    public static RoleContext GetPotentialContext(AppSettings settings, Guid? explicitRoleId = null)
+    {
+        if (explicitRoleId is Guid roleId)
+        {
+            return GetRequiredContext(settings.Roles.FirstOrDefault(role => role.Id == roleId && role.Enabled));
+        }
+
+        var context = GetRequiredContext(FindOrdinaryRole(settings));
+        foreach (var role in settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom &&
+                     NormalizePrefix(role.TriggerPrefix).Length > 0))
+        {
+            context |= GetRequiredContext(role);
+        }
+
+        return context;
+    }
+
+    public static RoleContext GetRequiredContext(RoleSettings? role)
+    {
+        var context = RoleContext.None;
+        if (role is null) return context;
+
+        foreach (Match match in Variables().Matches(role.Prompt))
+        {
+            context |= match.Groups[1].Value switch
+            {
+                "selection" => RoleContext.Selection,
+                "clipboard" => RoleContext.Clipboard,
+                _ => RoleContext.None
+            };
+        }
+
+        return context;
+    }
+
+    public static string Expand(string template, string input, string? selection, string? clipboard) =>
+        Variables().Replace(template, match => match.Groups[1].Value switch
+        {
+            "input" => input,
+            "selection" => selection ?? "",
+            "clipboard" => clipboard ?? "",
+            _ => match.Value
+        });
+
+    internal static string NormalizePrefix(string prefix) => prefix.Trim(Separators);
+
+    private static readonly char[] Separators =
+        [' ', '\t', '\r', '\n', '\u3000', ',', '，', ':', '：', '.', '。', '、', '!', '！', '?', '？', ';', '；'];
+
+    private static RoleSettings? FindOrdinaryRole(AppSettings settings)
+    {
+        if (settings.PolishEnabled)
+        {
+            RoleSettings? polish = settings.Roles.FirstOrDefault(role => role.Kind == RoleKind.Polish && role.Enabled);
+            if (polish is not null) return polish;
+        }
+
+        return settings.DefaultRoleEnabled
+            ? settings.Roles.FirstOrDefault(role => role.Kind == RoleKind.Default && role.Enabled)
+            : null;
+    }
+
+    private static RoleRoute CreateRoute(RoleSettings? role, string payload, string original, List<VocabularyEntry> vocabulary) =>
+        new(role, Vocabulary.Apply(payload, vocabulary), original);
+}
+
+public enum RoleOutcome { Raw, Processed, Fallback, Failed }
+
+public sealed record RoleResult(string Text, RoleOutcome Outcome, string? Error = null);
+
+public sealed class RolePipeline(HttpClient client, ICredentialStore credentials)
+{
+    private readonly ProviderClient _provider = new(client);
+
+    public async Task<RoleResult> ProcessAsync(AppSettings settings, RoleRoute route, string? selection, string? clipboard,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (route.Role is not { } role) return new(route.Input, RoleOutcome.Raw);
+        if (string.IsNullOrWhiteSpace(route.Input)) return new("", RoleOutcome.Failed, "未检测到角色输入");
+
+        var context = route.Context;
+        if (context.HasFlag(RoleContext.Selection) && selection is null)
+            return Failure(role, route, "无法读取选中的文本");
+        if (context.HasFlag(RoleContext.Clipboard) && clipboard is null)
+            return Failure(role, route, "无法读取剪贴板文本");
+
+        var provider = settings.Providers.Find(provider => provider.Id == role.ProviderId);
+        if (provider is null || string.IsNullOrWhiteSpace(role.Model))
+        {
+            return Failure(role, route, "请为角色选择模型服务和模型");
+        }
+
+        try
+        {
+            string prompt = RoleRouter.Expand(role.Prompt, route.Input, selection, clipboard);
+            string? apiKey = credentials.Get(provider.Id);
+            string output = await _provider.CompleteAsync(provider, role, prompt, apiKey, cancellationToken).ConfigureAwait(false);
+            return new(output, RoleOutcome.Processed);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Failure(role, route, "模型服务请求超时");
+        }
+        catch (HttpRequestException)
+        {
+            return Failure(role, route, "无法连接模型服务");
+        }
+        catch (Exception exception) when (exception is CryptographicException or IOException or UnauthorizedAccessException)
+        {
+            return Failure(role, route, "无法读取模型服务凭据或响应");
+        }
+        catch (Exception exception) when (exception is ProviderException or ArgumentException)
+        {
+            return Failure(role, route, exception.Message);
+        }
+    }
+
+    private static RoleResult Failure(RoleSettings role, RoleRoute route, string message) => role.Kind switch
+    {
+        RoleKind.Polish or RoleKind.Default => new(route.Input, RoleOutcome.Fallback, message),
+        _ => new(route.OriginalText, RoleOutcome.Failed, message)
+    };
+}
