@@ -1,0 +1,109 @@
+using System.Runtime.InteropServices;
+
+namespace OpenTypeless.Desktop;
+
+internal sealed record AutomationFocus(int[] RuntimeId, bool IsPassword);
+
+internal static class SelectionAutomation
+{
+    private const int PasswordProperty = 30019;
+    private const int TextPattern = 10014;
+    private const int SelectionLimit = 16_384;
+    private static int _queryRunning;
+
+    // UI Automation client calls run on a windowless MTA thread. A blocked provider
+    // must not stall the UI or allow an unbounded backlog of automation requests.
+    public static Task<T?> Run<T>(Func<T?> query) where T : class
+    {
+        if (Interlocked.CompareExchange(ref _queryRunning, 1, 0) != 0) return Task.FromResult<T?>(null);
+        return Task.Run(() =>
+        {
+            try { return query(); }
+            catch (COMException) { return null; }
+            catch (InvalidCastException) { return null; }
+            finally { Volatile.Write(ref _queryRunning, 0); }
+        });
+    }
+
+    public static AutomationFocus? GetFocus()
+    {
+        var element = CreateClient().GetFocusedElement();
+        if (element is null) return null;
+        var runtimeId = element.GetRuntimeId();
+        if (runtimeId.Length == 0) return null;
+        return new(runtimeId, element.GetCurrentPropertyValue(PasswordProperty) is true);
+    }
+
+    public static string? ReadSelection(AutomationFocus expected)
+    {
+        var element = CreateClient().GetFocusedElement();
+        if (element is null || !element.GetRuntimeId().AsSpan().SequenceEqual(expected.RuntimeId) ||
+            element.GetCurrentPropertyValue(PasswordProperty) is true ||
+            element.GetCurrentPattern(TextPattern) is not ITextPattern textPattern)
+            return null;
+
+        var ranges = textPattern.GetSelection();
+        if (ranges is null) return null;
+        var selection = new System.Text.StringBuilder();
+        var count = Math.Min(ranges.GetLength(), 64);
+        for (var index = 0; index < count && selection.Length < SelectionLimit; index++)
+        {
+            var text = ranges.GetElement(index).GetText(SelectionLimit - selection.Length);
+            if (string.IsNullOrEmpty(text)) continue;
+            if (selection.Length > 0) selection.Append('\n');
+            selection.Append(text.AsSpan(0, Math.Min(text.Length, SelectionLimit - selection.Length)));
+        }
+
+        return selection.Length == 0 ? null : selection.ToString();
+    }
+
+    private static IAutomation CreateClient() => (IAutomation)new AutomationClient();
+
+    // These declarations preserve the order of the Windows SDK vtables. The
+    // omitted methods are never invoked from managed code.
+    [ComImport, Guid("ff48dba4-60ef-4201-aa87-54103eef594e")]
+    private class AutomationClient;
+
+    [ComImport, Guid("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAutomation
+    {
+        void _VtblGap1_5();
+        IElement? GetFocusedElement();
+    }
+
+    [ComImport, Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IElement
+    {
+        void SetFocus();
+        [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)]
+        int[] GetRuntimeId();
+        void _VtblGap1_5();
+        [return: MarshalAs(UnmanagedType.Struct)]
+        object? GetCurrentPropertyValue(int propertyId);
+        void _VtblGap2_5();
+        [return: MarshalAs(UnmanagedType.IUnknown)]
+        object? GetCurrentPattern(int patternId);
+    }
+
+    [ComImport, Guid("32eba289-3583-42c9-9c59-3b6d9a1e9b6a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITextPattern
+    {
+        void _VtblGap1_2();
+        ITextRangeArray? GetSelection();
+    }
+
+    [ComImport, Guid("ce4ae76a-e717-4c98-81ea-47371d028eb6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITextRangeArray
+    {
+        int GetLength();
+        ITextRange GetElement(int index);
+    }
+
+    [ComImport, Guid("a543cc6a-f4ae-494b-8239-c814481187a8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITextRange
+    {
+        void _VtblGap1_9();
+        [return: MarshalAs(UnmanagedType.BStr)]
+        string GetText(int maxLength);
+    }
+}
