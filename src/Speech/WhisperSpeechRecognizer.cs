@@ -106,6 +106,10 @@ public sealed class WhisperSpeechRecognizer(SpeechModelStore models, bool prefer
             _factory = WhisperFactory.FromPath(path, new WhisperFactoryOptions { UseGpu = false });
             RuntimeName = "Cpu";
         }
+        catch (Exception exception) when (RuntimeOptions.LoadedLibrary is null)
+        {
+            throw new SpeechRuntimeUnavailableException(exception);
+        }
     }
 
     public void Dispose()

@@ -245,10 +245,9 @@ public sealed partial class MainWindow
         FileNotFoundException file when Path.GetFileName(file.FileName) is { Length: > 0 } name
             => $"找不到文件 {name}，请重新选择",
         FileNotFoundException => "本地语音模型不可用，请在听写页重新下载",
+        SpeechRuntimeUnavailableException => "无法加载语音识别组件，请确认程序已完整解压",
         UnauthorizedAccessException => "无法读取所选文件，请检查文件访问权限",
-        InvalidDataException data when data.Message.Contains("matches no streams", StringComparison.Ordinal)
-            || data.Message.Contains("contains no audio samples", StringComparison.Ordinal)
-            => "所选文件没有可转写的音轨",
+        MediaWithoutAudioException => "所选文件没有可转写的音轨",
         InvalidDataException => "无法读取音轨，请确认文件完整并且格式受支持",
         _ => $"转写失败：{exception.Message}"
     };

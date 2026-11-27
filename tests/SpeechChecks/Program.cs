@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenTypeless.Speech;
 using Whisper.net.Logger;
 
@@ -21,9 +22,11 @@ if (args is ["--mic"])
     return;
 }
 
-if (args.Length is < 2 or > 3 || (args.Length == 3 && args[2] != "--cpu"))
+var fileErrors = args.Length is 5 or 6 && args[2] == "--media-errors";
+var forceCpu = args.Length == 3 && args[2] == "--cpu";
+if (args.Length != 2 && !forceCpu && !fileErrors)
 {
-    throw new ArgumentException("Supply a spoken audio fixture, a longer fixture for cancellation, and optionally --cpu.");
+    throw new ArgumentException("Supply a spoken media fixture, a longer fixture for cancellation, and optionally --cpu or --media-errors followed by invalid media, a video without audio, and an expected minimum first-cue start in seconds.");
 }
 
 using var nativeLog = LogProvider.AddConsoleLogging(WhisperLogLevel.Info);
@@ -33,8 +36,15 @@ if (models.FindInstalledModel() is null)
     await models.InstallAsync();
 }
 
-using var speech = new WhisperSpeechRecognizer(models, preferGpu: args.Length == 2);
+using var speech = new WhisperSpeechRecognizer(models, preferGpu: !forceCpu);
 var files = new FileTranscription(speech);
+if (fileErrors)
+{
+    await ExpectFileError<InvalidDataException>(args[3]);
+    await ExpectFileError<MediaWithoutAudioException>(args[4]);
+    await ExpectFileError<FileNotFoundException>(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".mp4"));
+}
+
 var progress = new ObservedProgress();
 var segments = new List<SpeechSegment>();
 await foreach (var segment in files.TranscribeAsync(args[0], new SpeechOptions(), progress))
@@ -47,6 +57,10 @@ if (segments.Count == 0 || segments.Any(segment => segment.End <= segment.Start)
     || progress.Updates.Count < 3 || progress.Updates[^1].Fraction != 1)
 {
     throw new InvalidOperationException("Recognition, timestamps, or completion progress is missing.");
+}
+if (args.Length == 6 && segments[0].Start.TotalSeconds < double.Parse(args[5], CultureInfo.InvariantCulture))
+{
+    throw new InvalidOperationException("The first subtitle cue precedes the start of the audio track.");
 }
 
 var srt = Path.GetTempFileName();
@@ -82,6 +96,23 @@ catch (OperationCanceledException) when (firstCueReceived && cancel.IsCancellati
 }
 
 Console.WriteLine($"Runtime: {speech.RuntimeName}. Verified {segments.Count} subtitle cues.");
+
+async Task ExpectFileError<TException>(string path) where TException : Exception
+{
+    try
+    {
+        await foreach (var _ in files.TranscribeAsync(path, new SpeechOptions()))
+        {
+            throw new InvalidOperationException("An unreadable input unexpectedly produced subtitles.");
+        }
+    }
+    catch (TException)
+    {
+        Console.WriteLine($"Expected media failure: {typeof(TException).Name}.");
+        return;
+    }
+    throw new InvalidOperationException($"Expected {typeof(TException).Name} for unreadable input.");
+}
 
 sealed class ObservedProgress : IProgress<TranscriptionProgress>
 {

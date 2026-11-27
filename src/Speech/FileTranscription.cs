@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 
 namespace OpenTypeless.Speech;
 
@@ -11,6 +12,8 @@ public sealed record TranscriptionProgress(TimeSpan Processed, TimeSpan? Total)
         ? Math.Clamp((double)Processed.Ticks / total.Ticks, 0, 1)
         : null;
 }
+
+public sealed class MediaWithoutAudioException() : IOException("The media file contains no audio.");
 
 public sealed class FileTranscription(ISpeechRecognizer recognizer)
 {
@@ -25,6 +28,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
         [EnumeratorCancellation] CancellationToken cancellationToken = default,
         string? ffmpegPath = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var fullPath = Path.GetFullPath(path);
         if (!File.Exists(fullPath))
         {
@@ -33,12 +37,13 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
 
         var tools = FfmpegTools.Find(ffmpegPath)
             ?? throw new FileNotFoundException("Select an FFmpeg executable with ffprobe.exe in the same folder.");
-        var duration = await ProbeDurationAsync(tools.FfprobePath, fullPath, cancellationToken).ConfigureAwait(false);
+        var (audioOffset, duration) = await ProbeTimingAsync(tools.FfprobePath, fullPath, cancellationToken).ConfigureAwait(false);
         progress?.Report(new TranscriptionProgress(TimeSpan.Zero, duration));
 
         using var ffmpeg = FfmpegTools.Start(tools.FfmpegPath,
             "-hide_banner", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file,pipe", "-i", fullPath,
-            "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1");
+            "-map", "0:a:0", "-vn", "-af", "aresample=async=1",
+            "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1");
         var diagnostics = ffmpeg.StandardError.ReadToEndAsync();
         try
         {
@@ -62,7 +67,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
 
                 var samples = MemoryMarshal.Cast<byte, float>(buffer.AsSpan(0, bytesBuffered));
                 var count = SpeechWindow.Split(samples, ChunkSamples);
-                var offset = TimeSpan.FromSeconds((double)samplesProcessed / SampleRate);
+                var offset = audioOffset + TimeSpan.FromSeconds((double)samplesProcessed / SampleRate);
                 var chunkDuration = TimeSpan.FromSeconds((double)count / SampleRate);
                 var window = samples[..count].ToArray();
                 bytesBuffered -= count * FrameSize;
@@ -80,7 +85,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
 
                 samplesProcessed += count;
                 progress?.Report(new TranscriptionProgress(
-                    TimeSpan.FromSeconds((double)samplesProcessed / SampleRate), duration));
+                    audioOffset + TimeSpan.FromSeconds((double)samplesProcessed / SampleRate), duration));
             }
 
             await ffmpeg.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -89,11 +94,11 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             {
                 throw new InvalidDataException($"FFmpeg could not decode audio. {error.Trim()}".TrimEnd());
             }
-            var processed = TimeSpan.FromSeconds((double)samplesProcessed / SampleRate);
-            if (processed == TimeSpan.Zero)
+            if (samplesProcessed == 0)
             {
-                throw new InvalidDataException("The media file contains no audio samples.");
+                throw new MediaWithoutAudioException();
             }
+            var processed = audioOffset + TimeSpan.FromSeconds((double)samplesProcessed / SampleRate);
             progress?.Report(new TranscriptionProgress(processed, processed));
         }
         finally
@@ -142,11 +147,11 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
     private static string SrtTime(long milliseconds) => FormattableString.Invariant(
         $"{milliseconds / 3600000:00}:{milliseconds / 60000 % 60:00}:{milliseconds / 1000 % 60:00},{milliseconds % 1000:000}");
 
-    private static async Task<TimeSpan?> ProbeDurationAsync(string executable, string path, CancellationToken cancellationToken)
+    private static async Task<(TimeSpan AudioOffset, TimeSpan? Duration)> ProbeTimingAsync(
+        string executable, string path, CancellationToken cancellationToken)
     {
         using var probe = FfmpegTools.Start(executable, "-v", "error", "-protocol_whitelist", "file,pipe", "-select_streams", "a:0",
-            "-show_entries", "stream=duration:format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1", path);
+            "-show_entries", "stream=index,start_time,duration:format=start_time,duration", "-of", "json", path);
         var output = probe.StandardOutput.ReadToEndAsync();
         var diagnostics = probe.StandardError.ReadToEndAsync();
         try
@@ -154,17 +159,28 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             await probe.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
             if (probe.ExitCode != 0)
             {
-                return null;
+                var error = await diagnostics.ConfigureAwait(false);
+                throw new InvalidDataException($"FFprobe could not read the media. {error.Trim()}".TrimEnd());
             }
-            foreach (var line in (await output.ConfigureAwait(false)).Split('\n'))
+            using var info = JsonDocument.Parse(await output.ConfigureAwait(false));
+            var root = info.RootElement;
+            if (!root.TryGetProperty("streams", out var streams) || streams.GetArrayLength() == 0)
             {
-                if (double.TryParse(line, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
-                    && seconds > 0 && seconds < TimeSpan.MaxValue.TotalSeconds)
-                {
-                    return TimeSpan.FromSeconds(seconds);
-                }
+                throw new MediaWithoutAudioException();
             }
-            return null;
+
+            root.TryGetProperty("format", out var format);
+            var audio = streams[0];
+            var mediaStart = MediaTime(format, "start_time") ?? TimeSpan.Zero;
+            var audioStart = MediaTime(audio, "start_time") ?? mediaStart;
+            var audioOffset = TimeSpan.FromSeconds(Math.Max(0, audioStart.TotalSeconds - mediaStart.TotalSeconds));
+            var audioDuration = MediaTime(audio, "duration");
+            if (audioDuration is { } knownAudioDuration && knownAudioDuration > TimeSpan.Zero)
+            {
+                return (audioOffset, knownAudioDuration + audioOffset);
+            }
+            var mediaDuration = MediaTime(format, "duration");
+            return (audioOffset, mediaDuration > TimeSpan.Zero ? mediaDuration : null);
         }
         finally
         {
@@ -173,5 +189,16 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             await output.ConfigureAwait(false);
             await diagnostics.ConfigureAwait(false);
         }
+    }
+
+    private static TimeSpan? MediaTime(JsonElement media, string property)
+    {
+        if (media.ValueKind == JsonValueKind.Object && media.TryGetProperty(property, out var value)
+            && double.TryParse(value.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            && Math.Abs(seconds) < TimeSpan.MaxValue.TotalSeconds)
+        {
+            return TimeSpan.FromSeconds(seconds);
+        }
+        return null;
     }
 }
