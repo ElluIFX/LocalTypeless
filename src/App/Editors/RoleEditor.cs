@@ -111,7 +111,7 @@ public sealed partial class MainWindow
 
             try { await TestModelAsync(notice, dialog, selected, ReadRole(), testing.Token); }
             catch (ArgumentException exception) { EditorNotice(notice, exception.Message); }
-        });
+        }, inDialog: true);
         form.Children.Add(test);
         dialog.Closed += (_, _) => testing.Cancel();
         EditorSave(dialog, notice, () =>

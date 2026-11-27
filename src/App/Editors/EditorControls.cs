@@ -7,6 +7,8 @@ namespace OpenTypeless;
 
 public sealed partial class MainWindow
 {
+    private bool _editorPageActionPending;
+
     private static ScrollViewer EditorPage(StackPanel content) => new()
     {
         Content = content,
@@ -47,16 +49,23 @@ public sealed partial class MainWindow
         Child = content
     };
 
-    private static Button EditorAction(string label, Func<Task> action, bool accent = false)
+    private Button EditorAction(string label, Func<Task> action, bool accent = false, bool inDialog = false)
     {
         var button = new Button { Content = label };
         if (accent && Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style))
             button.Style = (Style)style;
-        button.Click += async (_, _) => await action();
+        button.Click += async (_, _) =>
+        {
+            if (!inDialog && _editorPageActionPending) return;
+            if (!inDialog) _editorPageActionPending = true;
+            try { await action(); }
+            catch (Exception exception) { Inform(exception.Message, InfoBarSeverity.Error); }
+            finally { if (!inDialog) _editorPageActionPending = false; }
+        };
         return button;
     }
 
-    private static FrameworkElement EditorSection(string name, Func<Task> add, string addLabel, IEnumerable<FrameworkElement> rows)
+    private FrameworkElement EditorSection(string name, Func<Task> add, string addLabel, IEnumerable<FrameworkElement> rows)
     {
         var group = new StackPanel { Spacing = 8 };
         group.Children.Add(EditorRow(name, "", EditorAction(addLabel, add, accent: true)));
