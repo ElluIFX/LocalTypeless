@@ -37,6 +37,30 @@ try
 }
 catch (ArgumentException) { }
 Require(store.Load().Shortcut == mouseChord && store.Load().Roles.Count == 3, "Conflicting hotkey preserves settings");
+Hotkey onlyModifiers = new(2 | 4, [], TriggerMode.Hold);
+store.Save(settings with { Shortcut = onlyModifiers });
+Require(store.Load().Shortcut == onlyModifiers && onlyModifiers.VirtualKey == 0 && onlyModifiers.ToString() == "Ctrl+Shift",
+    "Modifier-only chord and its mode are persisted");
+Require(onlyModifiers.IsChordPrefixOf(new Hotkey(2 | 4, 0x46)), "Modifier-only prefix conflict");
+
+var hold = new RecordingGesture(TriggerMode.Hold);
+Require(!hold.ShouldFinish(true, TimeSpan.FromMilliseconds(200)), "Repeated hold down does not finish");
+Require(hold.ShouldFinish(false, TimeSpan.FromMilliseconds(200)), "Hold finishes on release");
+Require(!hold.ShouldFinish(false, TimeSpan.FromMilliseconds(201)), "Hold ignores repeated release");
+
+var toggle = new RecordingGesture(TriggerMode.Toggle);
+Require(!toggle.ShouldFinish(true, TimeSpan.FromMilliseconds(500)), "Repeated toggle down does not finish");
+Require(!toggle.ShouldFinish(false, TimeSpan.FromMilliseconds(600)), "Toggle release keeps recording");
+Require(toggle.ShouldFinish(true, TimeSpan.FromMilliseconds(700)), "Toggle finishes on second press");
+
+var quickHybrid = new RecordingGesture(TriggerMode.Hybrid);
+Require(!quickHybrid.ShouldFinish(true, TimeSpan.FromMilliseconds(300)), "Repeated hybrid down does not finish");
+Require(!quickHybrid.ShouldFinish(false, TimeSpan.FromMilliseconds(349)), "Hybrid keeps recording below threshold");
+Require(quickHybrid.ShouldFinish(true, TimeSpan.FromMilliseconds(800)), "Quick hybrid finishes on second press");
+
+var longHybrid = new RecordingGesture(TriggerMode.Hybrid);
+Require(!longHybrid.ShouldFinish(true, TimeSpan.FromMilliseconds(350)), "Hybrid reaches threshold while still recording");
+Require(longHybrid.ShouldFinish(false, TimeSpan.FromMilliseconds(350)), "Hybrid finishes on release at threshold");
 Require(RoleRouter.GetPotentialContext(settings) == RoleContext.Selection, "Prefix role context availability");
 Require(RoleRouter.Resolve(settings, "翻译一下，凯瑟", shortRole.Id).Role?.Id == shortRole.Id, "Explicit shortcut priority");
 RoleRoute route = RoleRouter.Resolve(settings, "，翻译一下，凯瑟 boxing box");

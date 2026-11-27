@@ -26,7 +26,7 @@ public sealed class Hotkey : IEquatable<Hotkey>
     {
         ArgumentNullException.ThrowIfNull(keys);
         if ((modifiers & ~0xFu) != 0) throw new ArgumentException("无效的快捷键修饰键", nameof(modifiers));
-        if (keys.Count == 0 || keys.Any(key => key is 0 or > 0xFE or 0x10 or 0x11 or 0x12 or 0x1B or 0x5B or 0x5C or >= 0xA0 and <= 0xA5))
+        if (modifiers == 0 && keys.Count == 0 || keys.Any(key => key is 0 or > 0xFE or 0x10 or 0x11 or 0x12 or 0x1B or 0x5B or 0x5C or >= 0xA0 and <= 0xA5))
             throw new ArgumentException("快捷键包含无效的按键", nameof(keys));
         if (!Enum.IsDefined(mode)) throw new ArgumentException("无效的快捷键触发方式", nameof(mode));
         Modifiers = modifiers;
@@ -37,7 +37,7 @@ public sealed class Hotkey : IEquatable<Hotkey>
     public uint Modifiers { get; }
     public List<uint> Keys => [.. _keys];
     [JsonIgnore]
-    public uint VirtualKey => _keys[0];
+    public uint VirtualKey => _keys.Length == 0 ? 0 : _keys[0];
     public TriggerMode Mode { get; }
 
     public bool HasSameChord(Hotkey other) => Modifiers == other.Modifiers && _keys.AsSpan().SequenceEqual(other._keys);
