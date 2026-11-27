@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -128,7 +127,8 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (route.Role is not { } role) return new(route.Input, RoleOutcome.Raw);
-        if (string.IsNullOrWhiteSpace(route.Input)) return new("", RoleOutcome.Failed, "未检测到角色输入");
+        if (string.IsNullOrWhiteSpace(route.Input))
+            return new(route.OriginalText, RoleOutcome.Failed, "未检测到角色输入");
 
         var context = route.Context;
         if (context.HasFlag(RoleContext.Selection) && selection is null)

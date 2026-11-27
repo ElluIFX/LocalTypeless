@@ -8,7 +8,8 @@ AppSettings initial = store.Load();
 Require(!initial.PolishEnabled && !initial.DefaultRoleEnabled && initial.Roles.Count == 3, "Initial raw dictation");
 ProviderSettings openAi = new() { Name = "OpenAI fixture", BaseUrl = "https://example.test/proxy/v1/" };
 ProviderSettings anthropic = openAi with { Id = Guid.NewGuid(), Name = "Anthropic fixture", Protocol = ProviderProtocol.Anthropic };
-RoleSettings polish = initial.Roles.Single(role => role.Kind == RoleKind.Polish) with { ProviderId = openAi.Id, Model = "demo" };
+RoleSettings polish = initial.Roles.Single(role => role.Kind == RoleKind.Polish) with
+    { ProviderId = openAi.Id, Model = "demo", Temperature = 0.25, MaxOutputTokens = 1024 };
 RoleSettings shortRole = new() { Name = "Short", TriggerPrefix = "翻译", ProviderId = anthropic.Id, Model = "demo" };
 RoleSettings longRole = shortRole with { Id = Guid.NewGuid(), TriggerPrefix = "翻译一下", Prompt = "{{input}} + {{selection}}" };
 AppSettings settings = initial with
@@ -67,7 +68,11 @@ using var http = new HttpClient(new FixtureHandler(async (request, cancellationT
     Require(request.RequestUri.AbsolutePath == "/proxy/v1/chat/completions", "OpenAI provider path");
     Require(request.Headers.Authorization?.Parameter == "fixture-openai-secret", "OpenAI authentication");
     Require(prompt!.Contains("Kaiser"), "OpenAI assembled prompt");
-    return Response(HttpStatusCode.OK, """{"choices":[{"message":{"content":""}}]}""");
+    Require(body.RootElement.GetProperty("temperature").GetDouble() == 0.25, "OpenAI temperature");
+    Require(body.RootElement.GetProperty("max_completion_tokens").GetInt32() == 1024, "OpenAI output limit");
+    return prompt.Contains("successful response")
+        ? Response(HttpStatusCode.OK, """{"choices":[{"message":{"content":"OpenAI output"}}]}""")
+        : Response(HttpStatusCode.OK, """{"choices":[{"message":{"content":""}}]}""");
 }));
 var pipeline = new RolePipeline(http, store.Credentials);
 RoleResult success = await pipeline.ProcessAsync(settings, route, "context", "not sent");
@@ -76,6 +81,10 @@ RoleResult missingContext = await pipeline.ProcessAsync(settings, route, null, n
 Require(missingContext.Outcome == RoleOutcome.Failed && missingContext.Text == route.OriginalText && calls == 1, "Explicit failure recovery");
 RoleResult fallback = await pipeline.ProcessAsync(settings, RoleRouter.Resolve(settings, "凯瑟"), null, null);
 Require(fallback.Outcome == RoleOutcome.Fallback && fallback.Text == "Kaiser" && calls == 2, "Blank polish response falls back without a second request");
+RoleResult openAiSuccess = await pipeline.ProcessAsync(settings, RoleRouter.Resolve(settings, "凯瑟 successful response"), null, null);
+Require(openAiSuccess.Outcome == RoleOutcome.Processed && openAiSuccess.Text == "OpenAI output", "OpenAI successful response");
+RoleResult triggerOnly = await pipeline.ProcessAsync(settings, RoleRouter.Resolve(settings, "翻译一下"), null, null);
+Require(triggerOnly.Outcome == RoleOutcome.Failed && triggerOnly.Text == "翻译一下" && calls == 3, "Trigger-only session remains recoverable");
 
 var stats = new StatisticsStore(directory);
 Guid sessionId = Guid.NewGuid();
