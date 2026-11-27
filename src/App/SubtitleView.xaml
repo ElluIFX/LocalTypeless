@@ -1,0 +1,37 @@
+<UserControl x:Class="OpenTypeless.SubtitleView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid RowSpacing="16" Padding="1,0,6,0">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Style="{StaticResource PanelCard}" Padding="22" Background="{ThemeResource DictationSurface}">
+   <StackPanel Spacing="12">
+    <TextBlock x:Name="FileName" x:FieldModifier="internal" Text="选择音频或视频文件" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+    <TextBlock x:Name="FileDetail" x:FieldModifier="internal" Text="在本地生成带时间戳的 SRT 字幕" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+     <Button x:Name="SelectFile" x:FieldModifier="internal" Content="选择文件"/>
+     <Button x:Name="Convert" x:FieldModifier="internal" Content="开始转写" Style="{ThemeResource AccentButtonStyle}" IsEnabled="False"/>
+     <Button x:Name="Stop" x:FieldModifier="internal" Content="取消" Visibility="Collapsed"/>
+    </StackPanel>
+    <ProgressBar x:Name="Progress" x:FieldModifier="internal" Minimum="0" Maximum="1" Visibility="Collapsed" AutomationProperties.Name="字幕转写进度"/>
+   </StackPanel>
+  </Border>
+  <Grid Grid.Row="1" RowSpacing="8">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <TextBlock Text="字幕预览" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+   <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="4">
+    <Grid>
+     <TextBlock x:Name="Empty" x:FieldModifier="internal" Text="转写后，字幕将逐段显示在这里" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+     <ListView x:Name="Cues" x:FieldModifier="internal" SelectionMode="None" IsItemClickEnabled="False" AutomationProperties.Name="字幕片段">
+      <ListView.ItemTemplate><DataTemplate><Grid Padding="8,10" ColumnSpacing="18"><Grid.ColumnDefinitions><ColumnDefinition Width="82"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Stamp}" FontFamily="Consolas" Foreground="{ThemeResource SignalBrush}"/><TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/></Grid></DataTemplate></ListView.ItemTemplate>
+      <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListView.ItemContainerStyle>
+     </ListView>
+    </Grid>
+   </Border>
+  </Grid>
+  <Grid Grid.Row="2" ColumnSpacing="8">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <TextBlock x:Name="Status" x:FieldModifier="internal" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+   <Button x:Name="Export" x:FieldModifier="internal" Grid.Column="1" Content="导出 SRT" IsEnabled="False"/>
+  </Grid>
+ </Grid>
+</UserControl>
