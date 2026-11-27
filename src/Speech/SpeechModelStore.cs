@@ -87,7 +87,7 @@ public sealed class SpeechModelStore
         }
     }
 
-    internal async Task<string?> FindVerifiedModelAsync(CancellationToken cancellationToken)
+    public async Task<string?> FindVerifiedModelAsync(CancellationToken cancellationToken = default)
     {
         var bundledPath = Path.Combine(AppContext.BaseDirectory, "Models", ModelFileName);
         foreach (var path in new[] { bundledPath, InstallPath })
