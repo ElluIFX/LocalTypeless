@@ -98,7 +98,7 @@ public sealed class ProviderClient(HttpClient client)
             string? output = anthropic ? ReadAnthropic(document.RootElement) : ReadOpenAi(document.RootElement);
             if (string.IsNullOrWhiteSpace(output)) throw new ProviderException("模型服务未返回文本");
             cancellationToken.ThrowIfCancellationRequested();
-            return output.Trim();
+            return output;
         }
         catch (JsonException)
         {

@@ -109,7 +109,8 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await TestModelAsync(notice, dialog, selected, ReadRole(), testing.Token);
+            try { await TestModelAsync(notice, dialog, selected, ReadRole(), testing.Token); }
+            catch (ArgumentException exception) { EditorNotice(notice, exception.Message); }
         });
         form.Children.Add(test);
         dialog.Closed += (_, _) => testing.Cancel();
@@ -118,8 +119,6 @@ public sealed partial class MainWindow
             var nextRole = ReadRole();
             if (nextRole.Name.Length == 0 || nextRole.Prompt.Length == 0)
                 throw new ArgumentException("请填写角色名称和提示词");
-            if (!double.IsNaN(tokens.Value) && (tokens.Value < 1 || tokens.Value > int.MaxValue || tokens.Value != Math.Truncate(tokens.Value)))
-                throw new ArgumentException("最大输出令牌数必须是正整数");
             if (SelectedProvider()?.Protocol == ProviderProtocol.Anthropic && nextRole.Temperature is > 1)
                 throw new ArgumentException("Anthropic 温度范围为 0 至 1");
             if (enabled.IsOn && (nextRole.ProviderId is null || nextRole.Model.Length == 0))
@@ -142,15 +141,21 @@ public sealed partial class MainWindow
 
         ProviderSettings? SelectedProvider() => provider.SelectedIndex > 0 ? providers[provider.SelectedIndex - 1] : null;
 
-        RoleSettings ReadRole() => source with
+        RoleSettings ReadRole()
         {
-            Name = name.Text.Trim(), Prompt = prompt.Text.Trim(), Enabled = source.Kind != RoleKind.Custom || enabled.IsOn,
-            ProviderId = SelectedProvider()?.Id, Model = model.Text.Trim(),
-            Temperature = double.IsNaN(temperature.Value) ? null : temperature.Value,
-            MaxOutputTokens = double.IsNaN(tokens.Value) ? null : (int)tokens.Value,
-            Shortcut = source.Kind == RoleKind.Custom && trigger.SelectedIndex == 0 ? chord.Value : null,
-            TriggerPrefix = source.Kind == RoleKind.Custom && trigger.SelectedIndex == 1 ? prefix.Text.Trim() : ""
-        };
+            if (!double.IsNaN(tokens.Value) && (tokens.Value < 1 || tokens.Value > int.MaxValue || tokens.Value != Math.Truncate(tokens.Value)))
+                throw new ArgumentException("最大输出令牌数必须是正整数");
+
+            return source with
+            {
+                Name = name.Text.Trim(), Prompt = prompt.Text.Trim(), Enabled = source.Kind != RoleKind.Custom || enabled.IsOn,
+                ProviderId = SelectedProvider()?.Id, Model = model.Text.Trim(),
+                Temperature = double.IsNaN(temperature.Value) ? null : temperature.Value,
+                MaxOutputTokens = double.IsNaN(tokens.Value) ? null : (int)tokens.Value,
+                Shortcut = source.Kind == RoleKind.Custom && trigger.SelectedIndex == 0 ? chord.Value : null,
+                TriggerPrefix = source.Kind == RoleKind.Custom && trigger.SelectedIndex == 1 ? prefix.Text.Trim() : ""
+            };
+        }
     }
 
     private async Task TestModelAsync(InfoBar notice, ContentDialog dialog, ProviderSettings provider, RoleSettings role, CancellationToken cancellationToken)
@@ -163,7 +168,7 @@ public sealed partial class MainWindow
         try
         {
             var client = new ProviderClient(_http);
-            await client.CompleteAsync(provider, role with { Temperature = null, MaxOutputTokens = null },
+            await client.CompleteAsync(provider, role,
                 "Reply with OK.", Store.Credentials.Get(provider.Id), timeout.Token);
             if (!cancellationToken.IsCancellationRequested) EditorNotice(notice, "模型连接成功", InfoBarSeverity.Success);
         }

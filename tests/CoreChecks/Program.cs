@@ -2,7 +2,8 @@ using System.Net;
 using System.Text.Json;
 using OpenTypeless.Core;
 
-string directory = Path.Combine(Path.GetTempPath(), "OpenTypeless.CoreChecks", Guid.NewGuid().ToString("N"));
+using var temporary = new TestDirectory();
+string directory = temporary.Path;
 var store = new SettingsStore(directory);
 AppSettings initial = store.Load();
 Require(!initial.PolishEnabled && !initial.DefaultRoleEnabled && initial.Roles.Count == 3, "Initial raw dictation");
@@ -105,4 +106,10 @@ static HttpResponseMessage Response(HttpStatusCode status, string body) => new(s
 sealed class FixtureHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
+}
+
+sealed class TestDirectory : IDisposable
+{
+    public string Path { get; } = Directory.CreateTempSubdirectory("OpenTypeless.CoreChecks-").FullName;
+    public void Dispose() => Directory.Delete(Path, recursive: true);
 }

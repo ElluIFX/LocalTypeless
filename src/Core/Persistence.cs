@@ -21,8 +21,9 @@ public sealed class SettingsStore(string directory)
         JsonFile.Write(_path, settings);
     }
 
-    private static void Validate(AppSettings settings)
+    public static void Validate(AppSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
         if (settings.Roles.Select(role => role.Id).Distinct().Count() != settings.Roles.Count ||
             settings.Providers.Select(provider => provider.Id).Distinct().Count() != settings.Providers.Count)
         {
@@ -45,11 +46,17 @@ public sealed class SettingsStore(string directory)
             }
         }
 
-        var prefixes = activeRoles.Select(role => RoleRouter.NormalizePrefix(role.TriggerPrefix))
-            .Where(prefix => prefix.Length > 0).ToArray();
-        if (prefixes.Distinct(StringComparer.OrdinalIgnoreCase).Count() != prefixes.Length)
+        var prefixes = activeRoles.Where(role => !string.IsNullOrWhiteSpace(role.TriggerPrefix))
+            .Select(role => (role.Name, Prefix: RoleRouter.NormalizePrefix(role.TriggerPrefix))).ToArray();
+        foreach (var (name, prefix) in prefixes)
         {
-            throw new ArgumentException("角色触发词重复");
+            if (prefix.Length == 0) throw new ArgumentException($"请为「{name}」输入有效的句首触发词");
+        }
+
+        var duplicate = prefixes.GroupBy(item => item.Prefix, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
+        if (duplicate is not null)
+        {
+            throw new ArgumentException($"角色触发词「{duplicate.Key}」重复：{string.Join("、", duplicate.Select(item => item.Name))}");
         }
 
         foreach (ProviderSettings provider in settings.Providers)
