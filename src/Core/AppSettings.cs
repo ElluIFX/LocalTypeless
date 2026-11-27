@@ -10,7 +10,6 @@ public sealed record AppSettings
     public List<VocabularyEntry> Vocabulary { get; init; } = [];
     public bool PolishEnabled { get; init; }
     public bool DefaultRoleEnabled { get; init; }
-    public string? MicrophoneId { get; init; }
 }
 
 public enum TriggerMode { Hold, Toggle, Hybrid }

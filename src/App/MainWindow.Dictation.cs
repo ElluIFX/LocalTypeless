@@ -205,9 +205,6 @@ public sealed partial class MainWindow
                 clipboard = DesktopClipboard.ReadText(session.ClipboardSequence);
             var result = await _roles.ProcessAsync(session.Settings, route, selection, clipboard, token);
             token.ThrowIfCancellationRequested();
-            _lastText = result.Text;
-            _retry = result.Outcome is RoleOutcome.Failed or RoleOutcome.Fallback && route.Role is not null
-                ? new(route.Role.Id, route.Input, route.OriginalText, selection, clipboard) : null;
             if (result.Outcome == RoleOutcome.Failed)
             {
                 terminal = "角色处理失败";
@@ -216,19 +213,34 @@ public sealed partial class MainWindow
             else
             {
                 TextDeliveryResult? delivery = null;
-                if (!session.Preview && session.Target is not null &&
-                    (selection is null || selection == await session.Target.ReadSelectionAsync(token)))
+                if (!session.Preview && session.Target is not null)
                 {
-                    delivery = await session.Target.DeliverAsync(result.Text, token);
+                    SetPhase("正在输入");
+                    try
+                    {
+                        if (selection is null || selection == await session.Target.ReadSelectionAsync(token))
+                            delivery = await session.Target.DeliverAsync(result.Text, token);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    { Inform($"输入失败，可在听写页复制结果。{ex.Message}", InfoBarSeverity.Warning); }
                 }
+                if (delivery != TextDeliveryResult.Delivered) token.ThrowIfCancellationRequested();
                 terminal = session.Preview ? "试录完成" : delivery == TextDeliveryResult.Delivered ? "已发送到输入位置" : "结果已保留";
                 _resultStatus = (result.Outcome == RoleOutcome.Fallback ? $"{result.Error}，已使用原文。 " : "") +
                     (session.Preview || delivery == TextDeliveryResult.Delivered ? terminal : "未输入到原位置，可复制结果");
             }
+            _lastText = result.Text;
+            _retry = result.Outcome is RoleOutcome.Failed or RoleOutcome.Fallback && route.Role is not null
+                ? new(route.Role.Id, route.Input, route.OriginalText, selection, clipboard) : null;
             try { _totals = _statistics.Record(session.Id, result.Text, TimeSpan.FromSeconds(samples.Length / 16000d)); }
             catch (Exception ex) { Inform($"结果已保留，统计保存失败。{ex.Message}", InfoBarSeverity.Warning); }
         }
         catch (OperationCanceledException) { terminal = "录音已取消"; }
+        catch (SpeechRuntimeUnavailableException)
+        {
+            terminal = "识别引擎不可用";
+            Inform("请从完整的程序目录启动，确认其中包含 runtimes 文件夹和 C++ 运行库", InfoBarSeverity.Error);
+        }
         catch (Exception ex) { terminal = "听写失败"; Inform($"听写失败。{ex.Message}", InfoBarSeverity.Error); }
         finally { CompleteSession(session, terminal); }
     }

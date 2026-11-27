@@ -18,11 +18,11 @@ public sealed class StatisticsStore(string directory)
         lock (Gate)
         {
             var state = LoadState();
-            if (string.IsNullOrWhiteSpace(text) || !state.SessionIds.Add(sessionId)) return state.Statistics;
+            if (string.IsNullOrWhiteSpace(text) || state.LastSessionId == sessionId) return state.Statistics;
 
             var total = new DictationStatistics(state.Statistics.Sessions + 1,
                 state.Statistics.Words + CountWords(text), state.Statistics.AudioDuration + audioDuration);
-            JsonFile.Write(_path, state with { Statistics = total });
+            JsonFile.Write(_path, new State(total, sessionId));
             return total;
         }
     }
@@ -47,8 +47,8 @@ public sealed class StatisticsStore(string directory)
         return count;
     }
 
-    private State LoadState() => JsonFile.Read<State>(_path) ?? new(new(0, 0, TimeSpan.Zero), []);
+    private State LoadState() => JsonFile.Read<State>(_path) ?? new(new(0, 0, TimeSpan.Zero), null);
 
-    private sealed record State(DictationStatistics Statistics, HashSet<Guid> SessionIds);
+    private sealed record State(DictationStatistics Statistics, Guid? LastSessionId);
     private enum WordPart { None, Cjk, Word, Number }
 }
