@@ -26,4 +26,13 @@
     <ProjectReference Include="..\Core\OpenTypeless.Core.csproj"/>
     <ProjectReference Include="..\Speech\OpenTypeless.Speech.csproj"/>
   </ItemGroup>
+  <Target Name="PublishCompiledWinUIResources" BeforeTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <CompiledWinUIResource Include="$(TargetDir)*.xbf;$(TargetDir)$(AssemblyName).pri"/>
+      <ResolvedFileToPublish Include="@(CompiledWinUIResource)">
+        <RelativePath>%(CompiledWinUIResource.Filename)%(CompiledWinUIResource.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>
