@@ -1,0 +1,51 @@
+<UserControl x:Class="OpenTypeless.DictationView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <StackPanel Spacing="16" Padding="1,0,8,12">
+   <Border Background="{ThemeResource DictationSurface}" CornerRadius="16" Padding="26,23" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+    <Grid ColumnSpacing="16">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <StackPanel Spacing="9">
+      <TextBlock x:FieldModifier="internal" x:Name="State" Text="准备听写" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+      <TextBlock x:FieldModifier="internal" x:Name="GestureTip" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+       <Button x:FieldModifier="internal" x:Name="Record" Content="试录一段" Style="{ThemeResource AccentButtonStyle}"/>
+       <Button x:FieldModifier="internal" x:Name="Cancel" Content="取消" Visibility="Collapsed"/>
+       <Button x:FieldModifier="internal" x:Name="ChangeKey" Content="更改快捷键"/>
+      </StackPanel>
+     </StackPanel>
+     <Viewbox Grid.Column="1" MaxWidth="128" Width="94" StretchDirection="DownOnly" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+      <Path x:FieldModifier="internal" x:Name="Signal" Data="M 5,30 L 5,38 M 18,19 L 18,50 M 31,6 L 31,62 M 44,16 L 44,52 M 57,1 L 57,67 M 70,15 L 70,53 M 83,24 L 83,44 M 96,29 L 96,39" Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     </Viewbox>
+    </Grid>
+   </Border>
+   <Grid ColumnSpacing="10">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border Style="{StaticResource PanelCard}"><StackPanel Spacing="4"><TextBlock Text="听写次数" Style="{ThemeResource CaptionTextBlockStyle}"/><TextBlock x:FieldModifier="internal" x:Name="Sessions" Style="{ThemeResource SubtitleTextBlockStyle}"/></StackPanel></Border>
+    <Border Grid.Column="1" Style="{StaticResource PanelCard}"><StackPanel Spacing="4"><TextBlock Text="听写字数" Style="{ThemeResource CaptionTextBlockStyle}"/><TextBlock x:FieldModifier="internal" x:Name="Words" Style="{ThemeResource SubtitleTextBlockStyle}"/></StackPanel></Border>
+    <Border Grid.Column="2" Style="{StaticResource PanelCard}"><StackPanel Spacing="4"><TextBlock Text="录音时长" Style="{ThemeResource CaptionTextBlockStyle}"/><TextBlock x:FieldModifier="internal" x:Name="Duration" Style="{ThemeResource SubtitleTextBlockStyle}"/></StackPanel></Border>
+   </Grid>
+   <Border Style="{StaticResource PanelCard}">
+    <Grid RowSpacing="10">
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <TextBlock Text="最近一次听写" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"><Button x:FieldModifier="internal" x:Name="Retry" Content="重试角色" Visibility="Collapsed"/><Button x:FieldModifier="internal" x:Name="Copy" Content="复制"/></StackPanel>
+     <TextBlock x:FieldModifier="internal" x:Name="Result" Grid.Row="1" Grid.ColumnSpan="2" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+     <TextBlock x:FieldModifier="internal" x:Name="ResultStatus" Grid.Row="2" Grid.ColumnSpan="2" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
+    </Grid>
+   </Border>
+   <Border Style="{StaticResource PanelCard}">
+    <Grid ColumnSpacing="12" RowSpacing="8">
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <TextBlock Text="本地语音模型" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+     <TextBlock x:FieldModifier="internal" x:Name="Model" Grid.Row="1" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+     <Button x:FieldModifier="internal" x:Name="Install" Grid.Column="1" Grid.RowSpan="2" Content="下载模型"/>
+     <ProgressBar x:FieldModifier="internal" x:Name="Download" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" Maximum="1"/>
+    </Grid>
+   </Border>
+  </StackPanel>
+ </ScrollViewer>
+</UserControl>
