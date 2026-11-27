@@ -30,10 +30,19 @@ public sealed class SettingsStore(string directory)
         }
 
         var activeRoles = settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom).ToArray();
-        var shortcuts = activeRoles.Select(role => role.Shortcut).OfType<Hotkey>().Append(settings.Shortcut).ToArray();
-        if (shortcuts.Distinct().Count() != shortcuts.Length)
+        var shortcuts = activeRoles.Where(role => role.Shortcut is not null).Select(role => (role.Name, Key: role.Shortcut!))
+            .Prepend((Name: "听写", Key: settings.Shortcut)).ToArray();
+        for (int first = 0; first < shortcuts.Length; first++)
         {
-            throw new ArgumentException("听写或角色快捷键重复");
+            for (int second = first + 1; second < shortcuts.Length; second++)
+            {
+                var left = shortcuts[first];
+                var right = shortcuts[second];
+                if (left.Key.HasSameChord(right.Key) || left.Key.IsChordPrefixOf(right.Key) || right.Key.IsChordPrefixOf(left.Key))
+                {
+                    throw new ArgumentException($"「{left.Name}」的快捷键 {left.Key} 与「{right.Name}」的 {right.Key} 冲突");
+                }
+            }
         }
 
         var prefixes = activeRoles.Select(role => RoleRouter.NormalizePrefix(role.TriggerPrefix))

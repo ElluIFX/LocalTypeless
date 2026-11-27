@@ -21,6 +21,20 @@ AppSettings settings = initial with
 store.Save(settings);
 settings = store.Load();
 Require(settings.Roles.Count == 3 && settings.Providers.Count == 2, "Settings round trip");
+Hotkey mouseChord = new(2, [0x46, 0x05, 0x46], TriggerMode.Hybrid);
+Require(mouseChord == new Hotkey(2, [0x05, 0x46], TriggerMode.Hybrid) && mouseChord.Keys.Count == 2,
+    "Hotkey normalizes keys and compares by value");
+var chordSettings = settings with { Shortcut = mouseChord };
+store.Save(chordSettings);
+Require(store.Load().Shortcut == mouseChord, "Hotkey mode and mouse chord round trip");
+var conflicting = shortRole with { Shortcut = new Hotkey(0, 0x05, TriggerMode.Hold) };
+try
+{
+    store.Save(chordSettings with { Roles = [conflicting] });
+    throw new InvalidOperationException("Ambiguous chord was accepted");
+}
+catch (ArgumentException) { }
+Require(store.Load().Shortcut == mouseChord && store.Load().Roles.Count == 3, "Conflicting hotkey preserves settings");
 Require(RoleRouter.GetPotentialContext(settings) == RoleContext.Selection, "Prefix role context availability");
 Require(RoleRouter.Resolve(settings, "翻译一下，凯瑟", shortRole.Id).Role?.Id == shortRole.Id, "Explicit shortcut priority");
 RoleRoute route = RoleRouter.Resolve(settings, "，翻译一下，凯瑟 boxing box");

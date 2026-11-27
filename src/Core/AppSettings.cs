@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OpenTypeless.Core;
 
 public sealed record AppSettings
@@ -11,8 +13,54 @@ public sealed record AppSettings
     public string? MicrophoneId { get; init; }
 }
 
-public sealed record Hotkey(uint Modifiers, uint VirtualKey)
+public enum TriggerMode { Hold, Toggle, Hybrid }
+
+public sealed class Hotkey : IEquatable<Hotkey>
 {
+    private readonly uint[] _keys;
+
+    public Hotkey(uint modifiers, uint virtualKey, TriggerMode mode = TriggerMode.Toggle) : this(modifiers, [virtualKey], mode) { }
+
+    [JsonConstructor]
+    public Hotkey(uint modifiers, List<uint> keys, TriggerMode mode = TriggerMode.Toggle)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if ((modifiers & ~0xFu) != 0) throw new ArgumentException("无效的快捷键修饰键", nameof(modifiers));
+        if (keys.Count == 0 || keys.Any(key => key is 0 or > 0xFE or 0x10 or 0x11 or 0x12 or 0x1B or 0x5B or 0x5C or >= 0xA0 and <= 0xA5))
+            throw new ArgumentException("快捷键包含无效的按键", nameof(keys));
+        if (!Enum.IsDefined(mode)) throw new ArgumentException("无效的快捷键触发方式", nameof(mode));
+        Modifiers = modifiers;
+        _keys = keys.Distinct().Order().ToArray();
+        Mode = mode;
+    }
+
+    public uint Modifiers { get; }
+    public List<uint> Keys => [.. _keys];
+    [JsonIgnore]
+    public uint VirtualKey => _keys[0];
+    public TriggerMode Mode { get; }
+
+    public bool HasSameChord(Hotkey other) => Modifiers == other.Modifiers && _keys.AsSpan().SequenceEqual(other._keys);
+
+    public bool IsChordPrefixOf(Hotkey other) => (Modifiers & other.Modifiers) == Modifiers &&
+        (Modifiers != other.Modifiers || _keys.Length < other._keys.Length) &&
+        _keys.All(key => Array.BinarySearch(other._keys, key) >= 0);
+
+    public bool Equals(Hotkey? other) => other is not null && Mode == other.Mode && HasSameChord(other);
+    public override bool Equals(object? obj) => obj is Hotkey other && Equals(other);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Modifiers);
+        hash.Add(Mode);
+        foreach (uint key in _keys) hash.Add(key);
+        return hash.ToHashCode();
+    }
+
+    public static bool operator ==(Hotkey? left, Hotkey? right) => Equals(left, right);
+    public static bool operator !=(Hotkey? left, Hotkey? right) => !Equals(left, right);
+
     public override string ToString()
     {
         var keys = new List<string>();
@@ -21,11 +69,17 @@ public sealed record Hotkey(uint Modifiers, uint VirtualKey)
         if ((Modifiers & 0x0004) != 0) keys.Add("Shift");
         if ((Modifiers & 0x0008) != 0) keys.Add("Win");
 
-        keys.Add(VirtualKey switch
+        keys.AddRange(_keys.Select(KeyLabel));
+        return string.Join("+", keys);
+    }
+
+    private static string KeyLabel(uint key) => key switch
         {
-            >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A => ((char)VirtualKey).ToString(),
-            >= 0x70 and <= 0x87 => $"F{VirtualKey - 0x6F}",
-            >= 0x60 and <= 0x69 => $"Num {VirtualKey - 0x60}",
+            >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A => ((char)key).ToString(),
+            >= 0x70 and <= 0x87 => $"F{key - 0x6F}",
+            >= 0x60 and <= 0x69 => $"Num {key - 0x60}",
+            0x05 => "鼠标 X1",
+            0x06 => "鼠标 X2",
             0x08 => "Backspace",
             0x09 => "Tab",
             0x0D => "Enter",
@@ -41,10 +95,8 @@ public sealed record Hotkey(uint Modifiers, uint VirtualKey)
             0x28 => "Down",
             0x2D => "Insert",
             0x2E => "Delete",
-            _ => $"0x{VirtualKey:X2}"
-        });
-        return string.Join("+", keys);
-    }
+            _ => $"0x{key:X2}"
+        };
 }
 
 public enum RoleKind { Default, Polish, Custom }
