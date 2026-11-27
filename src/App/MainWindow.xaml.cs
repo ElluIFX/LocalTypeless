@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<Guid, int> _roleIds = [];
     private int _nextRoleId = 100;
     private bool _capturingKey, _quitting, _allowClose;
+    private ShortcutField? _captureField;
     private string _page = "home";
     private AppSettings Settings { get; set; }
     private XamlRoot DialogRoot => Layout.XamlRoot;
@@ -61,6 +62,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32(Math.Min((int)(1100 * scale), work.Width),
             Math.Min((int)(810 * scale), work.Height)));
         _hotkeys.Edge += OnHotkey;
+        _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureMouseEdge(key, down);
         _tray.OpenRequested += () => DispatcherQueue.TryEnqueue(Reveal);
         _tray.CancelRequested += () => DispatcherQueue.TryEnqueue(CancelSession);
         _tray.QuitRequested += () => DispatcherQueue.TryEnqueue(RequestQuit);
@@ -172,10 +174,11 @@ public sealed partial class MainWindow : Window
         RefreshHome();
     }
 
-    private void CaptureChanged(bool capture)
+    private void CaptureChanged(ShortcutField? field)
     {
-        _capturingKey = capture;
-        _hotkeys.IsSuspended = capture;
+        _captureField = field;
+        _capturingKey = field is not null;
+        _hotkeys.IsSuspended = _capturingKey;
     }
 
     private void OnHotkey(int id, bool down, long timestamp)
