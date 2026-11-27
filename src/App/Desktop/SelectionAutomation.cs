@@ -2,12 +2,16 @@ using System.Runtime.InteropServices;
 
 namespace OpenTypeless.Desktop;
 
-internal sealed record AutomationFocus(int[] RuntimeId, bool IsPassword);
+internal sealed record AutomationFocus(int[] RuntimeId, bool IsPassword, bool AcceptsTextPaste);
 
 internal static class SelectionAutomation
 {
     private const int PasswordProperty = 30019;
+    private const int ValuePatternAvailable = 30043;
+    private const int ValueReadOnly = 30046;
+    private const int TextPatternAvailable = 30040;
     private const int TextPattern = 10014;
+    private const int TextReadOnly = 40015;
     private const int SelectionLimit = 16_384;
     private static int _queryRunning;
 
@@ -25,13 +29,29 @@ internal static class SelectionAutomation
         });
     }
 
-    public static AutomationFocus? GetFocus()
+    public static AutomationFocus? GetFocus() => GetFocus(checkEditable: false);
+
+    public static AutomationFocus? GetEditableFocus() => GetFocus(checkEditable: true);
+
+    private static AutomationFocus? GetFocus(bool checkEditable)
     {
         var element = CreateClient().GetFocusedElement();
         if (element is null) return null;
         var runtimeId = element.GetRuntimeId();
-        if (runtimeId.Length == 0) return null;
-        return new(runtimeId, element.GetCurrentPropertyValue(PasswordProperty) is true);
+        if (runtimeId is not { Length: > 0 }) return null;
+        var password = element.GetCurrentPropertyValue(PasswordProperty) is true;
+        var editable = checkEditable && !password && IsEditable(element);
+        return new(runtimeId, password, editable);
+    }
+
+    private static bool IsEditable(IElement element)
+    {
+        // Providers can expose editability through Value or through a rich Text range.
+        if (element.GetCurrentPropertyValue(ValuePatternAvailable) is true)
+            return element.GetCurrentPropertyValue(ValueReadOnly) is false;
+        return element.GetCurrentPropertyValue(TextPatternAvailable) is true &&
+            element.GetCurrentPattern(TextPattern) is ITextPattern text &&
+            text.GetDocumentRange()?.GetAttributeValue(TextReadOnly) is false;
     }
 
     public static string? ReadSelection(AutomationFocus expected)
@@ -76,7 +96,7 @@ internal static class SelectionAutomation
     {
         void SetFocus();
         [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)]
-        int[] GetRuntimeId();
+        int[]? GetRuntimeId();
         void _VtblGap1_5();
         [return: MarshalAs(UnmanagedType.Struct)]
         object? GetCurrentPropertyValue(int propertyId);
@@ -90,6 +110,8 @@ internal static class SelectionAutomation
     {
         void _VtblGap1_2();
         ITextRangeArray? GetSelection();
+        void GetVisibleRanges();
+        ITextRange? GetDocumentRange();
     }
 
     [ComImport, Guid("ce4ae76a-e717-4c98-81ea-47371d028eb6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -102,7 +124,10 @@ internal static class SelectionAutomation
     [ComImport, Guid("a543cc6a-f4ae-494b-8239-c814481187a8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface ITextRange
     {
-        void _VtblGap1_9();
+        void _VtblGap1_6();
+        [return: MarshalAs(UnmanagedType.Struct)]
+        object? GetAttributeValue(int attributeId);
+        void _VtblGap2_2();
         [return: MarshalAs(UnmanagedType.BStr)]
         string GetText(int maxLength);
     }

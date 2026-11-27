@@ -43,7 +43,6 @@ public sealed class StatusOverlay : IDisposable
         presenter.IsResizable = false;
         presenter.IsMinimizable = false;
         presenter.IsMaximizable = false;
-        _window.AppWindow.IsShownInSwitchers = false;
         var style = GetWindowLong(_hwnd, -20);
         SetWindowLong(_hwnd, -20, (style & ~0x00040000) | 0x08000080);
         _subclass = new WindowSubclass(_hwnd, OnMessage);
@@ -101,6 +100,7 @@ public sealed class StatusOverlay : IDisposable
         _spinner.Visibility = animate ? Visibility.Visible : Visibility.Collapsed;
         _visible = true;
         Position();
+        if (!_window.AppWindow.IsVisible) _window.AppWindow.Show(activateWindow: false);
         if (listening && _settings.AnimationsEnabled) _timer.Start();
         else _timer.Stop();
     }
@@ -119,7 +119,7 @@ public sealed class StatusOverlay : IDisposable
         _spinner.IsActive = false;
         _level = _displayLevel = 0;
         RenderLevel();
-        ShowWindow(_hwnd, 0);
+        _window.AppWindow.Hide();
     }
 
     public void Dispose()
@@ -163,7 +163,7 @@ public sealed class StatusOverlay : IDisposable
         var y = info.Work.Bottom - height - (int)Math.Round(18 * scale);
         var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, height, height);
         if (region != 0 && SetWindowRgn(_hwnd, region, true) == 0) DeleteObject(region);
-        SetWindowPos(_hwnd, -1, x, y, width, height, 0x0010 | 0x0040);
+        SetWindowPos(_hwnd, -1, x, y, width, height, 0x0010);
     }
 
     private nint? OnMessage(uint message, nuint wParam, nint lParam)
@@ -184,7 +184,6 @@ public sealed class StatusOverlay : IDisposable
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(Point point, uint flags);
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(nint hwnd, int command);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
     [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
