@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using OpenTypeless.Core;
@@ -9,12 +10,14 @@ public sealed class NativeHotkeys : IDisposable
 {
     private const byte Escape = 0x1B;
     private readonly DispatcherQueue _dispatcher;
+    private readonly nint _window;
     private readonly HookProc _keyboardProc;
     private readonly HookProc _mouseProc;
     private readonly Dictionary<int, Binding> _bindings = [];
     private readonly bool[] _observed = new bool[256];
     private readonly bool[] _down = new bool[256];
     private readonly bool[] _consumed = new bool[256];
+    private readonly bool[] _capturedMouse = new bool[2];
     private readonly object _gate = new();
     private readonly Thread _thread;
     private readonly uint _threadId;
@@ -25,6 +28,7 @@ public sealed class NativeHotkeys : IDisposable
     public NativeHotkeys(nint hwnd)
     {
         if (hwnd == 0) throw new ArgumentException("A window handle is required.", nameof(hwnd));
+        _window = hwnd;
         _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("A dispatcher queue is required.");
         _keyboardProc = HandleKeyboard;
         _mouseProc = HandleMouse;
@@ -34,7 +38,8 @@ public sealed class NativeHotkeys : IDisposable
         _threadId = ready.Task.GetAwaiter().GetResult();
     }
 
-    public event Action<int, bool>? Edge;
+    public event Action<int, bool, long>? Edge;
+    public event Action<uint, bool>? CaptureMouseEdge;
 
     public bool IsSuspended
     {
@@ -206,14 +211,37 @@ public sealed class NativeHotkeys : IDisposable
                 0x0207 or 0x0208 => 4,
                 _ => (Marshal.ReadInt32(data, 8) >> 16) == 1 ? (byte)5 : (byte)6
             };
-            if ((flags & 1) == 0)
+            var isDown = message is 0x0201 or 0x0204 or 0x0207 or 0x020B;
+            lock (_gate)
             {
-                lock (_gate)
-                    if (!_disposed && Process(key, message is 0x0201 or 0x0204 or 0x0207 or 0x020B)) return 1;
+                if (!_disposed && (key is 5 or 6 && CaptureSideButton(key, isDown) ||
+                    (flags & 1) == 0 && Process(key, isDown))) return 1;
             }
         }
 
         return CallNextHookEx(0, code, message, data);
+    }
+
+    private bool CaptureSideButton(byte key, bool isDown)
+    {
+        var index = key - 5;
+        var captured = _capturedMouse[index];
+        if (!isDown) _capturedMouse[index] = false;
+        var capturing = _suspended && GetForegroundWindow() == _window && CaptureMouseEdge is not null;
+        if (capturing && captured != isDown)
+        {
+            _capturedMouse[index] = isDown;
+            if (_observed[key]) _down[key] = isDown;
+            var version = _suspensionVersion;
+            _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
+            {
+                lock (_gate)
+                    if (_disposed || !_suspended || version != _suspensionVersion || GetForegroundWindow() != _window) return;
+                CaptureMouseEdge?.Invoke(key, isDown);
+            });
+        }
+        else if (!isDown && captured && _observed[key]) _down[key] = false;
+        return captured || capturing && isDown;
     }
 
     private bool Process(byte physical, bool isDown)
@@ -250,12 +278,13 @@ public sealed class NativeHotkeys : IDisposable
     private void PostEdge(int id, Binding binding, bool isDown)
     {
         var version = _suspensionVersion;
+        var timestamp = Stopwatch.GetTimestamp();
         _dispatcher.TryEnqueue(() =>
         {
             lock (_gate)
                 if (_suspended || version != _suspensionVersion || !_bindings.TryGetValue(id, out var current) ||
                     !ReferenceEquals(binding, current)) return;
-            Edge?.Invoke(id, isDown);
+            Edge?.Invoke(id, isDown, timestamp);
         });
     }
 
@@ -311,6 +340,7 @@ public sealed class NativeHotkeys : IDisposable
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(nint hook);
     [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nuint message, nint data);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll", EntryPoint = "GetMessageW")] private static extern int GetMessage(out Message message, nint hwnd, uint min, uint max);
     [DllImport("user32.dll", EntryPoint = "PeekMessageW")] private static extern bool PeekMessage(out Message message, nint hwnd, uint min, uint max, uint remove);
     [DllImport("user32.dll", EntryPoint = "PostThreadMessageW")] private static extern bool PostThreadMessage(uint id, uint message, nuint wParam, nint lParam);
