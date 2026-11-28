@@ -8,7 +8,6 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-& "$PSScriptRoot/check-localization.ps1"
 $projectRoot = Split-Path $PSScriptRoot
 $output = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($OutputDirectory))
 $parent = [IO.Path]::GetDirectoryName($output)

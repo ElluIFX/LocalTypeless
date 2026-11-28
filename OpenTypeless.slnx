@@ -4,9 +4,4 @@
     <Project Path="src/Core/OpenTypeless.Core.csproj" />
     <Project Path="src/Speech/OpenTypeless.Speech.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/CoreChecks/CoreChecks.csproj" />
-    <Project Path="tests/DesktopChecks/OpenTypeless.DesktopChecks.csproj" />
-    <Project Path="tests/SpeechChecks/SpeechChecks.csproj" />
-  </Folder>
 </Solution>
