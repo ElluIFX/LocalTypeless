@@ -95,7 +95,12 @@ public static partial class RoleRouter
 
 public enum RoleOutcome { Raw, Processed, Fallback, Failed }
 
-public sealed record RoleResult(string Text, RoleOutcome Outcome, string? Error = null);
+public enum RoleRecovery { None, Retry, RecordAgain }
+
+public sealed record RoleResult(string Text, RoleOutcome Outcome, string? Error = null)
+{
+    public RoleRecovery Recovery { get; init; }
+}
 
 public sealed class RolePipeline(HttpClient client, ICredentialStore credentials)
 {
@@ -111,14 +116,17 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (route.Role is not { } role) return new(route.Input, RoleOutcome.Raw);
-        if (string.IsNullOrWhiteSpace(route.Input))
-            return new(route.OriginalText, RoleOutcome.Failed, L10n.Get("Core.RoleEmptyInput"));
 
         var context = route.Context;
-        if (context.HasFlag(RoleContext.Selection) && selection is null)
-            return Failure(role, route, L10n.Get("Core.RoleSelectionUnavailable"));
-        if (context.HasFlag(RoleContext.Clipboard) && clipboard is null)
-            return Failure(role, route, L10n.Get("Core.RoleClipboardUnavailable"));
+        if (context.HasFlag(RoleContext.Selection) && string.IsNullOrWhiteSpace(selection))
+            return Failure(role, route, L10n.Get("Core.RoleSelectionUnavailable"), RoleRecovery.RecordAgain);
+        if (context.HasFlag(RoleContext.Clipboard) && string.IsNullOrWhiteSpace(clipboard))
+            return Failure(role, route, L10n.Get("Core.RoleClipboardUnavailable"), RoleRecovery.RecordAgain);
+        if (context == RoleContext.None && string.IsNullOrWhiteSpace(route.Input))
+            return new(route.OriginalText, RoleOutcome.Failed, L10n.Get("Core.RoleEmptyInput"))
+            {
+                Recovery = RoleRecovery.RecordAgain
+            };
 
         var provider = settings.Providers.Find(provider => provider.Id == role.ProviderId);
         if (provider is null || string.IsNullOrWhiteSpace(role.Model))
@@ -155,9 +163,8 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
         }
     }
 
-    private static RoleResult Failure(RoleSettings role, RoleRoute route, string message) => role.Kind switch
-    {
-        RoleKind.Polish or RoleKind.Default => new(route.Input, RoleOutcome.Fallback, message),
-        _ => new(route.OriginalText, RoleOutcome.Failed, message)
-    };
+    private static RoleResult Failure(RoleSettings role, RoleRoute route, string message, RoleRecovery recovery = RoleRecovery.Retry) =>
+        role.Kind is RoleKind.Polish or RoleKind.Default
+            ? new(route.Input, RoleOutcome.Fallback, message) { Recovery = recovery }
+            : new(route.OriginalText, RoleOutcome.Failed, message) { Recovery = recovery };
 }

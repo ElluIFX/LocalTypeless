@@ -1,27 +1,37 @@
 <UserControl x:Class="OpenTypeless.SubtitleView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:local="using:OpenTypeless" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
- <Grid RowSpacing="16" Padding="1,0,6,0">
+ <Grid RowSpacing="12" Padding="1,0,6,0">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Border Style="{StaticResource PanelCard}" Padding="22" Background="{ThemeResource DictationSurface}">
-   <StackPanel Spacing="12">
-    <TextBlock x:Name="FileName" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ChooseMedia}" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
-    <TextBlock x:Name="FileDetail" x:FieldModifier="internal" Text="{local:Loc Key=Settings.SubtitleDescription}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-    <StackPanel Orientation="Horizontal" Spacing="8">
-     <Button x:Name="SelectFile" x:FieldModifier="internal" Content="{local:Loc Key=Settings.ChooseFile}"/>
-     <Button x:Name="Convert" x:FieldModifier="internal" Content="{local:Loc Key=Settings.StartTranscription}" Style="{ThemeResource AccentButtonStyle}" IsEnabled="False"/>
-     <Button x:Name="Stop" x:FieldModifier="internal" Content="{local:Loc Key=Settings.Cancel}" Visibility="Collapsed"/>
-     <Button x:Name="ManageModel" x:FieldModifier="internal" Content="{local:Loc Key=Settings.ManageModel}" Visibility="Collapsed"/>
-    </StackPanel>
+  <Border Style="{StaticResource PanelCard}" Padding="16,12">
+   <StackPanel Spacing="8">
+    <CommandBar DefaultLabelPosition="Right" HorizontalAlignment="Stretch" Background="Transparent">
+     <AppBarButton x:Name="SelectFile" x:FieldModifier="internal" Label="{local:Loc Key=Settings.AddMedia}" Icon="OpenFile"/>
+     <AppBarButton x:Name="Convert" x:FieldModifier="internal" Label="{local:Loc Key=Settings.StartTranscription}" Icon="Play" IsEnabled="False"/>
+     <AppBarButton x:Name="Stop" x:FieldModifier="internal" Label="{local:Loc Key=Settings.Cancel}" Icon="Cancel" Visibility="Collapsed"/>
+     <AppBarButton x:Name="ManageModel" x:FieldModifier="internal" Label="{local:Loc Key=Settings.ManageModel}" Icon="Setting" Visibility="Collapsed"/>
+     <CommandBar.SecondaryCommands>
+      <AppBarButton x:Name="RemoveMedia" x:FieldModifier="internal" Label="{local:Loc Key=Settings.RemoveSelectedFile}"/>
+     </CommandBar.SecondaryCommands>
+    </CommandBar>
+    <ListView x:Name="MediaQueue" x:FieldModifier="internal" SelectionMode="Single" MaxHeight="136"
+              Visibility="Collapsed" AutomationProperties.Name="{local:Loc Key=Settings.MediaQueue}"/>
+    <TextBlock x:Name="QueueStatus" x:FieldModifier="internal" TextWrapping="Wrap"
+               Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
     <ProgressBar x:Name="Progress" x:FieldModifier="internal" Minimum="0" Maximum="1" Visibility="Collapsed" AutomationProperties.Name="{local:Loc Key=Settings.SubtitleProgress}"/>
    </StackPanel>
   </Border>
   <Grid Grid.Row="1" RowSpacing="8">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-   <TextBlock Text="{local:Loc Key=Settings.SubtitlePreview}" Style="{StaticResource SectionHeadingText}"/>
+   <StackPanel Spacing="4">
+    <TextBlock Text="{local:Loc Key=Settings.SubtitlePreview}" Style="{StaticResource SectionHeadingText}" AutomationProperties.HeadingLevel="Level2"/>
+    <TextBlock x:Name="FileDetail" x:FieldModifier="internal" TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
+   </StackPanel>
    <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="4">
     <Grid>
-     <TextBlock x:Name="Empty" x:FieldModifier="internal" Text="{local:Loc Key=Settings.EmptySubtitles}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+     <TextBlock x:Name="Empty" x:FieldModifier="internal" Text="{local:Loc Key=Settings.EmptySubtitles}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                TextWrapping="Wrap" TextAlignment="Center" Margin="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
      <ListView x:Name="Cues" x:FieldModifier="internal" SelectionMode="None" IsItemClickEnabled="False" AutomationProperties.Name="{local:Loc Key=Settings.SubtitleCues}">
       <ListView.ItemTemplate><DataTemplate><Grid Padding="8,10" ColumnSpacing="18"><Grid.ColumnDefinitions><ColumnDefinition Width="82"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Stamp}" FontFamily="Consolas" Foreground="{ThemeResource SignalBrush}"/><TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/></Grid></DataTemplate></ListView.ItemTemplate>
       <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListView.ItemContainerStyle>
@@ -32,7 +42,14 @@
   <Grid Grid.Row="2" ColumnSpacing="8">
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
    <TextBlock x:Name="Status" x:FieldModifier="internal" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-   <Button x:Name="Export" x:FieldModifier="internal" Grid.Column="1" Content="{local:Loc Key=Settings.ExportSrt}" IsEnabled="False"/>
+   <SplitButton x:Name="Export" x:FieldModifier="internal" Grid.Column="1" Content="{local:Loc Key=Settings.ExportSrt}" IsEnabled="False">
+    <SplitButton.Flyout>
+     <MenuFlyout>
+      <MenuFlyoutItem x:Name="ExportText" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportText}"/>
+      <MenuFlyoutItem x:Name="ExportAll" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportCompletedFiles}"/>
+     </MenuFlyout>
+    </SplitButton.Flyout>
+   </SplitButton>
   </Grid>
  </Grid>
 </UserControl>

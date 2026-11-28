@@ -100,4 +100,14 @@
   <data name="TraySpeech" xml:space="preserve"><value>语音识别</value></data>
   <data name="TraySettings" xml:space="preserve"><value>设置</value></data>
   <data name="ShortcutsPaused" xml:space="preserve"><value>听写快捷键已暂停</value></data>
+  <data name="PlainText" xml:space="preserve"><value>纯文本</value></data>
+  <data name="SubtitleQueued" xml:space="preserve"><value>等待转写</value></data>
+  <data name="SubtitleWorking" xml:space="preserve"><value>正在转写</value></data>
+  <data name="SubtitleFailed" xml:space="preserve"><value>转写失败</value></data>
+  <data name="SubtitleQueueSummary" xml:space="preserve"><value>{0} · 已完成 {1}/{2} 个文件</value></data>
+  <data name="SubtitleBatchProgress" xml:space="preserve"><value>{0}/{1} · {2} · {3}</value></data>
+  <data name="SubtitleBatchExported" xml:space="preserve"><value>已将 {0}/{1} 个文件的 SRT 和 TXT 保存到 {2}</value></data>
+  <data name="PreparingRecognition" xml:space="preserve"><value>正在加载语音识别模型</value></data>
+  <data name="DictationTargetNotEditable" xml:space="preserve"><value>原焦点无法输入文本。可以从听写面板复制结果。</value></data>
+  <data name="PreviousCuesKept" xml:space="preserve"><value>{0}，已保留上次转写结果</value></data>
 </root>

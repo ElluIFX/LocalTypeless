@@ -130,7 +130,6 @@ public sealed class SpeechModelStore
         SpeechModelDefinition model, SpeechTask task, CancellationToken cancellationToken)
     {
         var modelFiles = await VerifyInstalledAsync(model.Pack, cancellationToken).ConfigureAwait(false);
-        FileInfo[] auxiliaryFiles = [];
         var options = new Dictionary<string, object>
         {
             ["modelDirectory"] = model.DirectoryName
@@ -143,20 +142,23 @@ public sealed class SpeechModelStore
         }
         if (task == SpeechTask.File && (model.Engine == "qwen_asr" || model.Engine == "fun_asr_nano" && IsAlignerReady()))
         {
-            auxiliaryFiles = await VerifyInstalledAsync(Aligner, cancellationToken).ConfigureAwait(false);
+            var alignerFiles = await VerifyInstalledAsync(Aligner, cancellationToken).ConfigureAwait(false);
             options["alignerModelDirectory"] = Aligner.DirectoryName;
-            options["alignerEncoderFrontendFile"] = auxiliaryFiles[0].Name;
-            options["alignerEncoderBackendFile"] = auxiliaryFiles[1].Name;
-            options["alignerDecoderFile"] = auxiliaryFiles[2].Name;
+            options["alignerEncoderFrontendFile"] = alignerFiles[0].Name;
+            options["alignerEncoderBackendFile"] = alignerFiles[1].Name;
+            options["alignerDecoderFile"] = alignerFiles[2].Name;
+            options["alignerRevision"] = Revision(alignerFiles);
         }
         if (model.Engine == "paraformer")
         {
-            auxiliaryFiles = await VerifyInstalledAsync(Punctuation, cancellationToken).ConfigureAwait(false);
+            var punctuationFiles = await VerifyInstalledAsync(Punctuation, cancellationToken).ConfigureAwait(false);
+            options["punctuationRevision"] = Revision(punctuationFiles);
         }
-        var revision = string.Join('|', modelFiles.Concat(auxiliaryFiles).Select(file =>
-            FormattableString.Invariant($"{file.FullName}:{file.Length}:{file.LastWriteTimeUtc.Ticks}")));
-        return (options, revision);
+        return (options, Revision(modelFiles));
     }
+
+    private static string Revision(FileInfo[] files) => string.Join('|', files.Select(file =>
+        FormattableString.Invariant($"{file.FullName}:{file.Length}:{file.LastWriteTimeUtc.Ticks}")));
 
     private static FileInfo[]? ResolveFiles(string directory, ModelPack pack)
     {

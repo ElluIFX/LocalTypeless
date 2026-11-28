@@ -10,10 +10,11 @@ namespace OpenTypeless.Desktop;
 internal sealed class LayeredOverlaySurface : IDisposable
 {
     private readonly Bitmap _bitmap;
+    private readonly Bitmap _background;
+    private readonly Graphics _graphics, _backgroundGraphics;
     private readonly nint _memoryDc, _dib, _previous;
 
     public Size Size { get; }
-    public Graphics Graphics { get; }
 
     public LayeredOverlaySurface(Size size)
     {
@@ -36,23 +37,58 @@ internal sealed class LayeredOverlaySurface : IDisposable
         {
             if (_previous == 0 || _previous == -1) throw new Win32Exception(Marshal.GetLastWin32Error());
             _bitmap = new Bitmap(size.Width, size.Height, 4 * size.Width, PixelFormat.Format32bppPArgb, bits);
-            Graphics = System.Drawing.Graphics.FromImage(_bitmap);
-            Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            Graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            _graphics = Graphics.FromImage(_bitmap);
+            _background = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+            _backgroundGraphics = Graphics.FromImage(_background);
+            Configure(_graphics);
+            Configure(_backgroundGraphics);
         }
         catch
         {
-            Graphics?.Dispose();
+            _backgroundGraphics?.Dispose();
+            _background?.Dispose();
+            _graphics?.Dispose();
             _bitmap?.Dispose();
             ReleaseNativeSurface();
             throw;
         }
     }
 
+    private static void Configure(Graphics graphics)
+    {
+        graphics.PageUnit = GraphicsUnit.Pixel;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+    }
+
+    public Graphics BeginBackground(float scale)
+    {
+        _backgroundGraphics.ResetTransform();
+        _backgroundGraphics.Clear(Color.Transparent);
+        _backgroundGraphics.ScaleTransform(scale, scale);
+        return _backgroundGraphics;
+    }
+
+    public Graphics BeginFrame(float scale, bool useBackground)
+    {
+        _graphics.ResetTransform();
+        if (useBackground)
+        {
+            // Copy the premultiplied alpha, including pixels outside the capsule.
+            _graphics.CompositingMode = CompositingMode.SourceCopy;
+            _graphics.DrawImage(_background, new Rectangle(Point.Empty, Size), 0, 0, Size.Width, Size.Height, GraphicsUnit.Pixel);
+            _graphics.CompositingMode = CompositingMode.SourceOver;
+        }
+        else _graphics.Clear(Color.Transparent);
+        _graphics.ScaleTransform(scale, scale);
+        return _graphics;
+    }
+
     public void Present(nint hwnd, Point origin, byte opacity)
     {
-        Graphics.Flush(FlushIntention.Sync);
+        _graphics.Flush(FlushIntention.Sync);
         var size = Size;
         var source = Point.Empty;
         var blend = new BlendFunction { Opacity = opacity, AlphaFormat = 1 };
@@ -62,7 +98,9 @@ internal sealed class LayeredOverlaySurface : IDisposable
 
     public void Dispose()
     {
-        Graphics.Dispose();
+        _backgroundGraphics.Dispose();
+        _background.Dispose();
+        _graphics.Dispose();
         _bitmap.Dispose();
         ReleaseNativeSurface();
     }

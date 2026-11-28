@@ -112,8 +112,16 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
         }
     }
 
-    public static async Task WriteSrtAsync(
-        string path, IReadOnlyList<SpeechSegment> segments, CancellationToken cancellationToken = default)
+    public static Task WriteSrtAsync(
+        string path, IReadOnlyList<SpeechSegment> segments, CancellationToken cancellationToken = default, bool overwrite = true) =>
+        WriteTranscriptAsync(path, segments, plainText: false, cancellationToken, overwrite);
+
+    public static Task WriteTextAsync(
+        string path, IReadOnlyList<SpeechSegment> segments, CancellationToken cancellationToken = default, bool overwrite = true) =>
+        WriteTranscriptAsync(path, segments, plainText: true, cancellationToken, overwrite);
+
+    private static async Task WriteTranscriptAsync(string path, IReadOnlyList<SpeechSegment> segments,
+        bool plainText, CancellationToken cancellationToken, bool overwrite)
     {
         var fullPath = Path.GetFullPath(path);
         var temporaryPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".part";
@@ -126,9 +134,15 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var text = segment.Text.Trim();
+                    if (text.Length == 0) continue;
+                    if (plainText)
+                    {
+                        await writer.WriteLineAsync(text.AsMemory(), cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
                     var start = Math.Max(0, segment.Start.Ticks / TimeSpan.TicksPerMillisecond);
                     var end = segment.End.Ticks / TimeSpan.TicksPerMillisecond;
-                    if (end <= start || text.Length == 0)
+                    if (end <= start)
                     {
                         continue;
                     }
@@ -139,7 +153,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, fullPath, overwrite: true);
+            File.Move(temporaryPath, fullPath, overwrite);
         }
         finally
         {

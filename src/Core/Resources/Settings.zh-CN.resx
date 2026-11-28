@@ -370,7 +370,7 @@
     <value>字幕片段</value>
   </data>
   <data name="SubtitleDescription" xml:space="preserve">
-    <value>在本地生成带时间戳的 SRT 字幕</value>
+    <value>添加音频或视频，在本地生成字幕与文稿</value>
   </data>
   <data name="SubtitlePreview" xml:space="preserve">
     <value>字幕预览</value>
@@ -436,4 +436,14 @@
   <data name="CloseBehaviorHelp" xml:space="preserve"><value>选择主窗口关闭按钮的行为</value></data>
   <data name="CloseToTray" xml:space="preserve"><value>隐藏到托盘</value></data>
   <data name="CloseAndExit" xml:space="preserve"><value>退出应用</value></data>
+  <data name="AddMedia" xml:space="preserve"><value>添加文件</value></data>
+  <data name="RemoveSelectedFile" xml:space="preserve"><value>移除所选文件</value></data>
+  <data name="MediaQueue" xml:space="preserve"><value>待转写文件</value></data>
+  <data name="ExportText" xml:space="preserve"><value>导出 TXT 文稿</value></data>
+  <data name="ExportCompletedFiles" xml:space="preserve"><value>导出已完成文件</value></data>
+  <data name="TranscribeSelectedAgain" xml:space="preserve"><value>重新转写所选文件</value></data>
+  <data name="ReleaseModelAfterUse" xml:space="preserve"><value>识别完成后释放模型</value></data>
+  <data name="ReleaseModelAfterUseHelp" xml:space="preserve"><value>任务完成后释放内存，下次识别时重新加载模型</value></data>
+  <data name="PreloadModel" xml:space="preserve"><value>启动时预加载模型</value></data>
+  <data name="PreloadModelHelp" xml:space="preserve"><value>应用启动后在后台加载所选模型，减少首次听写等待</value></data>
 </root>

@@ -14,11 +14,23 @@
       <ComboBox x:Name="ProviderChoice" x:FieldModifier="internal" Grid.Column="1" Header="{local:Loc Key=Settings.EncoderBackend}" HorizontalAlignment="Stretch"/>
      </Grid>
      <ToggleSwitch x:Name="GpuChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.UseVulkan}" OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
+     <StackPanel Spacing="4">
+      <ToggleSwitch x:Name="ReleaseModelChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.ReleaseModelAfterUse}"
+                    OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
+      <TextBlock Text="{local:Loc Key=Settings.ReleaseModelAfterUseHelp}" TextWrapping="Wrap"
+                 Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+     </StackPanel>
      <TextBlock x:Name="RuntimeStatus" x:FieldModifier="internal" Visibility="Collapsed" TextWrapping="Wrap"
                 AutomationProperties.LiveSetting="Polite" Style="{ThemeResource CaptionTextBlockStyle}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
      <Expander x:Name="RecognitionOptions" x:FieldModifier="internal" Header="{local:Loc Key=Settings.AdvancedRecognition}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
       <StackPanel Spacing="10">
+       <StackPanel Spacing="4">
+        <ToggleSwitch x:Name="PreloadModelChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.PreloadModel}"
+                      OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
+        <TextBlock Text="{local:Loc Key=Settings.PreloadModelHelp}" TextWrapping="Wrap"
+                   Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+       </StackPanel>
        <StackPanel x:Name="TemperatureOptions" x:FieldModifier="internal" Spacing="6">
         <StackPanel Orientation="Horizontal" Spacing="8">
          <NumberBox x:Name="TemperatureChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.DecodeTemperature}" Minimum="0" Maximum="2"

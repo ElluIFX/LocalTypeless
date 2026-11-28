@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     private readonly SpeechSettingsView _speechView = new();
     private CancellationTokenSource? _modelOperation;
     private bool _refreshingSettings;
+    private bool _preparingAtStartup;
     private AppMaterial? _appliedMaterial;
 
     private SpeechModelDefinition SelectedModel =>
@@ -81,7 +82,12 @@ public sealed partial class MainWindow
         _speechView.ModelChoice.SelectionChanged += (_, _) =>
         {
             if (_speechView.ModelChoice.SelectedItem is ComboBoxItem { Tag: string id } && id != Settings.Speech.ModelId)
-                ChangeSetting(Settings with { Speech = Settings.Speech with { ModelId = id, Language = "auto" } });
+            {
+                var engine = SpeechModelStore.Models.First(model => model.Id == id).Engine;
+                var language = Settings.Speech.Language;
+                if (!RecognitionLanguages(engine).Any(option => option.Value == language)) language = "auto";
+                ChangeSetting(Settings with { Speech = Settings.Speech with { ModelId = id, Language = language } });
+            }
         };
         _speechView.LanguageChoice.SelectionChanged += (_, _) =>
         {
@@ -95,6 +101,14 @@ public sealed partial class MainWindow
         };
         _speechView.GpuChoice.Toggled += (_, _) =>
             ChangeSetting(Settings with { Speech = Settings.Speech with { UseGpu = _speechView.GpuChoice.IsOn } });
+        _speechView.PreloadModelChoice.Toggled += (_, _) =>
+            ChangeSetting(Settings with { Speech = Settings.Speech with { PreloadOnLaunch = _speechView.PreloadModelChoice.IsOn } });
+        _speechView.ReleaseModelChoice.Toggled += async (_, _) =>
+        {
+            if (_refreshingSettings) return;
+            ChangeSetting(Settings with { Speech = Settings.Speech with { ReleaseAfterUse = _speechView.ReleaseModelChoice.IsOn } });
+            await ReleaseIdleSpeechAsync();
+        };
         _speechView.TemperatureChoice.ValueChanged += (_, args) =>
         {
             if (double.IsFinite(args.NewValue))
@@ -192,21 +206,7 @@ public sealed partial class MainWindow
         {
             var languages = _speechView.LanguageChoice;
             languages.Items.Clear();
-            if (SelectedIsParaformer) AddOption(languages, "auto", SettingsText("LanguageChinese"));
-            else
-            {
-                AddOption(languages, "auto", SettingsText("RecognitionAuto"));
-                AddOption(languages, "chinese", SettingsText("LanguageChinese"));
-                AddOption(languages, "english", SettingsText("LanguageEnglish"));
-                AddOption(languages, "japanese", SettingsText("LanguageJapanese"));
-                if (model.Engine != "fun_asr_nano")
-                {
-                    AddOption(languages, "cantonese", SettingsText("LanguageCantonese"));
-                    AddOption(languages, "korean", SettingsText("LanguageKorean"));
-                }
-                if (SelectedIsQwen)
-                    foreach (var (value, label) in QwenLanguages) AddOption(languages, value, label);
-            }
+            foreach (var (value, label) in RecognitionLanguages(model.Engine)) AddOption(languages, value, label);
             _languageEngine = model.Engine;
         }
         SelectOption(_speechView.LanguageChoice, Settings.Speech.Language);
@@ -216,6 +216,8 @@ public sealed partial class MainWindow
         _speechView.GpuChoice.Visibility = model.Engine is "qwen_asr" or "fun_asr_nano"
             ? Visibility.Visible : Visibility.Collapsed;
         _speechView.GpuChoice.IsOn = Settings.Speech.UseGpu;
+        _speechView.PreloadModelChoice.IsOn = Settings.Speech.PreloadOnLaunch;
+        _speechView.ReleaseModelChoice.IsOn = Settings.Speech.ReleaseAfterUse;
         _speechView.TemperatureOptions.Visibility = SelectedIsQwen ? Visibility.Visible : Visibility.Collapsed;
         _speechView.TemperatureChoice.Value = Settings.Speech.Temperature;
         _speechView.NormalizationChoice.Visibility = model.Engine == "sensevoice" ? Visibility.Visible : Visibility.Collapsed;
@@ -234,21 +236,38 @@ public sealed partial class MainWindow
         RefreshSettingsModelState();
     }
 
+    private static IEnumerable<(string Value, string Label)> RecognitionLanguages(string engine)
+    {
+        yield return ("auto", SettingsText(engine == "paraformer" ? "LanguageChinese" : "RecognitionAuto"));
+        if (engine == "paraformer") yield break;
+        yield return ("chinese", SettingsText("LanguageChinese"));
+        yield return ("english", SettingsText("LanguageEnglish"));
+        yield return ("japanese", SettingsText("LanguageJapanese"));
+        if (engine != "fun_asr_nano")
+        {
+            yield return ("cantonese", SettingsText("LanguageCantonese"));
+            yield return ("korean", SettingsText("LanguageKorean"));
+        }
+        if (engine == "qwen_asr")
+            foreach (var option in QwenLanguages) yield return option;
+    }
+
     private void RefreshSettingsModelState()
     {
         var model = SelectedModel;
         var qwen = SelectedIsQwen;
         var paraformer = SelectedIsParaformer;
-        var runtime = _recognizer.RuntimeName;
-        _speechView.RuntimeStatus.Visibility = string.IsNullOrWhiteSpace(runtime) ? Visibility.Collapsed : Visibility.Visible;
-        if (!string.IsNullOrWhiteSpace(runtime))
+        var runtime = _recognizer.LastRuntime;
+        _speechView.RuntimeStatus.Visibility = runtime is null ? Visibility.Collapsed : Visibility.Visible;
+        if (runtime is not null)
         {
-            runtime = runtime.Replace("qwen_asr", "Qwen3-ASR", StringComparison.Ordinal)
+            var backend = runtime.Backend.Replace("qwen_asr", "Qwen3-ASR", StringComparison.Ordinal)
                 .Replace("fun_asr_nano", "Fun-ASR-Nano", StringComparison.Ordinal)
                 .Replace("sensevoice", "SenseVoice-Small", StringComparison.Ordinal)
                 .Replace("paraformer", "Paraformer", StringComparison.Ordinal);
-            var fallback = _recognizer.LastUsedAccelerationFallback ? SettingsText("RuntimeFallback") : "";
-            _speechView.RuntimeStatus.Text = SettingsText("LastRuntime", runtime, fallback);
+            var fallback = runtime.UsedAccelerationFallback ? SettingsText("RuntimeFallback") : "";
+            var modelName = SpeechModelStore.Models.First(model => model.Id == runtime.ModelId).DisplayName;
+            _speechView.RuntimeStatus.Text = SettingsText("LastRuntime", $"{modelName} · {backend}", fallback);
         }
         var available = CanInstallModel;
         var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
@@ -287,6 +306,41 @@ public sealed partial class MainWindow
         RefreshSubtitleActions();
     }
 
+    private async Task ReleaseIdleSpeechAsync()
+    {
+        if (_quitting || _active is not null || _fileCancel is not null || _modelOperation is not null ||
+            !Settings.Speech.ReleaseAfterUse || _recognizer.LastRuntime is null) return;
+        try { await _recognizer.ReleaseAsync(_closing.Token); }
+        catch (OperationCanceledException) when (_quitting) { return; }
+        catch (Exception exception) { DiagnosticLog.Failure("speech.release", exception); }
+        if (!_quitting && _page == "speech") RefreshSettingsModelState();
+    }
+
+    private async Task PrepareSpeechAtStartupAsync()
+    {
+        var speech = Settings.Speech;
+        if (!speech.PreloadOnLaunch || !SpeechRuntimeFilesPresent() || !_models.IsReady(speech.ModelId, SpeechTask.Dictation))
+            return;
+        _preparingAtStartup = true;
+        RefreshHome();
+        try
+        {
+            var token = _closing.Token;
+            await Task.Run(() => _recognizer.PrepareAsync(speech, token), token);
+        }
+        catch (OperationCanceledException) when (_quitting) { }
+        catch (Exception exception)
+        {
+            DiagnosticLog.Failure("speech.preload", exception);
+            if (!_quitting) Inform(L10n.Get("Desktop.DictationFailedDetail", exception.Message), InfoBarSeverity.Warning);
+        }
+        finally
+        {
+            _preparingAtStartup = false;
+            if (!_quitting) RefreshHome();
+        }
+    }
+
     private async Task ImportModelAsync(string name, Func<string, IProgress<double>, CancellationToken, Task> import)
     {
         if (!CanInstallModel) return;
@@ -322,6 +376,7 @@ public sealed partial class MainWindow
                 _speechView.TransferProgress.IsIndeterminate = value <= 0;
                 _speechView.TransferProgress.Value = Math.Clamp(value, 0, 1);
             });
+            await _recognizer.ReleaseAsync(operation.Token);
             await transfer(progress, operation.Token);
             if (!_quitting) Inform(SettingsText("ModelInstalled"), InfoBarSeverity.Success);
         }

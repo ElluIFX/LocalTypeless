@@ -1,6 +1,6 @@
 namespace OpenTypeless.Speech;
 
-internal static class SpeechWindow
+public static class SpeechWindow
 {
     public static int Split(ReadOnlySpan<float> samples, int maximum)
     {

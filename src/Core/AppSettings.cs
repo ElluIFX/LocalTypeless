@@ -56,6 +56,8 @@ public sealed class Hotkey : IEquatable<Hotkey>
     public List<uint> Keys => [.. _keys];
     [JsonIgnore]
     public uint VirtualKey => _keys.Length == 0 ? 0 : _keys[0];
+    [JsonIgnore]
+    public bool UsesPrimaryMouseButtons => _keys.Any(key => key is 1 or 2);
     public TriggerMode Mode { get; }
 
     public bool HasSameChord(Hotkey other) => Modifiers == other.Modifiers && _keys.AsSpan().SequenceEqual(other._keys);

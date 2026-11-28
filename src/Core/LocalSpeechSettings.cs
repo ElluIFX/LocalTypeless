@@ -11,6 +11,8 @@ public sealed record LocalSpeechSettings
     public static (int Minimum, int Maximum) ParaformerCpuThreadsRange { get; } = (1, 32);
 
     public string ModelId { get; init; } = DefaultModelId;
+    public bool PreloadOnLaunch { get; init; }
+    public bool ReleaseAfterUse { get; init; }
     public string Language { get; init; } = "auto";
     public string OnnxProvider { get; init; } = "DML";
     public bool UseGpu { get; init; } = true;

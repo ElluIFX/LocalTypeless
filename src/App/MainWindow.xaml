@@ -11,7 +11,8 @@
   <TitleBar x:Name="TitleArea" Title="OpenTypeless">
    <TitleBar.IconSource><FontIconSource Glyph="&#xE720;"/></TitleBar.IconSource>
   </TitleBar>
-  <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" OpenPaneLength="208" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="True" SelectionChanged="Navigate">
+  <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" OpenPaneLength="208" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+                  IsPaneToggleButtonVisible="True" SelectionChanged="Navigate" DisplayModeChanged="NavigationModeChanged">
    <NavigationView.MenuItems>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavDictation}" Tag="home"><NavigationViewItem.Icon><FontIcon Glyph="&#xE720;"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavRoles}" Tag="roles"><NavigationViewItem.Icon><FontIcon Glyph="&#xE716;"/></NavigationViewItem.Icon></NavigationViewItem>
@@ -25,7 +26,7 @@
    </NavigationView.FooterMenuItems>
    <Grid Padding="28,14,28,24" ColumnSpacing="12" RowSpacing="12">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <TextBlock x:Name="PageTitle" Style="{StaticResource PageHeadingText}"/>
+    <TextBlock x:Name="PageTitle" Style="{StaticResource PageHeadingText}" AutomationProperties.HeadingLevel="Level1"/>
     <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True"/>
     <ContentControl x:Name="Surface" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
    </Grid>

@@ -46,12 +46,22 @@ public sealed partial class MainWindow : Window
         string? startupWarning = null;
         try
         {
-            Store.InitializeFrom(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenTypeless"));
+            Store.InitializeFrom(App.LegacyConfigDirectory);
             Settings = Store.Load();
             if (Settings.Speech is null || SpeechModelStore.Models.All(model => model.Id != Settings.Speech.ModelId))
             {
                 Settings = Settings with { Speech = new LocalSpeechSettings() };
                 startupWarning = L10n.Get("Editor.RestoredModel");
+            }
+            if (Settings.Shortcut.UsesPrimaryMouseButtons || Settings.Roles.Any(role => role.Shortcut?.UsesPrimaryMouseButtons == true))
+            {
+                Settings = Settings with
+                {
+                    Shortcut = Settings.Shortcut.UsesPrimaryMouseButtons ? new AppSettings().Shortcut : Settings.Shortcut,
+                    Roles = Settings.Roles.Select(role => role.Shortcut?.UsesPrimaryMouseButtons == true
+                        ? role with { Shortcut = null } : role).ToList()
+                };
+                startupWarning = L10n.Get("Editor.PrimaryMouseBindingsRestored");
             }
         }
         catch (Exception ex) { Settings = new AppSettings(); startupWarning = L10n.Get("Editor.SettingsLoad", ex.Message); }
@@ -62,6 +72,7 @@ public sealed partial class MainWindow : Window
         _hotkeys = new(_hwnd);
         _tray = new(_hwnd, DispatcherQueue);
         _overlay = new(DispatcherQueue);
+        _meterTimer = DispatcherQueue.CreateTimer();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
         Layout.ActualThemeChanged += (_, _) =>
@@ -100,6 +111,7 @@ public sealed partial class MainWindow : Window
         StartupShortcuts();
         Nav.SelectedItem = Nav.MenuItems[0];
         if (startupWarning is not null) Inform(startupWarning, InfoBarSeverity.Warning);
+        _ = PrepareSpeechAtStartupAsync();
     }
 
     internal void Reveal()
@@ -117,6 +129,13 @@ public sealed partial class MainWindow : Window
         _page = tag;
         PageTitle.Text = args.SelectedItemContainer.Content?.ToString();
         RefreshPage();
+    }
+
+    private void NavigationModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
+    {
+        if (PageTitle is not null)
+            PageTitle.Margin = args.DisplayMode == NavigationViewDisplayMode.Minimal
+                ? new Thickness(32, 0, 0, 0) : new Thickness();
     }
 
     private void RefreshPage()
@@ -201,6 +220,7 @@ public sealed partial class MainWindow : Window
         }
         ApplyTheme();
         RefreshHome();
+        RefreshSubtitleActions();
     }
 
     private void CaptureChanged(ShortcutField? field)

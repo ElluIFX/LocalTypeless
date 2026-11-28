@@ -7,6 +7,8 @@ namespace OpenTypeless;
 
 public partial class App : Application
 {
+    internal static readonly string LegacyConfigDirectory =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenTypeless");
     private MainWindow? _window;
     private EventWaitHandle? _activate;
     private RegisteredWaitHandle? _activationWait;
@@ -19,6 +21,7 @@ public partial class App : Application
         try
         {
             var settingsPath = Path.Combine(directory, "settings.json");
+            if (!File.Exists(settingsPath)) settingsPath = Path.Combine(LegacyConfigDirectory, "settings.json");
             if (File.Exists(settingsPath))
             {
                 using var stream = File.OpenRead(settingsPath);

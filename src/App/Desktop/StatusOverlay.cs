@@ -20,6 +20,10 @@ internal sealed class StatusOverlay : IDisposable
     private const float MaximumWidth = 376;
     private const int ShadowInset = 16;
     private const int BottomMargin = 18;
+    private const int ShadowLayers = 12;
+    private const int MeterSteps = 48;
+    private static readonly TimeSpan MotionFrame = TimeSpan.FromMilliseconds(16);
+    private static readonly TimeSpan ActivityFrame = TimeSpan.FromMilliseconds(33);
 
     private readonly nint _window;
     private readonly WindowSubclass _subclass;
@@ -35,16 +39,35 @@ internal sealed class StatusOverlay : IDisposable
         Trimming = StringTrimming.EllipsisCharacter,
         FormatFlags = StringFormatFlags.NoWrap
     };
+    private readonly GraphicsPath _outline = new();
+    private readonly GraphicsPath _detail = new();
+    private readonly SolidBrush[] _shadow = Enumerable.Range(0, ShadowLayers)
+        .Select(index => new SolidBrush(Color.FromArgb(2 + index * 2, Color.Black))).ToArray();
+    private readonly SolidBrush _fill = new(Color.Transparent);
+    private readonly SolidBrush _ink = new(Color.Transparent);
+    private readonly SolidBrush _accent = new(Color.Transparent);
+    private readonly Pen _border = new(Color.Transparent);
+    private readonly Pen _indicator = new(Color.Transparent, 1.55f)
+    {
+        StartCap = LineCap.Round,
+        EndCap = LineCap.Round,
+        LineJoin = LineJoin.Round
+    };
 
     private LayeredOverlaySurface? _surface;
+    private Point _origin;
+    private float _scale = 1;
+    private RectangleF _capsule;
     private ElementTheme _theme;
     private AppMaterial _material;
     private string _text = "";
     private bool _visible, _recording, _working, _dismissing;
+    private bool _animate, _contrast, _backgroundValid, _environmentUpdateQueued;
     private Motion _current = new(CollapsedWidth, CollapsedHeight, 0);
     private Motion _from, _to;
-    private float _level, _displayLevel;
-    private long _started;
+    private float _level, _peakLevel, _displayLevel;
+    private int _meter;
+    private long _started, _meterUpdated;
     private double _duration;
 
     public StatusOverlay(DispatcherQueue dispatcher)
@@ -60,8 +83,14 @@ internal sealed class StatusOverlay : IDisposable
             {
                 if (message == 0x0084) return -1; // HTTRANSPARENT
                 if (message == 0x0021) return 3; // MA_NOACTIVATE
-                if (_visible && message is 0x001A or 0x007E or 0x02E0)
-                    dispatcher.TryEnqueue(() => { if (_visible) Render(); });
+                if (_visible && !_environmentUpdateQueued && message is 0x0015 or 0x001A or 0x007E or 0x02E0 or 0x031A)
+                {
+                    _environmentUpdateQueued = dispatcher.TryEnqueue(() =>
+                    {
+                        _environmentUpdateQueued = false;
+                        RefreshVisibleEnvironment();
+                    });
+                }
                 return null;
             });
         }
@@ -71,7 +100,6 @@ internal sealed class StatusOverlay : IDisposable
             throw;
         }
         _timer = dispatcher.CreateTimer();
-        _timer.Interval = TimeSpan.FromMilliseconds(16);
         _timer.Tick += (_, _) => Tick();
     }
 
@@ -80,27 +108,33 @@ internal sealed class StatusOverlay : IDisposable
         if (theme == _theme && material == _material) return;
         _theme = theme;
         _material = material;
-        if (_visible) Render();
+        RefreshVisibleEnvironment();
     }
 
     public void Show(string text, bool listening = false, bool working = true)
     {
+        var alreadyVisible = _visible;
+        var changedText = text != _text;
         _text = text;
+        if (_recording != listening) ResetMeter();
         _recording = listening;
         _working = !listening && working;
         _dismissing = false;
-        SetWindowText(_window, text);
-        NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
-        var alreadyVisible = _visible;
         _visible = true;
+        if (!RefreshEnvironment()) return;
+        if (changedText || !alreadyVisible) SetWindowText(_window, text);
         MoveTo(new(GetWidth(), Height, 1), alreadyVisible ? 160 : 230);
-        if (_visible && !alreadyVisible) ShowWindow(_window, 4); // SW_SHOWNOACTIVATE
+        if (!_visible) return;
+        if (!alreadyVisible) ShowWindow(_window, 4); // SW_SHOWNOACTIVATE
+        if (changedText || !alreadyVisible) NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
     }
 
     public void SetLevel(float level)
     {
+        if (!_visible || !_recording) return;
         _level = float.IsFinite(level) ? Math.Clamp(level, 0, 1) : 0;
-        if (_visible && _recording && !_timer.IsRunning) Render();
+        _peakLevel = Math.Max(_peakLevel, _level);
+        if (!_timer.IsRunning && MeterNeedsFrame) ScheduleFrame();
     }
 
     public void Hide()
@@ -115,36 +149,73 @@ internal sealed class StatusOverlay : IDisposable
     {
         _from = _current;
         _to = target;
-        _started = Stopwatch.GetTimestamp();
+        _backgroundValid = false;
+        _started = _from == _to ? 0 : Stopwatch.GetTimestamp();
         _duration = milliseconds;
-        Tick();
+        Tick(redraw: true);
     }
 
-    private void Tick()
+    private void Tick(bool redraw = false)
     {
-        var animate = _appearance.AnimationsEnabled;
-        var progress = !animate || _started == 0 ? 1 :
-            Math.Clamp(Stopwatch.GetElapsedTime(_started).TotalMilliseconds / _duration, 0, 1);
-        var eased = (float)(_dismissing ? progress * progress : 1 - Math.Pow(1 - progress, 3));
-        _current = new(
-            _from.Width + (_to.Width - _from.Width) * eased,
-            _from.Height + (_to.Height - _from.Height) * eased,
-            _from.Opacity + (_to.Opacity - _from.Opacity) * eased);
-        if (progress >= 1)
+        if (!_visible) return;
+        var now = Stopwatch.GetTimestamp();
+        if (_started != 0)
         {
-            _started = 0;
-            if (_dismissing)
+            var progress = _animate ? Math.Clamp(Stopwatch.GetElapsedTime(_started, now).TotalMilliseconds / _duration, 0, 1) : 1;
+            if (progress >= 1)
             {
-                HideImmediately();
-                return;
+                _started = 0;
+                _current = _to;
             }
+            else
+            {
+                var eased = (float)(_dismissing ? progress * progress : 1 - Math.Pow(1 - progress, 3));
+                _current = new(
+                    _from.Width + (_to.Width - _from.Width) * eased,
+                    _from.Height + (_to.Height - _from.Height) * eased,
+                    _from.Opacity + (_to.Opacity - _from.Opacity) * eased);
+            }
+            redraw = true;
         }
-        Render();
-        if (_visible && animate && (_started != 0 || _recording || _working))
+        if (_dismissing && _started == 0)
         {
-            if (!_timer.IsRunning) _timer.Start();
+            HideImmediately();
+            return;
         }
-        else _timer.Stop();
+        if (_recording)
+        {
+            var elapsed = _meterUpdated == 0 ? 0 : Stopwatch.GetElapsedTime(_meterUpdated, now).TotalMilliseconds;
+            _displayLevel = _animate
+                ? Math.Max(Math.Max(_level, _peakLevel), _displayLevel * MathF.Pow(.86f, (float)(elapsed / MotionFrame.TotalMilliseconds)))
+                : _level;
+            var meter = MeterHeight(_displayLevel);
+            redraw |= meter != _meter;
+            _meter = meter;
+            _peakLevel = 0;
+            _meterUpdated = now;
+        }
+        if (redraw || (_working && _animate)) Render();
+        ScheduleFrame();
+    }
+
+    private bool MeterNeedsFrame => _recording &&
+        (_meter != MeterHeight(_level) || (_animate && _meter < MeterHeight(_peakLevel)));
+
+    private static int MeterHeight(float level) => (int)MathF.Round(MathF.Sqrt(level) * MeterSteps);
+
+    private void ScheduleFrame()
+    {
+        if (!_visible || (_started == 0 && !(_working && _animate) && !MeterNeedsFrame))
+        {
+            _timer.Stop();
+            return;
+        }
+        var interval = _started == 0 ? ActivityFrame : MotionFrame;
+        if (_timer.IsRunning && _timer.Interval == interval) return;
+        _timer.Stop();
+        _timer.Interval = interval;
+        _meterUpdated = Stopwatch.GetTimestamp();
+        _timer.Start();
     }
 
     private float GetWidth()
@@ -155,7 +226,12 @@ internal sealed class StatusOverlay : IDisposable
             + (_recording ? 98 : 58), MinimumWidth, MaximumWidth);
     }
 
-    private void Render()
+    private void RefreshVisibleEnvironment()
+    {
+        if (_visible && RefreshEnvironment()) Tick(redraw: true);
+    }
+
+    private bool RefreshEnvironment()
     {
         try
         {
@@ -163,23 +239,54 @@ internal sealed class StatusOverlay : IDisposable
             var bounds = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
             if (!GetMonitorInfo(monitor, ref bounds)) throw new Win32Exception(Marshal.GetLastWin32Error());
             var dpi = GetDpiForWindow(_window);
-            var scale = dpi == 0 ? 1f : dpi / 96f;
-            var size = new Size((int)Math.Ceiling((MaximumWidth + 2 * ShadowInset) * scale),
-                (int)Math.Ceiling((Height + 2 * ShadowInset) * scale));
+            _scale = dpi == 0 ? 1f : dpi / 96f;
+            var size = new Size((int)Math.Ceiling((MaximumWidth + 2 * ShadowInset) * _scale),
+                (int)Math.Ceiling((Height + 2 * ShadowInset) * _scale));
             if (_surface?.Size != size)
             {
                 _surface?.Dispose();
                 _surface = null;
                 _surface = new LayeredOverlaySurface(size);
             }
-            var origin = new Point((bounds.Work.Left + bounds.Work.Right - size.Width) / 2,
-                bounds.Work.Bottom - size.Height - (int)Math.Round((BottomMargin - ShadowInset) * scale));
-            var graphics = _surface.Graphics;
-            graphics.ResetTransform();
-            graphics.Clear(Color.Transparent);
-            graphics.ScaleTransform(scale, scale);
-            DrawCapsule(graphics);
-            _surface.Present(_window, origin, (byte)Math.Clamp((int)Math.Round(255 * _current.Opacity), 0, 255));
+            _origin = new Point((bounds.Work.Left + bounds.Work.Right - size.Width) / 2,
+                bounds.Work.Bottom - size.Height - (int)Math.Round((BottomMargin - ShadowInset) * _scale));
+            _animate = _appearance.AnimationsEnabled;
+            _contrast = _accessibility.HighContrast;
+            var dark = _theme == ElementTheme.Dark || (_theme == ElementTheme.Default &&
+                FromSystemColor(UIColorType.Background).GetBrightness() < 0.5);
+            var fill = _contrast ? FromSystemColor(UIColorType.Background) : dark ? Color.FromArgb(33, 32, 39) : Color.FromArgb(249, 248, 252);
+            var ink = _contrast ? FromSystemColor(UIColorType.Foreground) : dark ? Color.FromArgb(245, 244, 250) : Color.FromArgb(29, 28, 35);
+            var accent = _contrast ? ink : dark ? Color.FromArgb(199, 186, 250) : Color.FromArgb(95, 74, 157);
+            _fill.Color = !_contrast && _material == AppMaterial.Acrylic ? Color.FromArgb(244, fill) : fill;
+            _ink.Color = ink;
+            _accent.Color = _indicator.Color = accent;
+            _border.Color = _contrast ? ink : Color.FromArgb(dark ? 78 : 50, accent);
+            _backgroundValid = false;
+            return true;
+        }
+        catch (Exception exception) when (exception is ExternalException or ArgumentException)
+        {
+            DiagnosticLog.Failure("overlay.render", exception);
+            HideImmediately();
+            return false;
+        }
+    }
+
+    private void Render()
+    {
+        if (_surface is not { } surface) return;
+        try
+        {
+            var stationary = _started == 0;
+            if (stationary && !_backgroundValid)
+            {
+                DrawBackground(surface.BeginBackground(_scale));
+                _backgroundValid = true;
+            }
+            var graphics = surface.BeginFrame(_scale, useBackground: stationary);
+            if (!stationary) DrawBackground(graphics);
+            DrawActivity(graphics);
+            surface.Present(_window, _origin, (byte)Math.Clamp((int)Math.Round(255 * _current.Opacity), 0, 255));
         }
         catch (Exception exception) when (exception is ExternalException or ArgumentException)
         {
@@ -188,85 +295,86 @@ internal sealed class StatusOverlay : IDisposable
         }
     }
 
-    private void DrawCapsule(Graphics graphics)
+    private void DrawBackground(Graphics graphics)
     {
-        var contrast = _accessibility.HighContrast;
-        var dark = _theme == ElementTheme.Dark || (_theme == ElementTheme.Default &&
-            FromSystemColor(UIColorType.Background).GetBrightness() < 0.5);
-        var fill = contrast ? FromSystemColor(UIColorType.Background) : dark ? Color.FromArgb(33, 32, 39) : Color.FromArgb(249, 248, 252);
-        var ink = contrast ? FromSystemColor(UIColorType.Foreground) : dark ? Color.FromArgb(245, 244, 250) : Color.FromArgb(29, 28, 35);
-        var accent = contrast ? ink : dark ? Color.FromArgb(199, 186, 250) : Color.FromArgb(95, 74, 157);
-        var capsule = new RectangleF(ShadowInset + (MaximumWidth - _current.Width) / 2, ShadowInset + Height - _current.Height,
+        var capsule = _capsule = new RectangleF(ShadowInset + (MaximumWidth - _current.Width) / 2, ShadowInset + Height - _current.Height,
             _current.Width, _current.Height);
-        if (!contrast)
+        if (!_contrast)
         {
-            for (var radius = 12; radius >= 1; radius--)
+            for (var index = 0; index < _shadow.Length; index++)
             {
+                var radius = _shadow.Length - index;
                 var halo = RectangleF.Inflate(capsule, radius, radius);
                 halo.Offset(0, 3);
-                using var shadow = RoundedCapsule(halo);
-                using var shade = new SolidBrush(Color.FromArgb(2 + (12 - radius) * 2, Color.Black));
-                graphics.FillPath(shade, shadow);
+                _detail.Reset();
+                AddCapsule(_detail, halo);
+                graphics.FillPath(_shadow[index], _detail);
             }
         }
-        using var outline = RoundedCapsule(capsule);
-        using var background = new SolidBrush(!contrast && _material == AppMaterial.Acrylic ? Color.FromArgb(244, fill) : fill);
-        using var border = new Pen(contrast ? ink : Color.FromArgb(dark ? 78 : 50, accent), 1);
-        graphics.FillPath(background, outline);
-        graphics.DrawPath(border, outline);
+        _outline.Reset();
+        AddCapsule(_outline, capsule);
+        graphics.FillPath(_fill, _outline);
+        graphics.DrawPath(_border, _outline);
 
         // Keep the label and meter within the growing capsule.
-        graphics.SetClip(outline);
-        var center = capsule.Top + capsule.Height / 2;
-        DrawIndicator(graphics, capsule.Left + 23, center, accent);
-        using var foreground = new SolidBrush(ink);
+        graphics.SetClip(_outline);
+        if (!_working || !_animate) DrawIndicator(graphics);
         var textWidth = Math.Max(0, capsule.Width - (_recording ? 98 : 58));
         if (textWidth > 0)
-            graphics.DrawString(_text, _labelFont, foreground,
+            graphics.DrawString(_text, _labelFont, _ink,
                 new RectangleF(capsule.Left + 41, capsule.Top, textWidth, capsule.Height), _textLayout);
-        if (_recording)
-        {
-            _displayLevel = _appearance.AnimationsEnabled ? Math.Max(_level, _displayLevel * .86f) : _level;
-            using var meterBrush = new SolidBrush(accent);
-            for (var index = 0; index < 5; index++)
-            {
-                var height = 4 + 14 * MathF.Sqrt(_displayLevel) * (1 - .24f * Math.Abs(2 - index));
-                using var bar = RoundedCapsule(new RectangleF(capsule.Right - 45 + 6 * index, center - height / 2, 2.5f, height),
-                    vertical: true);
-                graphics.FillPath(meterBrush, bar);
-            }
-        }
         graphics.ResetClip();
     }
 
-    private void DrawIndicator(Graphics graphics, float x, float y, Color color)
+    private void DrawActivity(Graphics graphics)
     {
-        using var pen = new Pen(color, 1.55f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        if (!_recording && !(_working && _animate)) return;
+        graphics.SetClip(_outline);
         if (_recording)
         {
-            using var mic = RoundedCapsule(new RectangleF(x - 2.6f, y - 7, 5.2f, 9), vertical: true);
-            graphics.DrawPath(pen, mic);
-            graphics.DrawArc(pen, x - 5, y - 4, 10, 9, 8, 164);
-            graphics.DrawLine(pen, x, y + 5, x, y + 7);
-            graphics.DrawLine(pen, x - 2.8f, y + 7, x + 2.8f, y + 7);
+            var center = _capsule.Top + _capsule.Height / 2;
+            _detail.Reset();
+            for (var index = 0; index < 5; index++)
+            {
+                var height = 4 + 14f * _meter / MeterSteps * (1 - .24f * Math.Abs(2 - index));
+                AddCapsule(_detail, new RectangleF(_capsule.Right - 45 + 6 * index, center - height / 2, 2.5f, height), vertical: true);
+            }
+            graphics.FillPath(_accent, _detail);
+        }
+        else DrawIndicator(graphics);
+        graphics.ResetClip();
+    }
+
+    private void DrawIndicator(Graphics graphics)
+    {
+        var x = _capsule.Left + 23;
+        var y = _capsule.Top + _capsule.Height / 2;
+        if (_recording)
+        {
+            _detail.Reset();
+            AddCapsule(_detail, new RectangleF(x - 2.6f, y - 7, 5.2f, 9), vertical: true);
+            graphics.DrawPath(_indicator, _detail);
+            graphics.DrawArc(_indicator, x - 5, y - 4, 10, 9, 8, 164);
+            graphics.DrawLine(_indicator, x, y + 5, x, y + 7);
+            graphics.DrawLine(_indicator, x - 2.8f, y + 7, x + 2.8f, y + 7);
         }
         else if (_working)
         {
-            var angle = _appearance.AnimationsEnabled ? (float)(Environment.TickCount64 % 720) / 2 : -90;
-            graphics.DrawArc(pen, x - 6, y - 6, 12, 12, angle, 250);
+            var angle = _animate ? (float)(Environment.TickCount64 % 720) / 2 : -90;
+            graphics.DrawArc(_indicator, x - 6, y - 6, 12, 12, angle, 250);
         }
         else
         {
-            graphics.DrawEllipse(pen, x - 6, y - 6, 12, 12);
-            graphics.DrawLine(pen, x, y - 2.8f, x, y + 0.8f);
-            graphics.DrawLine(pen, x, y + 3, x, y + 3.1f);
+            graphics.DrawEllipse(_indicator, x - 6, y - 6, 12, 12);
+            graphics.DrawLine(_indicator, x, y - 2.8f, x, y + 0.8f);
+            graphics.DrawLine(_indicator, x, y + 3, x, y + 3.1f);
         }
     }
 
-    private static GraphicsPath RoundedCapsule(RectangleF bounds, bool vertical = false)
+    private static void AddCapsule(GraphicsPath path, RectangleF bounds, bool vertical = false)
     {
-        var path = new GraphicsPath();
         var diameter = vertical ? bounds.Width : bounds.Height;
+        path.StartFigure();
         if (vertical)
         {
             path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 180);
@@ -278,7 +386,6 @@ internal sealed class StatusOverlay : IDisposable
             path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 90, 180);
         }
         path.CloseFigure();
-        return path;
     }
 
     private Color FromSystemColor(UIColorType role)
@@ -289,12 +396,19 @@ internal sealed class StatusOverlay : IDisposable
 
     private void HideImmediately()
     {
-        _visible = _dismissing = false;
+        _visible = _dismissing = _recording = _working = false;
         _timer.Stop();
         ShowWindow(_window, 0);
         _current = new(CollapsedWidth, CollapsedHeight, 0);
-        _level = _displayLevel = 0;
+        ResetMeter();
         _started = 0;
+    }
+
+    private void ResetMeter()
+    {
+        _level = _peakLevel = _displayLevel = 0;
+        _meterUpdated = 0;
+        _meter = 0;
     }
 
     public void Dispose()
@@ -303,6 +417,14 @@ internal sealed class StatusOverlay : IDisposable
         _subclass.Dispose();
         DestroyWindow(_window);
         _surface?.Dispose();
+        _indicator.Dispose();
+        _border.Dispose();
+        _accent.Dispose();
+        _ink.Dispose();
+        _fill.Dispose();
+        foreach (var brush in _shadow) brush.Dispose();
+        _detail.Dispose();
+        _outline.Dispose();
         _textLayout.Dispose();
         _labelFont.Dispose();
     }

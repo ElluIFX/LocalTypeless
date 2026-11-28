@@ -77,6 +77,11 @@ public sealed class NativeHotkeys : IDisposable
     public bool TrySet(int id, Hotkey shortcut, out string? error)
     {
         error = null;
+        if (shortcut.UsesPrimaryMouseButtons)
+        {
+            error = L10n.Get("Core.PrimaryMouseButtonsReserved");
+            return false;
+        }
         var keys = new HashSet<byte>();
         const uint modifierMask = 0xFu;
         if ((shortcut.Modifiers & ~modifierMask) != 0 || shortcut.Keys.Any(key => key is 0 or > 254))
@@ -264,17 +269,15 @@ public sealed class NativeHotkeys : IDisposable
 
     private nint HandleMouse(int code, nuint message, nint data)
     {
-        if (code == 0 && message is 0x0201 or 0x0202 or 0x0204 or 0x0205 or 0x0207 or 0x0208 or 0x020B or 0x020C)
+        if (code == 0 && message is 0x0207 or 0x0208 or 0x020B or 0x020C)
         {
             var flags = Marshal.ReadInt32(data, 12);
             byte key = message switch
             {
-                0x0201 or 0x0202 => 1,
-                0x0204 or 0x0205 => 2,
                 0x0207 or 0x0208 => 4,
                 _ => (Marshal.ReadInt32(data, 8) >> 16) == 1 ? (byte)5 : (byte)6
             };
-            var isDown = message is 0x0201 or 0x0204 or 0x0207 or 0x020B;
+            var isDown = message is 0x0207 or 0x020B;
             lock (_gate)
             {
                 if (!_disposed && (CaptureButton(key, isDown, _capturedMouse, CaptureMouseEdge) ||

@@ -7,49 +7,80 @@ public static class NativeDialogs
 {
     private const uint NoChangeDirectory = 0x00000008;
     private const uint ForceFileSystem = 0x00000040;
+    private const uint AllowMultiSelect = 0x00000200;
     private const uint PathMustExist = 0x00000800;
     private const uint FileMustExist = 0x00001000;
     private const uint OverwritePrompt = 0x00000002;
     private const int UserCancelled = unchecked((int)0x800704C7);
 
-    public static string? OpenMedia(nint owner) => Show(
-        (IFileDialog)new FileOpenDialog(), owner,
-        [new(L10n.Get("Desktop.AudioAndVideo"), "*.aac;*.aif;*.aiff;*.amr;*.avi;*.flac;*.m4a;*.m4v;*.mka;*.mkv;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.ogg;*.opus;*.ts;*.wav;*.webm;*.wma;*.wmv"),
-            new(L10n.Get("Desktop.AllFiles"), "*.*")],
-        FileMustExist, null);
+    public static IReadOnlyList<string> OpenMedia(nint owner)
+    {
+        var dialog = (IFileDialog)new FileOpenDialog();
+        try
+        {
+            FileFilter[] filters =
+            [
+                new(L10n.Get("Desktop.AudioAndVideo"), "*.aac;*.aif;*.aiff;*.amr;*.avi;*.flac;*.m4a;*.m4v;*.mka;*.mkv;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.ogg;*.opus;*.ts;*.wav;*.webm;*.wma;*.wmv"),
+                new(L10n.Get("Desktop.AllFiles"), "*.*")
+            ];
+            if (!Show(dialog, owner, filters, FileMustExist | AllowMultiSelect)) return [];
+            var results = ((IFileOpenDialog)dialog).GetResults();
+            try
+            {
+                var paths = new List<string>();
+                uint count = results.GetCount();
+                for (uint index = 0; index < count; index++)
+                    if (ReadPath(results.GetItemAt(index)) is { } path) paths.Add(path);
+                return paths;
+            }
+            finally { Marshal.ReleaseComObject(results); }
+        }
+        finally { Marshal.ReleaseComObject(dialog); }
+    }
 
-    public static string? SaveSubtitles(nint owner, string suggestedName) => Show(
-        (IFileDialog)new FileSaveDialog(), owner, [new(L10n.Get("Desktop.SubRipSubtitles"), "*.srt")], OverwritePrompt, suggestedName);
+    public static string? SaveSubtitles(nint owner, string suggestedName, bool plainText = false) => ShowSingle(
+        (IFileDialog)new FileSaveDialog(), owner,
+        plainText ? [new(L10n.Get("Desktop.PlainText"), "*.txt")] : [new(L10n.Get("Desktop.SubRipSubtitles"), "*.srt")],
+        OverwritePrompt, suggestedName, plainText ? "txt" : "srt");
 
     public static string? OpenFolder(nint owner) =>
-        Show((IFileDialog)new FileOpenDialog(), owner, [], 0x00000020, null);
+        ShowSingle((IFileDialog)new FileOpenDialog(), owner, [], 0x00000020);
 
-    private static string? Show(IFileDialog dialog, nint owner, FileFilter[] filters, uint options, string? fileName)
+    private static string? ShowSingle(IFileDialog dialog, nint owner, FileFilter[] filters, uint options,
+        string? fileName = null, string? extension = null)
     {
         try
         {
-            dialog.SetOptions(dialog.GetOptions() | options | NoChangeDirectory | ForceFileSystem | PathMustExist);
-            if (filters.Length != 0) dialog.SetFileTypes((uint)filters.Length, filters);
             if (fileName is not null)
             {
                 dialog.SetFileName(fileName);
-                dialog.SetDefaultExtension("srt");
+                dialog.SetDefaultExtension(extension!);
             }
-
-            var result = dialog.Show(owner);
-            if (result == UserCancelled) return null;
-            Marshal.ThrowExceptionForHR(result);
-            var item = dialog.GetResult();
-            try
-            {
-                const uint fileSystemPath = 0x80058000;
-                var path = item.GetDisplayName(fileSystemPath);
-                try { return Marshal.PtrToStringUni(path); }
-                finally { Marshal.FreeCoTaskMem(path); }
-            }
-            finally { Marshal.ReleaseComObject(item); }
+            return Show(dialog, owner, filters, options) ? ReadPath(dialog.GetResult()) : null;
         }
         finally { Marshal.ReleaseComObject(dialog); }
+    }
+
+    private static bool Show(IFileDialog dialog, nint owner, FileFilter[] filters, uint options)
+    {
+        dialog.SetOptions(dialog.GetOptions() | options | NoChangeDirectory | ForceFileSystem | PathMustExist);
+        if (filters.Length != 0) dialog.SetFileTypes((uint)filters.Length, filters);
+        var result = dialog.Show(owner);
+        if (result == UserCancelled) return false;
+        Marshal.ThrowExceptionForHR(result);
+        return true;
+    }
+
+    private static string? ReadPath(IShellItem item)
+    {
+        try
+        {
+            const uint fileSystemPath = 0x80058000;
+            var path = item.GetDisplayName(fileSystemPath);
+            try { return Marshal.PtrToStringUni(path); }
+            finally { Marshal.FreeCoTaskMem(path); }
+        }
+        finally { Marshal.ReleaseComObject(item); }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -79,6 +110,21 @@ public static class NativeDialogs
         IShellItem GetResult();
         void AddPlace(nint item, uint alignment);
         void SetDefaultExtension([MarshalAs(UnmanagedType.LPWStr)] string extension);
+    }
+
+    [ComImport, Guid("D57C7288-D4AD-4768-BE02-9D969532D960"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFileOpenDialog
+    {
+        void _VtblGap1_24();
+        IShellItemArray GetResults();
+    }
+
+    [ComImport, Guid("B63EA76D-1F85-456F-A19C-48159EFA858B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemArray
+    {
+        void _VtblGap1_4();
+        uint GetCount();
+        IShellItem GetItemAt(uint index);
     }
 
     [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

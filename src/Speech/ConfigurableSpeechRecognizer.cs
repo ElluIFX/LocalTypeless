@@ -8,6 +8,8 @@ using OpenTypeless.Core;
 
 namespace OpenTypeless.Speech;
 
+public sealed record SpeechRuntimeReport(string ModelId, string Backend, bool UsedAccelerationFallback);
+
 public sealed class ConfigurableSpeechRecognizer(
     SpeechModelStore models,
     Func<LocalSpeechSettings> getSettings,
@@ -15,6 +17,7 @@ public sealed class ConfigurableSpeechRecognizer(
 {
     private const int SampleRate = 16000;
     private const int MaxSamples = 24 * SampleRate;
+    private const int WorkerExitTimeoutMilliseconds = 3000;
     private static readonly UTF8Encoding Utf8 = new(false);
 
     private readonly SemaphoreSlim _gate = new(1);
@@ -26,8 +29,30 @@ public sealed class ConfigurableSpeechRecognizer(
     private readonly Queue<string> _diagnostics = new();
     private int _disposed;
 
-    public string? RuntimeName { get; private set; }
-    public bool LastUsedAccelerationFallback { get; private set; }
+    public SpeechRuntimeReport? LastRuntime { get; private set; }
+    public string? RuntimeName => LastRuntime?.Backend;
+    public bool LastUsedAccelerationFallback => LastRuntime?.UsedAccelerationFallback == true;
+
+    public async Task PrepareAsync(LocalSpeechSettings settings, CancellationToken cancellationToken = default) =>
+        await RequestAsync(ResolveSettings(settings), SpeechTask.Dictation, cancellationToken, prepare: true)
+            .ConfigureAwait(false);
+
+    public async Task ReleaseAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        await _gate.WaitAsync(operation.Token).ConfigureAwait(false);
+        try
+        {
+            operation.Token.ThrowIfCancellationRequested();
+            await Task.Run(StopWorker).ConfigureAwait(false);
+            LastRuntime = null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     public async IAsyncEnumerable<SpeechSegment> RecognizeAsync(
         ReadOnlyMemory<float> mono16Khz,
@@ -36,18 +61,11 @@ public sealed class ConfigurableSpeechRecognizer(
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var settings = options.Settings ?? getSettings() ?? new LocalSpeechSettings();
-        settings.ValidateEngineOptions();
+        var engine = ResolveSettings(settings);
         var language = string.Equals(options.Language, "auto", StringComparison.OrdinalIgnoreCase)
             ? settings.Language : options.Language;
-        var provider = settings.OnnxProvider?.ToUpperInvariant() switch
-        {
-            "CPU" => "CPU",
-            "DML" => "DML",
-            _ => throw new ArgumentException(L10n.Get("Core.UnknownOnnxProvider", settings.OnnxProvider))
-        };
         var hotwords = options.PreferredTerms?.Where(term => !string.IsNullOrWhiteSpace(term))
             .Select(term => term.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
-        var model = SpeechModelStore.GetModel(settings.ModelId);
         var offset = 0;
         cancellationToken.ThrowIfCancellationRequested();
         while (offset < mono16Khz.Length)
@@ -60,8 +78,9 @@ public sealed class ConfigurableSpeechRecognizer(
             {
                 var startOffset = TimeSpan.FromSeconds((double)offset / SampleRate);
                 var duration = (double)count / SampleRate;
-                var segments = await DecodeWindowAsync(model, provider, settings, options.Task, language,
-                    hotwords, samples, cancellationToken).ConfigureAwait(false);
+                var reply = await RequestAsync(engine, options.Task, cancellationToken, language,
+                    hotwords, samples).ConfigureAwait(false);
+                var segments = reply.Segments ?? throw new InvalidDataException(L10n.Get("Core.WorkerMissingSegments"));
                 foreach (var segment in segments)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -82,10 +101,26 @@ public sealed class ConfigurableSpeechRecognizer(
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private async Task<WorkerSegment[]> DecodeWindowAsync(
-        SpeechModelDefinition model, string provider, LocalSpeechSettings settings, SpeechTask task, string language,
-        string[] hotwords, ReadOnlyMemory<float> samples, CancellationToken cancellationToken)
+    private static EngineSettings ResolveSettings(LocalSpeechSettings settings)
     {
+        settings.ValidateEngineOptions();
+        var model = SpeechModelStore.GetModel(settings.ModelId);
+        var provider = settings.OnnxProvider?.ToUpperInvariant() switch
+        {
+            "CPU" => "CPU",
+            "DML" => model.Engine == "paraformer" ? "CPU" : "DML",
+            _ => throw new ArgumentException(L10n.Get("Core.UnknownOnnxProvider", settings.OnnxProvider))
+        };
+        var useGpu = settings.UseGpu && model.Engine is "qwen_asr" or "fun_asr_nano";
+        return new(settings, model, provider, useGpu);
+    }
+
+    private async Task<WorkerResponse> RequestAsync(EngineSettings engine, SpeechTask task,
+        CancellationToken cancellationToken, string? language = null, string[]? hotwords = null,
+        ReadOnlyMemory<float> samples = default, bool prepare = false)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var (settings, model, provider, useGpu) = engine;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
         var token = operation.Token;
         await _gate.WaitAsync(token).ConfigureAwait(false);
@@ -93,53 +128,59 @@ public sealed class ConfigurableSpeechRecognizer(
         {
             token.ThrowIfCancellationRequested();
             var (workerOptions, revision) = await models.GetWorkerOptionsAsync(model, task, token).ConfigureAwait(false);
-            var configuration = new WorkerConfiguration(model.Id, revision, provider, settings.UseGpu, task);
+            var initializationOptions = new Dictionary<string, object>();
+            switch (model.Engine)
+            {
+                case "qwen_asr":
+                    initializationOptions["nCtx"] = settings.QwenContextLength;
+                    workerOptions["temperature"] = double.IsFinite(settings.Temperature)
+                        ? Math.Clamp(settings.Temperature, 0, 2) : 0.4;
+                    break;
+                case "fun_asr_nano":
+                    initializationOptions["similarThreshold"] = settings.FunHotwordSimilarity;
+                    initializationOptions["maxHotwords"] = settings.FunMaxHotwords;
+                    break;
+                case "sensevoice":
+                    initializationOptions["topK"] = settings.SenseVoiceCandidateCount;
+                    workerOptions["itn"] = settings.InverseTextNormalization;
+                    break;
+                case "paraformer":
+                    initializationOptions["numThreads"] = settings.ParaformerCpuThreads;
+                    break;
+            }
+            var configuration = new WorkerConfiguration(model.Id, revision, provider, useGpu,
+                JsonSerializer.Serialize(initializationOptions));
             if (_worker is null || _worker.HasExited || configuration != _configuration)
             {
                 StopWorker();
                 _worker = StartWorker();
                 _configuration = configuration;
             }
-
-            switch (model.Engine)
+            foreach (var option in initializationOptions)
             {
-                case "qwen_asr":
-                    workerOptions["nCtx"] = settings.QwenContextLength;
-                    workerOptions["temperature"] = double.IsFinite(settings.Temperature)
-                        ? Math.Clamp(settings.Temperature, 0, 2) : 0.4;
-                    break;
-                case "fun_asr_nano":
-                    workerOptions["similarThreshold"] = settings.FunHotwordSimilarity;
-                    workerOptions["maxHotwords"] = settings.FunMaxHotwords;
-                    break;
-                case "sensevoice":
-                    workerOptions["topK"] = settings.SenseVoiceCandidateCount;
-                    workerOptions["itn"] = settings.InverseTextNormalization;
-                    break;
-                case "paraformer":
-                    workerOptions["numThreads"] = settings.ParaformerCpuThreads;
-                    break;
+                workerOptions.Add(option.Key, option.Value);
             }
+
             var payload = JsonSerializer.Serialize(new
             {
+                operation = prepare ? "prepare" : "recognize",
                 engine = model.Engine,
                 modelRoot = models.RootPath,
                 onnxProvider = provider,
-                useGpu = settings.UseGpu,
+                useGpu,
                 language = string.IsNullOrWhiteSpace(language) ? "auto" : language.Trim(),
-                hotwords,
+                hotwords = hotwords ?? [],
                 task = task == SpeechTask.File ? "file" : "dictation",
-                audio = Convert.ToBase64String(MemoryMarshal.AsBytes(samples.Span)),
+                audio = prepare ? null : Convert.ToBase64String(MemoryMarshal.AsBytes(samples.Span)),
                 options = workerOptions
             });
             var worker = _worker;
             string response;
             try
             {
-                using var killOnCancellation = token.UnsafeRegister(static state => FfmpegTools.Terminate((Process)state!), worker);
-                await worker.StandardInput.WriteLineAsync(payload.AsMemory(), token).ConfigureAwait(false);
-                await worker.StandardInput.FlushAsync(token).ConfigureAwait(false);
-                response = await worker.StandardOutput.ReadLineAsync(token).ConfigureAwait(false)
+                await worker.StandardInput.WriteLineAsync(payload.AsMemory(), token).WaitAsync(token).ConfigureAwait(false);
+                await worker.StandardInput.FlushAsync(token).WaitAsync(token).ConfigureAwait(false);
+                response = await worker.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(token).ConfigureAwait(false)
                     ?? throw new EndOfStreamException(L10n.Get("Core.WorkerNoResponse"));
             }
             catch (Exception exception) when (exception is IOException or InvalidOperationException or OperationCanceledException)
@@ -169,19 +210,29 @@ public sealed class ConfigurableSpeechRecognizer(
                 StopWorker();
                 throw new InvalidOperationException(L10n.Get("Core.SpeechRecognitionError", reply.Error));
             }
-            RuntimeName = reply.Backend;
-            LastUsedAccelerationFallback = reply.Backend is { } backend && model.Engine != "paraformer" &&
-                (provider == "DML" && (!backend.Contains("DirectML", StringComparison.Ordinal) ||
-                    backend.Contains("(CPU", StringComparison.Ordinal) || backend.Contains("+CPU", StringComparison.Ordinal))
-                || settings.UseGpu && model.Engine is "qwen_asr" or "fun_asr_nano" &&
-                    !backend.Contains("Vulkan", StringComparison.Ordinal));
-            return reply.Segments ?? throw new InvalidDataException(L10n.Get("Core.WorkerMissingSegments"));
+            if (reply.Backend is { } backend)
+            {
+                var fallback = UsedAccelerationFallback(backend, provider, useGpu);
+                if (reply.AlignerBackend is { } alignerBackend)
+                {
+                    fallback |= UsedAccelerationFallback(alignerBackend, provider, useGpu);
+                    backend += $" + Qwen3-ForcedAligner ({alignerBackend})";
+                }
+                LastRuntime = new(model.Id, backend, fallback);
+            }
+            return reply;
         }
         finally
         {
             _gate.Release();
         }
     }
+
+    private static bool UsedAccelerationFallback(string backend, string provider, bool useGpu) =>
+        provider == "DML" && (!backend.Contains("DirectML", StringComparison.Ordinal) ||
+            backend.Contains("+CPU", StringComparison.Ordinal) || backend.Contains("(CPU", StringComparison.Ordinal) ||
+            backend.StartsWith("CPU", StringComparison.Ordinal)) ||
+        useGpu && !backend.Contains("Vulkan", StringComparison.Ordinal);
 
     private Process StartWorker()
     {
@@ -264,9 +315,15 @@ public sealed class ConfigurableSpeechRecognizer(
         {
             _worker = null;
             _configuration = null;
-            FfmpegTools.Terminate(worker);
-            worker.WaitForExit();
-            worker.Dispose();
+            try
+            {
+                FfmpegTools.Terminate(worker);
+                worker.WaitForExit(WorkerExitTimeoutMilliseconds);
+            }
+            finally
+            {
+                worker.Dispose();
+            }
         }
     }
 
@@ -288,7 +345,8 @@ public sealed class ConfigurableSpeechRecognizer(
         }
     }
 
-    private sealed record WorkerConfiguration(string ModelId, string Revision, string Provider, bool UseGpu, SpeechTask Task);
-    private sealed record WorkerResponse(WorkerSegment[]? Segments, string? Backend, string? Error);
+    private sealed record EngineSettings(LocalSpeechSettings Settings, SpeechModelDefinition Model, string Provider, bool UseGpu);
+    private sealed record WorkerConfiguration(string ModelId, string Revision, string Provider, bool UseGpu, string InitializationOptions);
+    private sealed record WorkerResponse(WorkerSegment[]? Segments, string? Backend, string? AlignerBackend, string? Error);
     private sealed record WorkerSegment(double Start, double End, string Text);
 }

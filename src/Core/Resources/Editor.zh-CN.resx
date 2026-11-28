@@ -96,4 +96,5 @@
   <data name="DeleteProviderAndKey" xml:space="preserve"><value>删除「{0}」及其 API 密钥？</value></data>
   <data name="ListSeparator" xml:space="preserve"><value>、</value></data>
   <data name="VariablesLabel" xml:space="preserve"><value>变量</value></data>
+  <data name="PrimaryMouseBindingsRestored" xml:space="preserve"><value>使用鼠标左右键的快捷键已清除或恢复默认值。请查看听写和角色的快捷键设置。</value></data>
 </root>

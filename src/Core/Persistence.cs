@@ -65,6 +65,8 @@ public sealed class SettingsStore(string directory)
         var activeRoles = settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom).ToArray();
         var shortcuts = activeRoles.Where(role => role.Shortcut is not null).Select(role => (role.Name, Key: role.Shortcut!))
             .Prepend((Name: L10n.Get("Core.DictationRole"), Key: settings.Shortcut)).ToArray();
+        if (shortcuts.Any(item => item.Key.UsesPrimaryMouseButtons))
+            throw new ArgumentException(L10n.Get("Core.PrimaryMouseButtonsReserved"));
         for (int first = 0; first < shortcuts.Length; first++)
         {
             for (int second = first + 1; second < shortcuts.Length; second++)

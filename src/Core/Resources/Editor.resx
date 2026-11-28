@@ -96,4 +96,5 @@
   <data name="ProviderInUse" xml:space="preserve"><value>First change or clear the provider for these roles: {0}</value></data>
   <data name="DeleteProviderAndKey" xml:space="preserve"><value>Delete “{0}” and its API key?</value></data>
   <data name="ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="PrimaryMouseBindingsRestored" xml:space="preserve"><value>Shortcuts using left or right clicks have been cleared or reset. Review your dictation and role shortcuts.</value></data>
 </root>

@@ -6,7 +6,8 @@ namespace OpenTypeless.Desktop;
 
 public enum TextDeliveryResult
 {
-    Delivered, DeliveredClipboardCleanupFailed, FocusChanged, ModifiersHeld, MultilineUnavailable, ClipboardUnavailable, Rejected
+    Delivered, DeliveredClipboardCleanupFailed, FocusChanged, ModifiersHeld, MultilineUnavailable, ClipboardUnavailable,
+    Rejected, TargetNotEditable
 }
 
 public sealed class TargetSnapshot
@@ -58,9 +59,10 @@ public sealed class TargetSnapshot
             await Task.Delay(30, cancellationToken);
         if (ModifiersDown()) return TextDeliveryResult.ModifiersHeld;
 
-        var current = await WaitForAutomationAsync(SelectionAutomation.Run(SelectionAutomation.GetFocus), cancellationToken);
+        var current = await WaitForAutomationAsync(SelectionAutomation.Run(SelectionAutomation.GetFocusForDelivery), cancellationToken);
         if (current is null || current.IsPassword) return TextDeliveryResult.Rejected;
         if (!focus.RuntimeId.AsSpan().SequenceEqual(current.RuntimeId)) return TextDeliveryResult.FocusChanged;
+        if (!current.IsEditable) return TextDeliveryResult.TargetNotEditable;
 
         var multiline = text.AsSpan().IndexOfAny('\r', '\n') >= 0;
         if (mode == TextDeliveryMode.Clipboard)
@@ -121,10 +123,10 @@ public sealed class TargetSnapshot
     {
         var validation = ValidateInputTarget();
         if (validation != TextDeliveryResult.Delivered) return validation;
-        var actual = await WaitForAutomationAsync(SelectionAutomation.Run(SelectionAutomation.GetEditableFocus), cancellationToken);
+        var actual = await WaitForAutomationAsync(SelectionAutomation.Run(SelectionAutomation.GetFocusForDelivery), cancellationToken);
         if (actual is null) return TextDeliveryResult.Rejected;
         if (!expected.RuntimeId.AsSpan().SequenceEqual(actual.RuntimeId)) return TextDeliveryResult.FocusChanged;
-        return actual.AcceptsTextPaste ? ValidateInputTarget() : TextDeliveryResult.Rejected;
+        return actual.IsEditable ? ValidateInputTarget() : TextDeliveryResult.TargetNotEditable;
     }
 
     private async Task<TextDeliveryResult> SendPasteAsync(CancellationToken cancellationToken)

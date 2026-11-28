@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Text;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using OpenTypeless.Core;
 using OpenTypeless.Desktop;
@@ -12,6 +15,7 @@ public sealed partial class MainWindow
 {
     private sealed class Dictation(AppSettings settings, Guid? roleId, bool preview, int bindingId, TriggerMode mode, long timestamp)
     {
+        private float _peakLevel;
         public Guid Id { get; } = Guid.NewGuid();
         public AppSettings Settings { get; } = settings;
         public Guid? RoleId { get; } = roleId;
@@ -23,6 +27,20 @@ public sealed partial class MainWindow
         public uint ClipboardSequence { get; } = DesktopClipboard.Sequence;
         public MicrophoneRecorder Recorder { get; } = new();
         public CancellationTokenSource Cancel { get; } = new();
+        public Task? Preparation { get; set; }
+
+        public void AccumulateLevel(float level)
+        {
+            var peak = Volatile.Read(ref _peakLevel);
+            while (level > peak)
+            {
+                var previous = Interlocked.CompareExchange(ref _peakLevel, level, peak);
+                if (previous == peak) return;
+                peak = previous;
+            }
+        }
+
+        public float TakePeak() => Interlocked.Exchange(ref _peakLevel, 0);
     }
 
     private sealed record RecoverableRole(Guid RoleId, string Input, string Original, string? Selection, string? Clipboard);
@@ -33,11 +51,23 @@ public sealed partial class MainWindow
     private string _phase = L10n.Get("Desktop.DictationReady");
     private int _overlayVersion;
     private bool _listening;
-    private bool _retrying;
+    private CancellationTokenSource? _retryCancel;
+    private bool _retrying => _retryCancel is not null;
+    private readonly DispatcherQueueTimer _meterTimer;
     private readonly CancellationTokenSource _closing = new();
 
     private void SetupHome()
     {
+        _meterTimer.Interval = TimeSpan.FromMilliseconds(33);
+        _meterTimer.Tick += (_, _) =>
+        {
+            if (!_listening || _active is not { } session) return;
+            var level = session.TakePeak();
+            _overlay.SetLevel(level);
+            if (_page == "home" && AppWindow.IsVisible &&
+                AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+                _home.AddAudioLevel(level);
+        };
         _home.Record.Click += (_, _) =>
         {
             if (_active is null) BeginRecording(null, preview: true);
@@ -75,7 +105,17 @@ public sealed partial class MainWindow
     private void RefreshHome()
     {
         Surface.IsEnabled = _page != "roles" || _active is null;
-        _home.State.Text = _shortcutsPaused && _active is null && !_retrying ? L10n.Get("Desktop.ShortcutsPaused") : _phase;
+        var model = SelectedModel;
+        var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
+        var readiness = DictationReadinessIssue(modelReady);
+        var phase = _active is not null || _retrying ? _phase : readiness ??
+            (_shortcutsPaused ? L10n.Get("Desktop.ShortcutsPaused") :
+                _preparingAtStartup ? L10n.Get("Desktop.PreparingRecognition") : _phase);
+        if (_home.State.Text != phase)
+        {
+            _home.State.Text = phase;
+            FrameworkElementAutomationPeer.FromElement(_home.State)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
         _home.GestureTip.Text = Settings.Shortcut.Mode switch
         {
             TriggerMode.Hold => L10n.Get("Desktop.HoldShortcut", Settings.Shortcut),
@@ -83,15 +123,18 @@ public sealed partial class MainWindow
             _ => L10n.Get("Desktop.ToggleShortcut", Settings.Shortcut)
         };
         _home.Record.Content = L10n.Get(_listening ? "Desktop.FinishRecording" : "Desktop.TryRecording");
-        _home.Record.IsEnabled = !_quitting && !_retrying && _modelOperation is null && (_active is null || _listening);
-        _home.Cancel.Visibility = _active is null ? Visibility.Collapsed : Visibility.Visible;
+        _home.Record.IsEnabled = !_quitting && (_listening || _active is null && !_retrying && readiness is null);
+        var canCancel = _active is { Cancel.IsCancellationRequested: false } || _retryCancel is { IsCancellationRequested: false };
+        _home.Cancel.Visibility = _active is null && !_retrying ? Visibility.Collapsed : Visibility.Visible;
+        _home.Cancel.IsEnabled = canCancel;
         _home.ChangeKey.IsEnabled = _active is null;
         _home.Result.Text = _lastText ?? L10n.Get("Desktop.EmptyDictation");
         _home.ResultStatus.Text = _resultStatus;
         _home.ResultStatus.Visibility = _resultStatus.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _home.Copy.IsEnabled = !string.IsNullOrWhiteSpace(_lastText);
-        _tray.CanCopyLatest = _home.Copy.IsEnabled && _active is null;
-        _tray.CanToggleShortcuts = _active is null && !_capturingKey;
+        _tray.CanCopyLatest = _home.Copy.IsEnabled && _active is null && !_retrying;
+        _tray.CanCancel = canCancel;
+        _tray.CanToggleShortcuts = _active is null && !_retrying && !_capturingKey;
         _tray.ShortcutsPaused = _shortcutsPaused;
         _home.Retry.Visibility = _retry is null ? Visibility.Collapsed : Visibility.Visible;
         _home.Retry.IsEnabled = _active is null && !_retrying;
@@ -101,39 +144,42 @@ public sealed partial class MainWindow
         _home.Duration.Text = duration.TotalMinutes < 1 ? L10n.Get("Desktop.DurationSeconds", (int)duration.TotalSeconds) :
             duration.TotalHours < 1 ? L10n.Get("Desktop.DurationMinutes", (int)duration.TotalMinutes) :
             L10n.Get("Desktop.DurationHours", (int)duration.TotalHours, duration.Minutes);
-        var model = SelectedModel;
-        var modelState = L10n.Get(_models.IsReady(model.Id) ? "Desktop.ModelReady" :
+        var modelState = L10n.Get(modelReady ? "Desktop.ModelReady" :
             _models.IsModelReady(model.Id) ? "Desktop.ModelComponentsMissing" : "Desktop.ModelMissing");
         _home.Model.Text = $"{model.DisplayName} · {modelState}";
         if (_page == "speech") RefreshSettingsModelState();
     }
 
+    private static bool SpeechRuntimeFilesPresent()
+    {
+        var folder = Path.Combine(PortableResources.DirectoryPath, "SpeechRuntime");
+        return File.Exists(Path.Combine(folder, "python.exe")) && File.Exists(Path.Combine(folder, "worker.py"));
+    }
+
+    private string? DictationReadinessIssue(bool modelReady)
+    {
+        if (_modelOperation is not null) return L10n.Get("Desktop.ModelInstalling");
+        if (!modelReady) return L10n.Get("Desktop.InstallModel");
+        return SpeechRuntimeFilesPresent() ? null : L10n.Get("Desktop.EngineUnavailable");
+    }
+
     private void BeginRecording(Guid? roleId, bool preview, int bindingId = 0, TriggerMode mode = TriggerMode.Toggle, long timestamp = 0)
     {
         if (_active is not null || _quitting || _retrying) return;
-        if (_modelOperation is not null)
+        var modelReady = _models.IsReady(Settings.Speech.ModelId, SpeechTask.Dictation);
+        if (DictationReadinessIssue(modelReady) is { } issue)
         {
-            EndOverlay(L10n.Get("Desktop.ModelInstalling"));
-            return;
-        }
-        if (!_models.IsReady(Settings.Speech.ModelId))
-        {
-            EndOverlay(L10n.Get("Desktop.InstallModel"));
-            Inform(L10n.Get("Desktop.InstallModelBeforeRecording"), InfoBarSeverity.Warning);
+            EndOverlay(issue);
+            Inform(_modelOperation is not null ? issue : L10n.Get(modelReady
+                ? "Desktop.ExtractSpeechRuntime" : "Desktop.InstallModelBeforeRecording"), InfoBarSeverity.Warning);
+            RefreshHome();
             return;
         }
         var session = new Dictation(Settings, roleId, preview, bindingId, mode, timestamp == 0 ? Stopwatch.GetTimestamp() : timestamp);
         _active = session;
         try
         {
-            session.Recorder.LevelChanged += level => DispatcherQueue.TryEnqueue(() =>
-            {
-                if (_active == session && _listening)
-                {
-                    _overlay.SetLevel(level);
-                    if (_page == "home") _home.AddAudioLevel(level);
-                }
-            });
+            session.Recorder.LevelChanged += session.AccumulateLevel;
             session.Recorder.CaptureEnded += () => DispatcherQueue.TryEnqueue(() =>
             {
                 if (_active == session && _listening) _ = FinishRecordingAsync();
@@ -141,23 +187,29 @@ public sealed partial class MainWindow
             session.Recorder.Start(session.Settings.RecordingDeviceId);
             _listening = true;
             _hotkeys.SetCancelEnabled(CancelKey, true);
-            _tray.CanCancel = true;
             var role = Settings.Roles.FirstOrDefault(r => r.Id == roleId);
             SetPhase(role is null ? L10n.Get("Desktop.Recording") : L10n.Get("Desktop.RecordingRole", role.Name), true);
+            var preparationToken = session.Cancel.Token;
+            session.Preparation = Task.Run(() => _recognizer.PrepareAsync(session.Settings.Speech, preparationToken), preparationToken);
         }
         catch (Exception ex)
         {
             DiagnosticLog.Failure("dictation.microphone", ex);
-            CompleteSession(session, L10n.Get("Desktop.RecordingNotStarted"));
+            var message = L10n.Get("Desktop.RecordingNotStarted");
+            CompleteSession(session, message);
+            _phase = message;
+            RefreshHome();
             Inform(L10n.Get("Desktop.MicrophoneUnavailable", ex.Message), InfoBarSeverity.Error);
         }
     }
 
     private void CancelSession()
     {
-        if (_active is not { } session) return;
-        session.Cancel.Cancel();
+        var cancellation = _active?.Cancel ?? _retryCancel;
+        if (cancellation is null || cancellation.IsCancellationRequested) return;
+        cancellation.Cancel();
         if (_listening) _ = FinishRecordingAsync();
+        else SetPhase(L10n.Get("Desktop.Cancelling"));
     }
 
     private async Task FinishRecordingAsync()
@@ -171,6 +223,19 @@ public sealed partial class MainWindow
             SetPhase(L10n.Get(token.IsCancellationRequested ? "Desktop.Cancelling" : "Desktop.Transcribing"));
             var samples = await session.Recorder.StopAsync();
             token.ThrowIfCancellationRequested();
+            if (!SpeechWindow.HasSignal(samples))
+            {
+                terminal = L10n.Get("Desktop.NoSpeech");
+                return;
+            }
+            if (session.Preparation is { } preparation)
+            {
+                if (!preparation.IsCompleted) SetPhase(L10n.Get("Desktop.PreparingRecognition"));
+                await preparation;
+                token.ThrowIfCancellationRequested();
+                if (_phase != L10n.Get("Desktop.Transcribing"))
+                    SetPhase(L10n.Get("Desktop.Transcribing"));
+            }
             var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(session.Settings.Vocabulary),
                 Settings: session.Settings.Speech);
             var spoken = new StringBuilder();
@@ -223,6 +288,7 @@ public sealed partial class MainWindow
                     TextDeliveryResult.DeliveredClipboardCleanupFailed => L10n.Get("Desktop.ClipboardCleanupFailed"),
                     TextDeliveryResult.ClipboardUnavailable => L10n.Get("Desktop.ClipboardPasteUnavailable"),
                     TextDeliveryResult.MultilineUnavailable => L10n.Get("Desktop.KeystrokesMultilineUnavailable"),
+                    TextDeliveryResult.TargetNotEditable => L10n.Get("Desktop.DictationTargetNotEditable"),
                     TextDeliveryResult.ModifiersHeld => L10n.Get("Desktop.ModifiersHeld"),
                     _ when session.Preview || delivered => terminal,
                     _ => L10n.Get("Desktop.ResultNotDelivered")
@@ -231,7 +297,7 @@ public sealed partial class MainWindow
                     _resultStatus = L10n.Get("Desktop.RoleFallback", result.Error, _resultStatus);
             }
             _lastText = result.Text;
-            _retry = result.Outcome is RoleOutcome.Failed or RoleOutcome.Fallback && route.Role is not null
+            _retry = result.Recovery == RoleRecovery.Retry && route.Role is not null
                 ? new(route.Role.Id, route.Input, route.OriginalText, selection, clipboard) : null;
             try { _totals = _statistics.Record(session.Id, result.Text, TimeSpan.FromSeconds(samples.Length / 16000d)); }
             catch (Exception ex) { Inform(L10n.Get("Desktop.StatisticsSaveFailed", ex.Message), InfoBarSeverity.Warning); }
@@ -249,7 +315,16 @@ public sealed partial class MainWindow
             terminal = L10n.Get("Desktop.DictationFailed");
             Inform(L10n.Get("Desktop.DictationFailedDetail", ex.Message), InfoBarSeverity.Error);
         }
-        finally { CompleteSession(session, terminal); }
+        finally
+        {
+            if (session.Preparation is { } pending)
+            {
+                if (!pending.IsCompleted) session.Cancel.Cancel();
+                try { await pending; }
+                catch (Exception) { /* The recording path reports preparation failures. */ }
+            }
+            CompleteSession(session, terminal);
+        }
     }
 
     private static bool NeedsSpace(char previous, char next) => previous < 0x3000 && next < 0x3000 &&
@@ -258,24 +333,39 @@ public sealed partial class MainWindow
     private async Task RetryRoleAsync()
     {
         if (_retry is not { } retry || _active is not null || _retrying) return;
-        _retrying = true;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+        _retryCancel = cancellation;
+        _hotkeys.SetCancelEnabled(CancelKey, true);
         try
         {
             var role = Settings.Roles.Find(r => r.Id == retry.RoleId);
             if (role is null) { Inform(L10n.Get("Desktop.RoleDeleted"), InfoBarSeverity.Warning); return; }
-            _phase = L10n.Get("Desktop.ProcessingRole", role.Name);
-            RefreshHome();
             if (!role.Enabled || role.Kind == RoleKind.Default && !Settings.DefaultRoleEnabled ||
                 role.Kind == RoleKind.Polish && !Settings.PolishEnabled)
             { Inform(L10n.Get("Desktop.EnableRoleBeforeRetry"), InfoBarSeverity.Warning); return; }
+            SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name));
             var route = new RoleRoute(role, retry.Input, retry.Original);
-            var result = await _roles.ProcessAsync(Settings, route, retry.Selection, retry.Clipboard, _closing.Token);
+            var result = await _roles.ProcessAsync(Settings, route, retry.Selection, retry.Clipboard, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
             _lastText = result.Text;
             _resultStatus = result.Error ?? L10n.Get("Desktop.RoleComplete");
-            if (result.Outcome == RoleOutcome.Processed) _retry = null;
+            if (result.Recovery != RoleRecovery.Retry) _retry = null;
+            EndOverlay(L10n.Get(result.Outcome == RoleOutcome.Processed ? "Desktop.RoleComplete" : "Desktop.RoleFailed"));
         }
-        catch (Exception ex) { Inform(ex.Message, InfoBarSeverity.Error); }
-        finally { _retrying = false; _phase = L10n.Get("Desktop.DictationReady"); RefreshHome(); }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        { if (!_quitting) EndOverlay(L10n.Get("Desktop.RecordingCancelled")); }
+        catch (Exception ex)
+        {
+            Inform(ex.Message, InfoBarSeverity.Error);
+            if (!_quitting) EndOverlay(L10n.Get("Desktop.RoleFailed"));
+        }
+        finally
+        {
+            _retryCancel = null;
+            _hotkeys.SetCancelEnabled(CancelKey, false);
+            _phase = L10n.Get("Desktop.DictationReady");
+            RefreshHome();
+        }
     }
 
     private void SetPhase(string phase, bool recording = false)
@@ -283,6 +373,8 @@ public sealed partial class MainWindow
         _overlayVersion++;
         _phase = phase;
         _home.SetRecording(recording);
+        if (recording) _meterTimer.Start();
+        else _meterTimer.Stop();
         _overlay.Show(phase, recording);
         RefreshHome();
     }
@@ -290,6 +382,7 @@ public sealed partial class MainWindow
     private void CompleteSession(Dictation session, string terminal)
     {
         _listening = false;
+        _meterTimer.Stop();
         _active = null;
         _hotkeys.SetCancelEnabled(CancelKey, false);
         _tray.CanCancel = false;
@@ -299,6 +392,7 @@ public sealed partial class MainWindow
         _home.SetRecording(false);
         EndOverlay(terminal);
         RefreshHome();
+        _ = ReleaseIdleSpeechAsync();
     }
 
     private async void EndOverlay(string terminal)

@@ -100,4 +100,14 @@
   <data name="TraySpeech" xml:space="preserve"><value>Speech recognition</value></data>
   <data name="TraySettings" xml:space="preserve"><value>Settings</value></data>
   <data name="ShortcutsPaused" xml:space="preserve"><value>Dictation shortcuts paused</value></data>
+  <data name="PlainText" xml:space="preserve"><value>Plain text</value></data>
+  <data name="SubtitleQueued" xml:space="preserve"><value>Waiting</value></data>
+  <data name="SubtitleWorking" xml:space="preserve"><value>Transcribing</value></data>
+  <data name="SubtitleFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="SubtitleQueueSummary" xml:space="preserve"><value>{0} · {1} of {2} files completed</value></data>
+  <data name="SubtitleBatchProgress" xml:space="preserve"><value>{0}/{1} · {2} · {3}</value></data>
+  <data name="SubtitleBatchExported" xml:space="preserve"><value>Saved SRT and TXT for {0} of {1} files to {2}</value></data>
+  <data name="PreparingRecognition" xml:space="preserve"><value>Loading recognition model</value></data>
+  <data name="DictationTargetNotEditable" xml:space="preserve"><value>The original focus cannot accept text. Copy the result from the dashboard.</value></data>
+  <data name="PreviousCuesKept" xml:space="preserve"><value>{0} The previous result is still available.</value></data>
 </root>

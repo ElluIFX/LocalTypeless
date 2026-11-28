@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace OpenTypeless.Desktop;
 
-internal sealed record AutomationFocus(int[] RuntimeId, bool IsPassword, bool AcceptsTextPaste);
+internal sealed record AutomationFocus(int[] RuntimeId, bool IsPassword, bool IsEditable);
 
 internal static class SelectionAutomation
 {
@@ -17,6 +17,7 @@ internal static class SelectionAutomation
     private const int TextPattern = 10014;
     private const int TextReadOnly = 40015;
     private const int SelectionLimit = 16_384;
+    private const int SelectionRangeLimit = 64;
     private static int _queryRunning;
 
     // UI Automation client calls run on a windowless MTA thread. A blocked provider
@@ -33,9 +34,7 @@ internal static class SelectionAutomation
         });
     }
 
-    public static AutomationFocus? GetFocus() => GetFocus(CreateClient(), checkEditable: false);
-
-    public static AutomationFocus? GetEditableFocus() => GetFocus(CreateClient(), checkEditable: true);
+    public static AutomationFocus? GetFocusForDelivery() => GetFocus(CreateClient(), checkEditable: true);
 
     public static AutomationFocus? CaptureFocus(Func<bool> isCurrent)
     {
@@ -69,8 +68,9 @@ internal static class SelectionAutomation
     private static bool IsEditable(IElement element)
     {
         // Providers can expose editability through Value or through a rich Text range.
-        if (element.GetCurrentPropertyValue(ValuePatternAvailable) is true)
-            return element.GetCurrentPropertyValue(ValueReadOnly) is false;
+        if (element.GetCurrentPropertyValue(ValuePatternAvailable) is true &&
+            element.GetCurrentPropertyValue(ValueReadOnly) is bool readOnly)
+            return !readOnly;
         return element.GetCurrentPropertyValue(TextPatternAvailable) is true &&
             element.GetCurrentPattern(TextPattern) is ITextPattern text &&
             text.GetDocumentRange()?.GetAttributeValue(TextReadOnly) is false;
@@ -87,14 +87,18 @@ internal static class SelectionAutomation
 
         var ranges = textPattern.GetSelection();
         if (ranges is null) return null;
+        var count = ranges.GetLength();
+        if (count > SelectionRangeLimit) return null;
         var selection = new System.Text.StringBuilder();
-        var count = Math.Min(ranges.GetLength(), 64);
-        for (var index = 0; index < count && selection.Length < SelectionLimit; index++)
+        for (var index = 0; index < count; index++)
         {
-            var text = ranges.GetElement(index).GetText(SelectionLimit - selection.Length);
+            var remaining = SelectionLimit - selection.Length;
+            var text = ranges.GetElement(index).GetText(remaining + 1);
             if (string.IsNullOrEmpty(text)) continue;
-            if (selection.Length > 0) selection.Append('\n');
-            selection.Append(text.AsSpan(0, Math.Min(text.Length, SelectionLimit - selection.Length)));
+            var separatorLength = selection.Length == 0 ? 0 : 1;
+            if (text.Length + separatorLength > remaining) return null;
+            if (separatorLength > 0) selection.Append('\n');
+            selection.Append(text);
         }
 
         return selection.Length == 0 ? null : selection.ToString();

@@ -2,13 +2,20 @@ import base64
 import ctypes
 import json
 import math
+import msvcrt
 import os
 import re
+import subprocess
 import sys
+from contextlib import suppress
+from ctypes import wintypes
 from difflib import SequenceMatcher
 from pathlib import Path
+from time import monotonic, sleep
 
 SAMPLE_RATE = 16_000
+ALIGNER_IDLE_SECONDS = 10
+PIPE_POLL_SECONDS = 0.025
 MODEL_DIRECTORIES = {
     "qwen_asr": "Qwen3-ASR/Qwen3-ASR-1.7B",
     "fun_asr_nano": "Fun-ASR-Nano/Fun-ASR-Nano-GGUF",
@@ -71,6 +78,10 @@ def actual_provider(sessions):
             for session in sessions
         )
     )
+
+
+def gguf_backend(sessions, use_gpu):
+    return f"{actual_provider(sessions)} + {'Vulkan' if use_gpu else 'CPU GGUF'}"
 
 
 def vulkan_available(use_gpu):
@@ -264,9 +275,11 @@ def create_engine(name, directory, provider, use_gpu, options):
         )
         return engine, "CPU"
 
-    backend = actual_provider(sessions)
-    if name in {"qwen_asr", "fun_asr_nano"}:
-        backend += " + Vulkan" if use_gpu else " + CPU GGUF"
+    backend = (
+        gguf_backend(sessions, use_gpu)
+        if name in {"qwen_asr", "fun_asr_nano"}
+        else actual_provider(sessions)
+    )
     return engine, backend
 
 
@@ -277,7 +290,7 @@ def create_aligner(directory, provider, use_gpu, options):
     )
 
     frontend, backend, decoder = qwen_files(directory, options, aligner=True)
-    return QwenForceAligner(
+    aligner = QwenForceAligner(
         AlignerConfig(
             model_dir=directory.as_posix(),
             encoder_frontend_fn=frontend.as_posix(),
@@ -289,6 +302,8 @@ def create_aligner(directory, provider, use_gpu, options):
             dml_pad_to=options.get("alignerDmlPadTo", 30),
         )
     )
+    encoder = aligner.engine.encoder
+    return aligner, gguf_backend((encoder.sess_fe, encoder.sess_be), use_gpu)
 
 
 def subtitle_ranges(text, timings):
@@ -388,15 +403,29 @@ class Worker:
     def __init__(self):
         self.engine_key = None
         self.engine = None
+        self.engine_primed = False
         self.backend = None
         self.aligner_key = None
-        self.aligner = None
+        self.aligner_process = None
+        self.aligner_deadline = None
         self.punctuation_key = None
         self.punctuation = None
         self.hotwords = None
 
     def load_engine(self, name, directory, provider, use_gpu, options):
-        key = (name, directory, provider, use_gpu, json.dumps(options, sort_keys=True))
+        engine_options = {
+            key: value
+            for key, value in options.items()
+            if not key.startswith("aligner")
+            and key not in {"temperature", "itn", "punctuationRevision"}
+        }
+        key = (
+            name,
+            directory,
+            provider,
+            use_gpu,
+            json.dumps(engine_options, sort_keys=True),
+        )
         if self.engine_key != key:
             if self.engine is not None:
                 self.engine.cleanup()
@@ -404,49 +433,98 @@ class Worker:
                 self.engine_key = None
             self.engine, self.backend = load_model(
                 lambda actual_onnx, actual_gpu: create_engine(
-                    name, directory, actual_onnx, actual_gpu, options
+                    name, directory, actual_onnx, actual_gpu, engine_options
                 ),
                 provider,
                 use_gpu,
             )
             self.engine_key = key
+            self.engine_primed = False
             self.hotwords = None
 
     def align(self, root, provider, use_gpu, options, audio, text, language):
+        aligner_options = {
+            key: value for key, value in options.items() if key.startswith("aligner")
+        }
         directory = root / options.get(
             "alignerModelDirectory", MODEL_DIRECTORIES["aligner"]
         )
         provider = provider_name(options.get("alignerOnnxProvider", provider))
-        use_gpu = vulkan_available(options.get("alignerUseGpu", use_gpu))
-        key = (directory, provider, use_gpu, json.dumps(options, sort_keys=True))
-        if self.aligner_key != key:
-            if self.aligner is not None:
-                self.aligner.cleanup()
-                self.aligner = None
-                self.aligner_key = None
-            self.aligner = load_model(
-                lambda actual_onnx, actual_gpu: create_aligner(
-                    directory, actual_onnx, actual_gpu, options
-                ),
-                provider,
-                use_gpu,
+        use_gpu = options.get("alignerUseGpu", use_gpu)
+        key = (
+            directory,
+            provider,
+            use_gpu,
+            json.dumps(aligner_options, sort_keys=True),
+        )
+        if (
+            self.aligner_key != key
+            or self.aligner_process is None
+            or self.aligner_process.poll() is not None
+        ):
+            self.release_aligner()
+            # Releasing DirectML sessions in this process can invalidate the recognizer.
+            self.aligner_process = subprocess.Popen(
+                [sys.executable, __file__, "--aligner"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                encoding="utf-8",
+                creationflags=subprocess.CREATE_NO_WINDOW,
             )
             self.aligner_key = key
-        result = self.aligner.align(audio=audio, text=text, language=language)
-        return [(item.text, item.start_time, item.end_time) for item in result.items]
+        process = self.aligner_process
+        payload = {
+            "directory": directory.as_posix(),
+            "provider": provider,
+            "useGpu": use_gpu,
+            "options": aligner_options,
+            "audio": base64.b64encode(audio).decode("ascii"),
+            "text": text,
+            "language": language,
+        }
+        try:
+            process.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
+            process.stdin.flush()
+            line = process.stdout.readline()
+            if not line:
+                raise RuntimeError("The speech aligner stopped without a response")
+            response = json.loads(line)
+            if "error" in response:
+                raise RuntimeError(response["error"])
+            return response["intervals"], response["backend"]
+        finally:
+            self.aligner_deadline = monotonic() + ALIGNER_IDLE_SECONDS
 
-    def punctuate(self, root, text):
+    def release_aligner(self):
+        process = self.aligner_process
+        self.aligner_process = None
+        self.aligner_key = None
+        self.aligner_deadline = None
+        if process is not None:
+            with suppress(OSError, subprocess.TimeoutExpired):
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=3)
+            with suppress(OSError):
+                process.stdin.close()
+            process.stdout.close()
+
+    def release_idle_aligner(self):
+        if self.aligner_deadline is not None and monotonic() >= self.aligner_deadline:
+            self.release_aligner()
+
+    def load_punctuation(self, root, options):
         from core.server.engines.ct_transformer.punc_engine import (
             CTTransformerPuncEngine,
         )
 
         model = model_file(root / MODEL_DIRECTORIES["punctuation"], "model.onnx")
-        if self.punctuation_key != model:
+        key = (model, options.get("punctuationRevision"))
+        if self.punctuation_key != key:
             self.punctuation = CTTransformerPuncEngine(model.as_posix())
-            self.punctuation_key = model
-        return self.punctuation.engine.add_punctuation(text)
+            self.punctuation_key = key
 
-    def recognize(self, request):
+    def handle(self, request):
         import numpy as np
 
         from core.server.engines.base import EngineCapabilities
@@ -457,6 +535,9 @@ class Worker:
         task = request["task"]
         if task not in {"file", "dictation"}:
             raise ValueError(f"Unsupported speech task: {task}")
+        operation = request.get("operation", "recognize")
+        if operation not in {"prepare", "recognize"}:
+            raise ValueError(f"Unsupported speech operation: {operation}")
         options = request.get("options") or {}
         root = Path(request["modelRoot"]).resolve()
         directory = root / options.get("modelDirectory", MODEL_DIRECTORIES[name])
@@ -470,12 +551,26 @@ class Worker:
                 raise FileNotFoundError(f"Missing speech model directory: {directory}")
             use_gpu = vulkan_available(use_gpu)
 
-        audio = np.frombuffer(
-            base64.b64decode(request["audio"], validate=True), dtype="<f4"
-        )
-        if not np.isfinite(audio).all():
-            raise ValueError("Audio contains non-finite samples")
+        if operation == "recognize":
+            audio = np.frombuffer(
+                base64.b64decode(request["audio"], validate=True), dtype="<f4"
+            )
+            if not np.isfinite(audio).all():
+                raise ValueError("Audio contains non-finite samples")
         self.load_engine(name, directory, provider, use_gpu, options)
+        backend = f"{name} ({self.backend})"
+        if operation == "prepare":
+            if name == "qwen_asr" and not self.engine_primed:
+                # The encoder has warmed up at construction. Run the decoder once as well.
+                stream = self.engine.create_stream()
+                stream.accept_waveform(
+                    SAMPLE_RATE, np.zeros(SAMPLE_RATE, dtype=np.float32)
+                )
+                self.engine.decode_stream(stream, temperature=0.0)
+                self.engine_primed = True
+            if name == "paraformer":
+                self.load_punctuation(root, options)
+            return {"backend": backend}
         hotwords = tuple(
             dict.fromkeys(word.strip() for word in request["hotwords"] if word.strip())
         )
@@ -488,6 +583,7 @@ class Worker:
         language = (request.get("language") or "auto").lower()
         language = LANGUAGE_ALIASES.get(language.split("-")[0], language)
         segments = []
+        aligner_backend = None
         chunk_seconds = options.get("chunkSize", 80) if name == "qwen_asr" else 30
         if task == "file":
             # Keep timestamp input within the aligner's context window.
@@ -511,6 +607,7 @@ class Worker:
                 temperature=options.get("temperature", 0.4),
                 itn=options.get("itn", True),
             )
+            self.engine_primed = True
             result = stream.result
             text = (
                 paraformer_text(result.text, hotwords)
@@ -521,7 +618,8 @@ class Worker:
             if not text:
                 continue
             if name == "paraformer":
-                text = self.punctuate(root, text)
+                self.load_punctuation(root, options)
+                text = self.punctuation.engine.add_punctuation(text)
                 text = re.sub(
                     r"(?<=[\u3400-\u9fff])(?=[A-Za-z])|(?<=[A-Za-z])(?=[\u3400-\u9fff])",
                     " ",
@@ -538,11 +636,79 @@ class Worker:
             )
             intervals = native_intervals(timed_result, duration)
             if not intervals and name in {"qwen_asr", "fun_asr_nano"}:
-                intervals = self.align(
+                intervals, aligner_backend = self.align(
                     root, provider, use_gpu, options, chunk, text, language
                 )
             segments.extend(sentence_segments(text, intervals, duration, offset))
-        return {"segments": segments, "backend": f"{name} ({self.backend})"}
+        return {
+            "segments": segments,
+            "backend": backend,
+            "alignerBackend": aligner_backend,
+        }
+
+
+class AlignerWorker:
+    def __init__(self):
+        self.engine = None
+        self.backend = None
+
+    def handle(self, request):
+        import numpy as np
+
+        if self.engine is None:
+            directory = Path(request["directory"])
+            self.engine, self.backend = load_model(
+                lambda actual_onnx, actual_gpu: create_aligner(
+                    directory, actual_onnx, actual_gpu, request["options"]
+                ),
+                request["provider"],
+                vulkan_available(request["useGpu"]),
+            )
+        audio = np.frombuffer(
+            base64.b64decode(request["audio"], validate=True), dtype="<f4"
+        )
+        result = self.engine.align(
+            audio=audio, text=request["text"], language=request["language"]
+        )
+        return {
+            "backend": self.backend,
+            "intervals": [
+                (item.text, float(item.start_time), float(item.end_time))
+                for item in result.items
+            ],
+        }
+
+
+def wait_for_pipe_until(deadline):
+    handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+    peek = ctypes.windll.kernel32.PeekNamedPipe
+    peek.argtypes = [
+        wintypes.HANDLE,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.LPDWORD,
+        wintypes.LPDWORD,
+        wintypes.LPDWORD,
+    ]
+    peek.restype = wintypes.BOOL
+    available = wintypes.DWORD()
+    while (remaining := deadline - monotonic()) > 0:
+        if (
+            not peek(handle, None, 0, None, ctypes.byref(available), None)
+            or available.value
+        ):
+            return
+        sleep(min(remaining, PIPE_POLL_SECONDS))
+
+
+def respond(protocol, worker, line):
+    try:
+        response = worker.handle(json.loads(line))
+        message = json.dumps(response, ensure_ascii=False, allow_nan=False)
+    except Exception as error:
+        message = json.dumps({"error": str(error)}, ensure_ascii=False)
+    protocol.write(message + "\n")
+    protocol.flush()
 
 
 def main():
@@ -551,16 +717,24 @@ def main():
     sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     protocol = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
-    worker = Worker()
     with protocol:
-        for line in sys.stdin:
-            try:
-                response = worker.recognize(json.loads(line))
-                message = json.dumps(response, ensure_ascii=False, allow_nan=False)
-            except Exception as error:
-                message = json.dumps({"error": str(error)}, ensure_ascii=False)
-            protocol.write(message + "\n")
-            protocol.flush()
+        if sys.argv[1:] == ["--aligner"]:
+            aligner = AlignerWorker()
+            for line in sys.stdin:
+                respond(protocol, aligner, line)
+            return
+        worker = Worker()
+        try:
+            while True:
+                if worker.aligner_deadline is not None:
+                    wait_for_pipe_until(worker.aligner_deadline)
+                    worker.release_idle_aligner()
+                line = sys.stdin.readline()
+                if not line:
+                    return
+                respond(protocol, worker, line)
+        finally:
+            worker.release_aligner()
 
 
 if __name__ == "__main__":

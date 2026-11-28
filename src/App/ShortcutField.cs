@@ -58,7 +58,11 @@ internal sealed class ShortcutField : StackPanel
         Children.Add(_mode);
         Children.Add(_hint);
         Value = current;
-        _key.Click += (_, _) => BeginCapture();
+        _key.Click += (_, _) =>
+        {
+            if (_capturing) EndCapture();
+            else BeginCapture();
+        };
         _key.PreviewKeyDown += KeyDownDuringCapture;
         _key.PreviewKeyUp += (_, e) =>
         {
