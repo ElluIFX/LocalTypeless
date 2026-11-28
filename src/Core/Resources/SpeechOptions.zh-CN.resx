@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="FunMaxHotwords" xml:space="preserve"><value>最大热词数</value></data>
+  <data name="FunMaxHotwordsHelp" xml:space="preserve"><value>限制 Fun-ASR-Nano 每段音频传给解码器的候选热词数。</value></data>
+  <data name="FunSimilarity" xml:space="preserve"><value>热词相似度阈值</value></data>
+  <data name="FunSimilarityHelp" xml:space="preserve"><value>降低阈值可匹配更多发音相近的热词，也可能引入无关热词。</value></data>
+  <data name="HelpLabel" xml:space="preserve"><value>{0}的帮助</value></data>
+  <data name="OutOfRange" xml:space="preserve"><value>{0}的取值必须介于 {1} 和 {2} 之间</value></data>
+  <data name="ParaformerThreads" xml:space="preserve"><value>CPU 线程数</value></data>
+  <data name="ParaformerThreadsHelp" xml:space="preserve"><value>设置 Paraformer 识别时使用的 CPU 线程数。增加线程数可能提高 CPU 占用。</value></data>
+  <data name="QwenContext" xml:space="preserve"><value>上下文长度（词元）</value></data>
+  <data name="QwenContextHelp" xml:space="preserve"><value>设置 Qwen 识别解码器能处理的音频和文本上下文容量。增大容量会增加内存或显存占用。</value></data>
+  <data name="SenseCandidates" xml:space="preserve"><value>每帧热词候选数</value></data>
+  <data name="SenseCandidatesHelp" xml:space="preserve"><value>增加候选数后，SenseVoice 可以用更多排名较低的词元匹配词汇表中的词语。</value></data>
+</root>

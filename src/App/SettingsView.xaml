@@ -74,6 +74,7 @@
         </StackPanel>
        </StackPanel>
        <ToggleSwitch x:Name="NormalizationChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.NormalizeSpeech}" OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
+       <StackPanel x:Name="AdvancedEngineOptions" x:FieldModifier="internal" Spacing="8"/>
       </StackPanel>
      </Expander>
     </StackPanel>

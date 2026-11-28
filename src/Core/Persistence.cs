@@ -51,6 +51,7 @@ public sealed class SettingsStore(string directory)
     public static void Validate(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        settings.Speech.ValidateEngineOptions();
         if (settings.HoldThresholdMilliseconds is < 100 or > 1000)
             throw new ArgumentOutOfRangeException(nameof(settings), L10n.Get("Core.HoldThresholdRange"));
         if (settings.Roles.Select(role => role.Id).Distinct().Count() != settings.Roles.Count ||

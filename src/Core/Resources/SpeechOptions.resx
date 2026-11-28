@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="FunMaxHotwords" xml:space="preserve"><value>Maximum hotwords</value></data>
+  <data name="FunMaxHotwordsHelp" xml:space="preserve"><value>Limits how many candidates Fun-ASR-Nano sends to its decoder for each audio segment.</value></data>
+  <data name="FunSimilarity" xml:space="preserve"><value>Hotword similarity threshold</value></data>
+  <data name="FunSimilarityHelp" xml:space="preserve"><value>Lower values allow looser phonetic matches and may admit unrelated hotwords.</value></data>
+  <data name="HelpLabel" xml:space="preserve"><value>Help for {0}</value></data>
+  <data name="OutOfRange" xml:space="preserve"><value>{0} must be between {1} and {2}</value></data>
+  <data name="ParaformerThreads" xml:space="preserve"><value>CPU threads</value></data>
+  <data name="ParaformerThreadsHelp" xml:space="preserve"><value>Controls how many CPU threads Paraformer uses for recognition. Higher values can increase CPU use.</value></data>
+  <data name="QwenContext" xml:space="preserve"><value>Context length (tokens)</value></data>
+  <data name="QwenContextHelp" xml:space="preserve"><value>Sets the Qwen recognition decoder’s context capacity for audio and text. Larger values require more memory.</value></data>
+  <data name="SenseCandidates" xml:space="preserve"><value>Hotword candidates per frame</value></data>
+  <data name="SenseCandidatesHelp" xml:space="preserve"><value>Lets SenseVoice consider more lower-ranked token candidates when matching vocabulary terms.</value></data>
+</root>

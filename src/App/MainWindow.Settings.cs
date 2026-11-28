@@ -104,6 +104,7 @@ public sealed partial class MainWindow
         };
         _settingsView.NormalizationChoice.Toggled += (_, _) =>
             ChangeSetting(Settings with { Speech = Settings.Speech with { InverseTextNormalization = _settingsView.NormalizationChoice.IsOn } });
+        SetupEngineOptions();
 
         _settingsView.DownloadModel.Click += async (_, _) =>
         {
@@ -198,12 +199,11 @@ public sealed partial class MainWindow
             _settingsView.GpuChoice.Visibility = model.Engine is "qwen_asr" or "fun_asr_nano"
                 ? Visibility.Visible : Visibility.Collapsed;
             _settingsView.GpuChoice.IsOn = Settings.Speech.UseGpu;
-            _settingsView.RecognitionOptions.Visibility = model.Engine is "qwen_asr" or "sensevoice"
-                ? Visibility.Visible : Visibility.Collapsed;
             _settingsView.TemperatureOptions.Visibility = SelectedIsQwen ? Visibility.Visible : Visibility.Collapsed;
             _settingsView.TemperatureChoice.Value = Settings.Speech.Temperature;
             _settingsView.NormalizationChoice.Visibility = model.Engine == "sensevoice" ? Visibility.Visible : Visibility.Collapsed;
             _settingsView.NormalizationChoice.IsOn = Settings.Speech.InverseTextNormalization;
+            RefreshEngineOptions(model.Engine);
             _settingsView.ModelDescription.Text = SelectedIsQwen
                 ? SettingsText("QwenDescription")
                 : model.Engine switch

@@ -36,6 +36,7 @@ public sealed class ConfigurableSpeechRecognizer(
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var settings = options.Settings ?? getSettings() ?? new LocalSpeechSettings();
+        settings.ValidateEngineOptions();
         var language = string.Equals(options.Language, "auto", StringComparison.OrdinalIgnoreCase)
             ? settings.Language : options.Language;
         var provider = settings.OnnxProvider?.ToUpperInvariant() switch
@@ -100,14 +101,24 @@ public sealed class ConfigurableSpeechRecognizer(
                 _configuration = configuration;
             }
 
-            if (model.Engine == "qwen_asr")
+            switch (model.Engine)
             {
-                workerOptions["temperature"] = double.IsFinite(settings.Temperature)
-                    ? Math.Clamp(settings.Temperature, 0, 2) : 0.4;
-            }
-            if (model.Engine == "sensevoice")
-            {
-                workerOptions["itn"] = settings.InverseTextNormalization;
+                case "qwen_asr":
+                    workerOptions["nCtx"] = settings.QwenContextLength;
+                    workerOptions["temperature"] = double.IsFinite(settings.Temperature)
+                        ? Math.Clamp(settings.Temperature, 0, 2) : 0.4;
+                    break;
+                case "fun_asr_nano":
+                    workerOptions["similarThreshold"] = settings.FunHotwordSimilarity;
+                    workerOptions["maxHotwords"] = settings.FunMaxHotwords;
+                    break;
+                case "sensevoice":
+                    workerOptions["topK"] = settings.SenseVoiceCandidateCount;
+                    workerOptions["itn"] = settings.InverseTextNormalization;
+                    break;
+                case "paraformer":
+                    workerOptions["numThreads"] = settings.ParaformerCpuThreads;
+                    break;
             }
             var payload = JsonSerializer.Serialize(new
             {
