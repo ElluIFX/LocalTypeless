@@ -9,6 +9,18 @@ public sealed partial class MainWindow
     private const string OpenAiExample = "https://api.openai.com/v1";
     private const string AnthropicExample = "https://api.anthropic.com/v1";
 
+    private UIElement BuildProviders()
+    {
+        var content = new StackPanel { Spacing = 8 };
+        var add = EditorAction(L10n.Get("Editor.AddService"), () => EditProviderAsync(null), accent: true);
+        add.HorizontalAlignment = HorizontalAlignment.Right;
+        content.Children.Add(add);
+        if (Settings.Providers.Count == 0)
+            content.Children.Add(EditorCard(EditorText(L10n.Get("Editor.NoProviders"), secondary: true)));
+        foreach (var provider in Settings.Providers) content.Children.Add(ProviderRow(provider));
+        return EditorPage(content);
+    }
+
     private FrameworkElement ProviderRow(ProviderSettings provider) => EditorCard(EditorRow(provider.Name,
         $"{ProtocolLabel(provider.Protocol)} · {provider.BaseUrl}",
         EditorAction(L10n.Get("Editor.Edit"), () => EditProviderAsync(provider)),

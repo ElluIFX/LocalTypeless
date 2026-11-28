@@ -9,14 +9,20 @@ public sealed partial class MainWindow
 {
     private UIElement BuildRoles()
     {
-        var content = new StackPanel { Spacing = 22 };
-        var roleRows = Settings.Roles.Select(RoleRow).ToArray();
-        content.Children.Add(EditorSection(L10n.Get("Editor.Roles"), () => EditRoleAsync(null), L10n.Get("Editor.AddRole"), roleRows));
-
-        var providerRows = Settings.Providers.Select(ProviderRow).ToArray();
-        content.Children.Add(EditorSection(L10n.Get("Editor.Providers"), () => EditProviderAsync(null), L10n.Get("Editor.AddService"), providerRows));
-        if (providerRows.Length == 0)
-            content.Children.Add(EditorText(L10n.Get("Editor.NoProviders"), secondary: true));
+        var content = new StackPanel { Spacing = 8 };
+        var add = EditorAction(L10n.Get("Editor.AddRole"), () => EditRoleAsync(null), accent: true);
+        add.HorizontalAlignment = HorizontalAlignment.Right;
+        content.Children.Add(add);
+        if (Settings.Providers.Count == 0)
+        {
+            var manage = new HyperlinkButton { Content = L10n.Get("Settings.NavProviders") };
+            manage.Click += (_, _) => Nav.SelectedItem = ProvidersEntry;
+            content.Children.Add(new InfoBar
+            {
+                IsOpen = true, IsClosable = false, Message = L10n.Get("Editor.NoProviders"), ActionButton = manage
+            });
+        }
+        foreach (var role in Settings.Roles) content.Children.Add(RoleRow(role));
         return EditorPage(content);
     }
 

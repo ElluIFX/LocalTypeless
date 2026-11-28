@@ -143,6 +143,7 @@ public sealed partial class MainWindow : Window
         Surface.Content = _page switch
         {
             "roles" => BuildRoles(),
+            "providers" => BuildProviders(),
             "words" => BuildWords(),
             "files" => _files,
             "settings" => _settingsView,

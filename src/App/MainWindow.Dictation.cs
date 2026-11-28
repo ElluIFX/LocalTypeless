@@ -104,7 +104,7 @@ public sealed partial class MainWindow
 
     private void RefreshHome()
     {
-        Surface.IsEnabled = _page != "roles" || _active is null;
+        Surface.IsEnabled = _page is not ("roles" or "providers") || _active is null;
         var model = SelectedModel;
         var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
         var readiness = DictationReadinessIssue(modelReady);

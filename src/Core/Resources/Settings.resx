@@ -277,7 +277,7 @@
     <value>Dictation</value>
   </data>
   <data name="NavRoles" xml:space="preserve">
-    <value>Roles and providers</value>
+    <value>Roles</value>
   </data>
   <data name="NavSettings" xml:space="preserve">
     <value>Settings</value>
@@ -403,7 +403,8 @@
     <value>Window background</value>
   </data>
   <data name="RecordingAndInput" xml:space="preserve"><value>Recording and input</value></data>
-  <data name="NavSpeech" xml:space="preserve"><value>Speech recognition</value></data>
+  <data name="NavSpeech" xml:space="preserve"><value>Local speech recognition</value></data>
+  <data name="NavProviders" xml:space="preserve"><value>LLM services</value></data>
   <data name="RecordingDevice" xml:space="preserve"><value>Recording device</value></data>
   <data name="RecordingDeviceHelp" xml:space="preserve"><value>Choose the microphone for the next recording</value></data>
   <data name="RecordingDeviceDefault" xml:space="preserve"><value>System default</value></data>

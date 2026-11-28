@@ -97,7 +97,7 @@
   <data name="TrayCopyLatest" xml:space="preserve"><value>Copy latest dictation</value></data>
   <data name="TrayPauseShortcuts" xml:space="preserve"><value>Pause dictation shortcuts</value></data>
   <data name="TrayResumeShortcuts" xml:space="preserve"><value>Resume dictation shortcuts</value></data>
-  <data name="TraySpeech" xml:space="preserve"><value>Speech recognition</value></data>
+  <data name="TraySpeech" xml:space="preserve"><value>Local speech recognition</value></data>
   <data name="TraySettings" xml:space="preserve"><value>Settings</value></data>
   <data name="ShortcutsPaused" xml:space="preserve"><value>Dictation shortcuts paused</value></data>
   <data name="PlainText" xml:space="preserve"><value>Plain text</value></data>

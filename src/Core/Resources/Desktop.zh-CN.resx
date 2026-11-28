@@ -97,7 +97,7 @@
   <data name="TrayCopyLatest" xml:space="preserve"><value>复制最近听写</value></data>
   <data name="TrayPauseShortcuts" xml:space="preserve"><value>暂停听写快捷键</value></data>
   <data name="TrayResumeShortcuts" xml:space="preserve"><value>恢复听写快捷键</value></data>
-  <data name="TraySpeech" xml:space="preserve"><value>语音识别</value></data>
+  <data name="TraySpeech" xml:space="preserve"><value>本地语音识别</value></data>
   <data name="TraySettings" xml:space="preserve"><value>设置</value></data>
   <data name="ShortcutsPaused" xml:space="preserve"><value>听写快捷键已暂停</value></data>
   <data name="PlainText" xml:space="preserve"><value>纯文本</value></data>

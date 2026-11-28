@@ -15,12 +15,13 @@
                   IsPaneToggleButtonVisible="True" SelectionChanged="Navigate" DisplayModeChanged="NavigationModeChanged">
    <NavigationView.MenuItems>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavDictation}" Tag="home"><NavigationViewItem.Icon><FontIcon Glyph="&#xE720;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem x:Name="SpeechEntry" Content="{local:Loc Key=Settings.NavSpeech}" Tag="speech"><NavigationViewItem.Icon><SymbolIcon Symbol="Audio"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavRoles}" Tag="roles"><NavigationViewItem.Icon><FontIcon Glyph="&#xE716;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem x:Name="ProvidersEntry" Content="{local:Loc Key=Settings.NavProviders}" Tag="providers"><NavigationViewItem.Icon><SymbolIcon Symbol="World"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavVocabulary}" Tag="words"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavSubtitles}" Tag="files"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8B2;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.MenuItems>
    <NavigationView.FooterMenuItems>
-    <NavigationViewItem x:Name="SpeechEntry" Content="{local:Loc Key=Settings.NavSpeech}" Tag="speech"><NavigationViewItem.Icon><SymbolIcon Symbol="Audio"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem x:Name="SettingsEntry" Content="{local:Loc Key=Settings.NavSettings}" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavAbout}" Tag="about"><NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.FooterMenuItems>

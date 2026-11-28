@@ -277,7 +277,7 @@
     <value>听写</value>
   </data>
   <data name="NavRoles" xml:space="preserve">
-    <value>角色与服务</value>
+    <value>角色</value>
   </data>
   <data name="NavSettings" xml:space="preserve">
     <value>设置</value>
@@ -403,7 +403,8 @@
     <value>窗口背景</value>
   </data>
   <data name="RecordingAndInput" xml:space="preserve"><value>录音与输入</value></data>
-  <data name="NavSpeech" xml:space="preserve"><value>语音识别</value></data>
+  <data name="NavSpeech" xml:space="preserve"><value>本地语音识别</value></data>
+  <data name="NavProviders" xml:space="preserve"><value>LLM 服务</value></data>
   <data name="RecordingDevice" xml:space="preserve"><value>录音设备</value></data>
   <data name="RecordingDeviceHelp" xml:space="preserve"><value>选择下次录音使用的麦克风</value></data>
   <data name="RecordingDeviceDefault" xml:space="preserve"><value>系统默认</value></data>
