@@ -48,7 +48,8 @@
   <data name="ProviderDefault" xml:space="preserve"><value>Provider default</value></data>
   <data name="MaxTokens" xml:space="preserve"><value>Maximum output tokens</value></data>
   <data name="Prompt" xml:space="preserve"><value>Prompt</value></data>
-  <data name="Variables" xml:space="preserve"><value>Variables: {{input}} transcript, {{selection}} selected text, {{clipboard}} clipboard</value></data>
+  <data name="Variables" xml:space="preserve"><value>The transcript is always sent. Use {{input}} to refer to it. Add {{selection}} to include selected text or {{clipboard}} to include clipboard text.</value></data>
+  <data name="VariablesLabel" xml:space="preserve"><value>Variables</value></data>
   <data name="Trigger" xml:space="preserve"><value>Trigger</value></data>
   <data name="Shortcut" xml:space="preserve"><value>Shortcut</value></data>
   <data name="SpokenPrefix" xml:space="preserve"><value>Spoken prefix</value></data>

@@ -10,9 +10,11 @@ Three independent design reviews covered dictation, desktop delivery and offline
 
 ## Interface and localization
 
-The settings window has six destinations: dictation, roles and providers, vocabulary, subtitles, settings, and about. A binding owns its keyboard or mouse chord and recording mode. The hybrid threshold defaults to 350 ms and is configurable. The settings page separates interface language from recognition language, exposes settings applicable to the selected engine, and shows the most recent inference backend. About provides the build version, licenses and access to the diagnostic directory. Closing the window leaves the tray running; the tray has an explicit quit command.
+The window has separate destinations for dictation, roles and providers, vocabulary, subtitles, speech recognition, general settings and about. Speech recognition owns the model, decoder parameters, model files and actual inference backend. General settings owns appearance, language, input devices, text delivery, shortcuts and application lifecycle. A binding owns its keyboard or mouse chord and recording mode. The hybrid threshold defaults to 350 ms. Closing defaults to hiding the window in the notification area. Read the Windows login task as the source of truth for startup.
 
 Keep English and Simplified Chinese resource keys and composite format arguments in sync. OpenTypeless.Core provides the shared ResourceManager lookup for WinUI, native menu labels, dialogs, errors and first-run roles. On startup the app resolves the stored language or Windows preferences before constructing the views. Persisted names, prompts, trigger phrases and vocabulary belong to the user. Glance's SettingsWindow grouping, bilingual lookup, native acrylic, session-resume handling and package verification informed these choices.
+
+Use Glance's settings registry, App.xaml and SettingsWindow as the reference for separating settings by function, consistent action layouts, short secondary descriptions and dedicated about content. Reuse WinUI control styles and stretch dialog and expander content to the form width. Provide Light, Dark and High Contrast rendering. Use strong headings with a font matched to the UI language. A passive surface preserves the foreground editor, uses device-independent geometry and renders a complete first frame before showing. Glance's settings rebuild, backdrop and focus fixes are recorded in commits `a70c201`, `44ed582`, `49fe183`, `cdf74d8` and `eac0253`.
 
 ## Engineering boundaries
 

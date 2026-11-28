@@ -45,10 +45,12 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var startInTray = Environment.GetCommandLineArgs().Skip(1)
+            .Contains("--startup", StringComparer.OrdinalIgnoreCase);
         _activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OpenTypeless.Activate", out var first);
         if (!first)
         {
-            _activate.Set();
+            if (!startInTray) _activate.Set();
             Exit();
             return;
         }
@@ -60,6 +62,6 @@ public partial class App : Application
         };
         _activationWait = ThreadPool.RegisterWaitForSingleObject(_activate,
             (_, _) => _window.DispatcherQueue.TryEnqueue(_window.Reveal), null, Timeout.Infinite, false);
-        _window.Activate();
+        if (!startInTray) _window.Activate();
     }
 }

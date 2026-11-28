@@ -102,9 +102,6 @@
   <data name="HoldThresholdHelp" xml:space="preserve">
     <value>按住达到指定时间后，松开即结束录音</value>
   </data>
-  <data name="ImportComponent" xml:space="preserve">
-    <value>导入组件</value>
-  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>无法导入模型文件。{0}</value>
   </data>
@@ -237,8 +234,8 @@
   <data name="LocalModel" xml:space="preserve">
     <value>本地语音模型</value>
   </data>
-  <data name="LocalSpeech" xml:space="preserve">
-    <value>本地语音识别</value>
+  <data name="RecognitionOptionsTitle" xml:space="preserve">
+    <value>识别选项</value>
   </data>
   <data name="ManageModel" xml:space="preserve">
     <value>管理模型</value>
@@ -405,4 +402,38 @@
   <data name="WindowBackground" xml:space="preserve">
     <value>窗口背景</value>
   </data>
+  <data name="RecordingAndInput" xml:space="preserve"><value>录音与输入</value></data>
+  <data name="NavSpeech" xml:space="preserve"><value>语音识别</value></data>
+  <data name="RecordingDevice" xml:space="preserve"><value>录音设备</value></data>
+  <data name="RecordingDeviceHelp" xml:space="preserve"><value>选择下次录音使用的麦克风</value></data>
+  <data name="RecordingDeviceDefault" xml:space="preserve"><value>系统默认</value></data>
+  <data name="RefreshRecordingDevices" xml:space="preserve"><value>刷新录音设备</value></data>
+  <data name="RecordingDeviceDisconnected" xml:space="preserve"><value>所选设备已断开</value></data>
+  <data name="RecordingDeviceUnavailable" xml:space="preserve"><value>所选设备不可用</value></data>
+  <data name="RecordingDevicesUnavailable" xml:space="preserve"><value>无法列出录音设备。{0}</value></data>
+  <data name="TextDeliveryMode" xml:space="preserve"><value>文本输入方式</value></data>
+  <data name="DeliveryAutomatic" xml:space="preserve"><value>自动</value></data>
+  <data name="DeliveryAutomaticHelp" xml:space="preserve"><value>根据当前输入框选择合适的输入方式</value></data>
+  <data name="DeliveryKeystrokes" xml:space="preserve"><value>模拟按键</value></data>
+  <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>通过按键输入转写结果</value></data>
+  <data name="DeliveryClipboard" xml:space="preserve"><value>剪贴板粘贴</value></data>
+  <data name="DeliveryClipboardHelp" xml:space="preserve"><value>通过粘贴快捷键输入转写结果</value></data>
+  <data name="ClipboardAfterPaste" xml:space="preserve"><value>粘贴后剪贴板</value></data>
+  <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>选择粘贴听写结果后剪贴板保留的内容</value></data>
+  <data name="ClipboardRestore" xml:space="preserve"><value>还原原有内容</value></data>
+  <data name="ClipboardClear" xml:space="preserve"><value>清空剪贴板</value></data>
+  <data name="ClipboardKeep" xml:space="preserve"><value>保留转写结果</value></data>
+  <data name="StartupAndClose" xml:space="preserve"><value>启动与关闭</value></data>
+  <data name="LoginStartup" xml:space="preserve"><value>开机启动</value></data>
+  <data name="LoginStartupHelp" xml:space="preserve"><value>登录 Windows 后在托盘启动 OpenTypeless</value></data>
+  <data name="LoginStartupReading" xml:space="preserve"><value>正在查询启动状态...</value></data>
+  <data name="LoginStartupUpdating" xml:space="preserve"><value>正在更新启动设置...</value></data>
+  <data name="LoginStartupUnavailable" xml:space="preserve"><value>启动状态不可用</value></data>
+  <data name="LoginStartupReadFailed" xml:space="preserve"><value>无法读取启动状态。{0}</value></data>
+  <data name="LoginStartupWriteFailed" xml:space="preserve"><value>无法更改启动设置。{0}</value></data>
+  <data name="LoginStartupStateMismatch" xml:space="preserve"><value>启动任务的实际状态未变为所选状态</value></data>
+  <data name="CloseBehavior" xml:space="preserve"><value>窗口关闭行为</value></data>
+  <data name="CloseBehaviorHelp" xml:space="preserve"><value>选择主窗口关闭按钮的行为</value></data>
+  <data name="CloseToTray" xml:space="preserve"><value>隐藏到托盘</value></data>
+  <data name="CloseAndExit" xml:space="preserve"><value>退出应用</value></data>
 </root>

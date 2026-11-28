@@ -3,7 +3,7 @@
  xmlns:local="using:OpenTypeless" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
   <StackPanel Spacing="8" Padding="1,0,8,16">
-   <TextBlock Text="{local:Loc Key=Settings.Appearance}" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+   <TextBlock Text="{local:Loc Key=Settings.Appearance}" Style="{StaticResource SectionHeadingText}"/>
    <Border Style="{StaticResource PanelCard}" Padding="18,14">
     <Grid ColumnSpacing="14">
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -45,87 +45,44 @@
      </ComboBox>
     </Grid>
    </Border>
-   <TextBlock Text="{local:Loc Key=Settings.LocalSpeech}" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,12,0,0"/>
+   <TextBlock Text="{local:Loc Key=Settings.RecordingAndInput}" Style="{StaticResource SectionHeadingText}" Margin="0,12,0,0"/>
    <Border Style="{StaticResource PanelCard}" Padding="18,16">
-    <StackPanel Spacing="12">
-     <ComboBox x:Name="ModelChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.RecognitionModel}" HorizontalAlignment="Stretch"/>
-     <TextBlock x:Name="ModelDescription" x:FieldModifier="internal" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-     <Grid ColumnSpacing="10">
-      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-      <ComboBox x:Name="LanguageChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.RecognitionLanguage}" HorizontalAlignment="Stretch"/>
-      <ComboBox x:Name="ProviderChoice" x:FieldModifier="internal" Grid.Column="1" Header="{local:Loc Key=Settings.EncoderBackend}" HorizontalAlignment="Stretch"/>
-     </Grid>
-     <ToggleSwitch x:Name="GpuChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.UseVulkan}" OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
-     <TextBlock x:Name="RuntimeStatus" x:FieldModifier="internal" Visibility="Collapsed" TextWrapping="Wrap"
-                AutomationProperties.LiveSetting="Polite" Style="{ThemeResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-     <Expander x:Name="RecognitionOptions" x:FieldModifier="internal" Header="{local:Loc Key=Settings.AdvancedRecognition}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-      <StackPanel Spacing="10">
-       <StackPanel x:Name="TemperatureOptions" x:FieldModifier="internal" Spacing="6">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-         <NumberBox x:Name="TemperatureChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.DecodeTemperature}" Minimum="0" Maximum="2"
-                    SmallChange="0.1" LargeChange="0.5" SpinButtonPlacementMode="Inline"/>
-         <Button VerticalAlignment="Bottom" Style="{ThemeResource SubtleButtonStyle}" AutomationProperties.Name="{local:Loc Key=Settings.DecodeTemperatureHelpLabel}">
-          <FontIcon Glyph="&#xE946;"/>
-          <ToolTipService.ToolTip><ToolTip Content="{local:Loc Key=Settings.DecodeTemperatureHelp}"/></ToolTipService.ToolTip>
-          <Button.Flyout><Flyout><TextBlock Text="{local:Loc Key=Settings.DecodeTemperatureHelp}"
-                                           TextWrapping="Wrap" MaxWidth="260"/></Flyout></Button.Flyout>
-         </Button>
-        </StackPanel>
-       </StackPanel>
-       <ToggleSwitch x:Name="NormalizationChoice" x:FieldModifier="internal" Header="{local:Loc Key=Settings.NormalizeSpeech}" OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
-       <StackPanel x:Name="AdvancedEngineOptions" x:FieldModifier="internal" Spacing="8"/>
-      </StackPanel>
-     </Expander>
-    </StackPanel>
-   </Border>
-   <Border Style="{StaticResource PanelCard}" Padding="18,16">
-    <StackPanel Spacing="8">
-     <TextBlock Text="{local:Loc Key=Settings.ModelFiles}" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-     <TextBlock x:Name="ModelPath" x:FieldModifier="internal" IsTextSelectionEnabled="True" TextWrapping="Wrap"
-        Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-     <TextBlock x:Name="ModelState" x:FieldModifier="internal" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
-     <CommandBar x:Name="ModelActions" x:FieldModifier="internal" DefaultLabelPosition="Right" HorizontalAlignment="Left" IsDynamicOverflowEnabled="False" Background="Transparent">
-      <AppBarButton x:Name="DownloadModel" x:FieldModifier="internal" Label="{local:Loc Key=Settings.DownloadModel}" Icon="Download"/>
-      <AppBarButton x:Name="ImportModel" x:FieldModifier="internal" Label="{local:Loc Key=Settings.ImportFolder}" Icon="OpenFile"/>
-      <CommandBar.SecondaryCommands>
-       <AppBarButton x:Name="OpenModels" x:FieldModifier="internal" Label="{local:Loc Key=Settings.OpenModelFolder}"/>
-       <AppBarButton x:Name="RefreshModels" x:FieldModifier="internal" Label="{local:Loc Key=Settings.RefreshInstallation}"/>
-      </CommandBar.SecondaryCommands>
-     </CommandBar>
-     <StackPanel x:Name="Dependency" x:FieldModifier="internal" Spacing="6" Visibility="Collapsed" Margin="0,8,0,0">
-      <TextBlock x:Name="DependencyTitle" x:FieldModifier="internal" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-      <TextBlock x:Name="DependencyState" x:FieldModifier="internal" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
-      <TextBlock x:Name="DependencyPath" x:FieldModifier="internal" IsTextSelectionEnabled="True" TextWrapping="Wrap"
-         Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-       <Button x:Name="DownloadDependency" x:FieldModifier="internal" Content="{local:Loc Key=Settings.DownloadComponent}"/>
-       <Button x:Name="ImportDependency" x:FieldModifier="internal" Content="{local:Loc Key=Settings.ImportComponent}"/>
-      </StackPanel>
+    <StackPanel Spacing="14">
+     <StackPanel Spacing="4">
+      <TextBlock Text="{local:Loc Key=Settings.RecordingDevice}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+      <TextBlock Text="{local:Loc Key=Settings.RecordingDeviceHelp}" Style="{ThemeResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+      <Grid ColumnSpacing="8" Margin="0,4,0,0">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <ComboBox x:Name="RecordingDeviceChoice" x:FieldModifier="internal" HorizontalAlignment="Stretch"
+                 AutomationProperties.Name="{local:Loc Key=Settings.RecordingDevice}"/>
+       <Button x:Name="RefreshRecordingDevices" x:FieldModifier="internal" Grid.Column="1" VerticalAlignment="Stretch"
+               AutomationProperties.Name="{local:Loc Key=Settings.RefreshRecordingDevices}"
+               ToolTipService.ToolTip="{local:Loc Key=Settings.RefreshRecordingDevices}">
+        <SymbolIcon Symbol="Refresh"/>
+       </Button>
+      </Grid>
+      <TextBlock x:Name="RecordingDeviceStatus" x:FieldModifier="internal" Visibility="Collapsed"
+                 AutomationProperties.LiveSetting="Polite" Style="{ThemeResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
      </StackPanel>
-     <StackPanel Orientation="Horizontal" Spacing="6">
-      <HyperlinkButton x:Name="SourceLink" x:FieldModifier="internal" Content="{local:Loc Key=Settings.ModelSource}" Padding="0,5"/>
-      <Button x:Name="ManualImportHelp" x:FieldModifier="internal" Visibility="Collapsed"
-              Style="{ThemeResource SubtleButtonStyle}" AutomationProperties.Name="{local:Loc Key=Settings.ManualImportHelpLabel}">
-       <FontIcon Glyph="&#xE946;"/>
-       <ToolTipService.ToolTip>
-        <ToolTip><TextBlock Text="{local:Loc Key=Settings.ManualImportHelp}"
-                             TextWrapping="Wrap" MaxWidth="270"/></ToolTip>
-       </ToolTipService.ToolTip>
-       <Button.Flyout><Flyout>
-        <TextBlock Text="{local:Loc Key=Settings.ManualImportHelp}"
-                   TextWrapping="Wrap" MaxWidth="270"/>
-       </Flyout></Button.Flyout>
-      </Button>
+     <StackPanel Spacing="4">
+      <TextBlock Text="{local:Loc Key=Settings.TextDeliveryMode}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="TextDeliveryHelp" x:FieldModifier="internal" Style="{ThemeResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+      <ComboBox x:Name="TextDeliveryChoice" x:FieldModifier="internal" HorizontalAlignment="Stretch" Margin="0,4,0,0"
+                AutomationProperties.Name="{local:Loc Key=Settings.TextDeliveryMode}"/>
      </StackPanel>
-     <StackPanel x:Name="Transfer" x:FieldModifier="internal" Visibility="Collapsed" Spacing="8">
-      <TextBlock x:Name="TransferLabel" x:FieldModifier="internal" AutomationProperties.LiveSetting="Polite"/>
-      <ProgressBar x:Name="TransferProgress" x:FieldModifier="internal" Maximum="1" AutomationProperties.Name="{local:Loc Key=Settings.ModelInstallProgress}"/>
-      <Button x:Name="CancelTransfer" x:FieldModifier="internal" Content="{local:Loc Key=Settings.Cancel}"/>
+     <StackPanel x:Name="ClipboardOptions" x:FieldModifier="internal" Spacing="4">
+      <TextBlock Text="{local:Loc Key=Settings.ClipboardAfterPaste}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+      <TextBlock Text="{local:Loc Key=Settings.ClipboardAfterPasteHelp}" Style="{ThemeResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+      <ComboBox x:Name="ClipboardAfterPasteChoice" x:FieldModifier="internal" HorizontalAlignment="Stretch" Margin="0,4,0,0"
+                AutomationProperties.Name="{local:Loc Key=Settings.ClipboardAfterPaste}"/>
      </StackPanel>
     </StackPanel>
    </Border>
-   <TextBlock Text="{local:Loc Key=Settings.Shortcuts}" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,12,0,0"/>
+   <TextBlock Text="{local:Loc Key=Settings.Shortcuts}" Style="{StaticResource SectionHeadingText}" Margin="0,12,0,0"/>
    <Border Style="{StaticResource PanelCard}" Padding="18,14">
     <Grid ColumnSpacing="14">
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -138,6 +95,34 @@
      <NumberBox x:Name="HoldThresholdChoice" x:FieldModifier="internal" Grid.Column="2" Width="136"
                 Minimum="100" Maximum="1000" SmallChange="10" LargeChange="50" SpinButtonPlacementMode="Inline"
                 AutomationProperties.Name="{local:Loc Key=Settings.HoldThreshold}"/>
+    </Grid>
+   </Border>
+   <TextBlock Text="{local:Loc Key=Settings.StartupAndClose}" Style="{StaticResource SectionHeadingText}" Margin="0,12,0,0"/>
+   <Border Style="{StaticResource PanelCard}" Padding="18,14">
+    <Grid ColumnSpacing="14">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <FontIcon Glyph="&#xE7E8;" FontSize="20" VerticalAlignment="Center"/>
+     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+      <TextBlock Text="{local:Loc Key=Settings.LoginStartup}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="LoginStartupStatus" x:FieldModifier="internal" Text="{local:Loc Key=Settings.LoginStartupReading}"
+                 Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                 AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
+     </StackPanel>
+     <ToggleSwitch x:Name="LoginStartupChoice" x:FieldModifier="internal" Grid.Column="2" VerticalAlignment="Center" IsEnabled="False"
+                   AutomationProperties.Name="{local:Loc Key=Settings.LoginStartup}" OnContent="{local:Loc Key=Settings.On}" OffContent="{local:Loc Key=Settings.Off}"/>
+    </Grid>
+   </Border>
+   <Border Style="{StaticResource PanelCard}" Padding="18,14">
+    <Grid ColumnSpacing="14">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <SymbolIcon Symbol="Cancel" VerticalAlignment="Center"/>
+     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+      <TextBlock Text="{local:Loc Key=Settings.CloseBehavior}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+      <TextBlock Text="{local:Loc Key=Settings.CloseBehaviorHelp}" Style="{ThemeResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+     </StackPanel>
+     <ComboBox x:Name="CloseBehaviorChoice" x:FieldModifier="internal" Grid.Column="2" Width="146" VerticalAlignment="Center"
+               AutomationProperties.Name="{local:Loc Key=Settings.CloseBehavior}"/>
     </Grid>
    </Border>
   </StackPanel>

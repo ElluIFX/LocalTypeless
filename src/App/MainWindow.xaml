@@ -19,12 +19,13 @@
     <NavigationViewItem Content="{local:Loc Key=Settings.NavSubtitles}" Tag="files"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8B2;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.MenuItems>
    <NavigationView.FooterMenuItems>
+    <NavigationViewItem x:Name="SpeechEntry" Content="{local:Loc Key=Settings.NavSpeech}" Tag="speech"><NavigationViewItem.Icon><SymbolIcon Symbol="Audio"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem x:Name="SettingsEntry" Content="{local:Loc Key=Settings.NavSettings}" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="{local:Loc Key=Settings.NavAbout}" Tag="about"><NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.FooterMenuItems>
    <Grid Padding="28,14,28,24" ColumnSpacing="12" RowSpacing="12">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}"/>
+    <TextBlock x:Name="PageTitle" Style="{StaticResource PageHeadingText}"/>
     <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True"/>
     <ContentControl x:Name="Surface" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
    </Grid>

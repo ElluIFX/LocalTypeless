@@ -89,4 +89,15 @@
   <data name="ShortcutEscapeReserved" xml:space="preserve"><value>Choose a valid combination. Esc cancels dictation.</value></data>
   <data name="ShortcutOverlaps" xml:space="preserve"><value>This combination overlaps an existing shortcut</value></data>
   <data name="OverlayTitle" xml:space="preserve"><value>OpenTypeless dictation status</value></data>
+  <data name="MicrophoneDisconnected" xml:space="preserve"><value>The recording device is disconnected</value></data>
+  <data name="ClipboardCleanupFailed" xml:space="preserve"><value>Text pasted. The clipboard could not be updated</value></data>
+  <data name="ClipboardPasteUnavailable" xml:space="preserve"><value>Clipboard paste failed. Check the clipboard and copy the result here</value></data>
+  <data name="KeystrokesMultilineUnavailable" xml:space="preserve"><value>This editor needs clipboard paste for multiline text</value></data>
+  <data name="ModifiersHeld" xml:space="preserve"><value>Release the shortcut keys before inserting text</value></data>
+  <data name="TrayCopyLatest" xml:space="preserve"><value>Copy latest dictation</value></data>
+  <data name="TrayPauseShortcuts" xml:space="preserve"><value>Pause dictation shortcuts</value></data>
+  <data name="TrayResumeShortcuts" xml:space="preserve"><value>Resume dictation shortcuts</value></data>
+  <data name="TraySpeech" xml:space="preserve"><value>Speech recognition</value></data>
+  <data name="TraySettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="ShortcutsPaused" xml:space="preserve"><value>Dictation shortcuts paused</value></data>
 </root>

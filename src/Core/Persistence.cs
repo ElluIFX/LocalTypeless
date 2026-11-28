@@ -12,7 +12,9 @@ public sealed class SettingsStore(string directory)
 
     public ICredentialStore Credentials { get; } = new DpapiCredentialStore(Path.Combine(directory, "credentials"));
 
-    public AppSettings Load() => JsonFile.Read<AppSettings>(_path) ?? new AppSettings();
+    public AppSettings Load() => JsonFile.Read<AppSettings>(_path) is { } settings
+        ? BuiltInRoles.UpgradePrompts(settings)
+        : new AppSettings();
 
     public void InitializeFrom(string previousDirectory)
     {

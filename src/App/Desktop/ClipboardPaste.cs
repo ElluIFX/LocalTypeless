@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Desktop;
 
@@ -12,13 +13,14 @@ internal static class ClipboardPaste
     private const TYMED SnapshotMedia = TYMED.TYMED_HGLOBAL | TYMED.TYMED_ISTREAM;
     private static int _snapshotRunning;
 
-    public static async Task<TextDeliveryResult> DispatchAsync(string text, Func<CancellationToken, Task<TextDeliveryResult>> validateTarget,
+    public static async Task<TextDeliveryResult> DispatchAsync(string text, ClipboardAfterPaste afterPaste,
+        Func<CancellationToken, Task<TextDeliveryResult>> validateTarget,
         Func<CancellationToken, Task<TextDeliveryResult>> sendPaste, CancellationToken cancellationToken)
     {
         if (SynchronizationContext.Current is null) return TextDeliveryResult.Rejected;
         var sequence = DesktopClipboard.Sequence;
-        var snapshot = await CaptureAsync(sequence, cancellationToken);
-        if (snapshot is null) return TextDeliveryResult.Rejected;
+        var snapshot = afterPaste == ClipboardAfterPaste.Restore ? await CaptureAsync(sequence, cancellationToken) : [];
+        if (snapshot is null) return TextDeliveryResult.ClipboardUnavailable;
         var validation = await validateTarget(cancellationToken);
         if (validation != TextDeliveryResult.Delivered) return validation;
 
@@ -41,25 +43,33 @@ internal static class ClipboardPaste
         if (owner == 0) return TextDeliveryResult.Rejected;
         try
         {
-            if (!Publish(owner, sequence, pending, original)) return TextDeliveryResult.Rejected;
+            if (!Publish(owner, sequence, pending, original)) return TextDeliveryResult.ClipboardUnavailable;
             var publishedSequence = DesktopClipboard.Sequence;
             if (GetClipboardOwner() != owner) return TextDeliveryResult.Rejected;
             var result = TextDeliveryResult.Rejected;
-            bool? restored = null;
+            bool? cleaned = null;
             try
             {
                 result = await sendPaste(cancellationToken);
-                if (result == TextDeliveryResult.Delivered) await Task.Delay(400);
+                if (result == TextDeliveryResult.Delivered && afterPaste != ClipboardAfterPaste.Keep) await Task.Delay(400);
             }
             finally
             {
-                for (var attempt = 0; attempt < 5 && restored is null; attempt++)
+                if (result == TextDeliveryResult.Delivered && afterPaste == ClipboardAfterPaste.Keep)
                 {
-                    restored = Restore(owner, publishedSequence, original);
-                    if (restored is null) await Task.Delay(30);
+                    cleaned = true;
+                }
+                else
+                {
+                    for (var attempt = 0; attempt < 5 && cleaned is null; attempt++)
+                    {
+                        cleaned = Restore(owner, publishedSequence, original);
+                        if (cleaned is null) await Task.Delay(30);
+                    }
                 }
             }
-            return restored == true ? result : TextDeliveryResult.Rejected;
+            return result == TextDeliveryResult.Delivered && cleaned != true
+                ? TextDeliveryResult.DeliveredClipboardCleanupFailed : result;
         }
         finally { DestroyWindow(owner); }
     }

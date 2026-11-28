@@ -37,6 +37,18 @@
             <Style x:Key="SecondaryText" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
             </Style>
+            <Style x:Key="PageHeadingText" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{local:HeadingFont}"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="FontSize" Value="28"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="SectionHeadingText" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{local:HeadingFont}"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="FontSize" Value="20"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

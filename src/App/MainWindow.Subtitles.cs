@@ -22,7 +22,7 @@ public sealed partial class MainWindow
         _files.SelectFile.Click += (_, _) => DispatcherQueue.TryEnqueue(SelectMedia);
         _files.Convert.Click += async (_, _) => await TranscribeMediaAsync();
         _files.Stop.Click += (_, _) => CancelFileTranscription();
-        _files.ManageModel.Click += (_, _) => Nav.SelectedItem = SettingsEntry;
+        _files.ManageModel.Click += (_, _) => Nav.SelectedItem = SpeechEntry;
         _files.Export.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportSubtitlesAsync());
         RefreshSubtitleActions();
     }
@@ -225,7 +225,7 @@ public sealed partial class MainWindow
         _files.Export.IsEnabled = available && _fileCompleted && _subtitleSegments.Count > 0;
         _files.ManageModel.Visibility = !running && !_models.IsReady(Settings.Speech.ModelId, SpeechTask.File)
             ? Visibility.Visible : Visibility.Collapsed;
-        if (_page == "settings") RefreshSettingsModelState();
+        if (_page == "speech") RefreshSettingsModelState();
     }
 
     private void SetSubtitleProgress(TranscriptionProgress? progress)

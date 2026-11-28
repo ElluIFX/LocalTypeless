@@ -1,21 +1,36 @@
 using System.Buffers.Binary;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using OpenTypeless.Core;
 
 namespace OpenTypeless.Speech;
 
+public sealed record RecordingDevice(string Id, string Name);
+
 public sealed class MicrophoneRecorder : IDisposable
 {
     private readonly object _gate = new();
-    private WaveInEvent? _input;
+    private WasapiCapture? _input;
     private MemoryStream? _audio;
     private TaskCompletionSource<float[]>? _completion;
     private bool _stopRequested;
     private bool _disposed;
 
     public event Action<float>? LevelChanged;
+    public event Action? CaptureEnded;
 
-    public void Start()
+    public static IReadOnlyList<RecordingDevice> GetDevices()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        var devices = new List<RecordingDevice>();
+        foreach (var endpoint in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+        {
+            using (endpoint) devices.Add(new RecordingDevice(endpoint.ID, endpoint.FriendlyName));
+        }
+        return devices;
+    }
+
+    public void Start(string? deviceId)
     {
         lock (_gate)
         {
@@ -25,7 +40,14 @@ public sealed class MicrophoneRecorder : IDisposable
                 throw new InvalidOperationException(L10n.Get("Core.MicrophoneAlreadyActive"));
             }
 
-            var input = new WaveInEvent { WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 40 };
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = string.IsNullOrWhiteSpace(deviceId)
+                ? enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia)
+                : enumerator.GetDevice(deviceId);
+            if (device.State != DeviceState.Active)
+                throw new InvalidOperationException(L10n.Get("Desktop.MicrophoneDisconnected"));
+            var input = new WasapiCapture(device, useEventSync: true, audioBufferMillisecondsLength: 40)
+                { WaveFormat = new WaveFormat(16000, 16, 1) };
             _input = input;
             _audio = new MemoryStream();
             _completion = new TaskCompletionSource<float[]>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -38,7 +60,7 @@ public sealed class MicrophoneRecorder : IDisposable
             }
             catch
             {
-                ReleaseCapture();
+                DetachCapture()?.Dispose();
                 _completion = null;
                 throw;
             }
@@ -82,6 +104,8 @@ public sealed class MicrophoneRecorder : IDisposable
 
     private void OnRecordingStopped(object? sender, StoppedEventArgs args)
     {
+        WasapiCapture? input;
+        bool unexpected;
         lock (_gate)
         {
             if (sender != _input || _audio is null)
@@ -89,9 +113,11 @@ public sealed class MicrophoneRecorder : IDisposable
                 return;
             }
 
-            if (args.Exception is not null)
+            unexpected = !_stopRequested;
+            if (args.Exception is not null || unexpected)
             {
-                _completion?.TrySetException(args.Exception);
+                _completion?.TrySetException(args.Exception ??
+                    new InvalidOperationException(L10n.Get("Desktop.MicrophoneDisconnected")));
             }
             else
             {
@@ -104,25 +130,29 @@ public sealed class MicrophoneRecorder : IDisposable
                 _completion?.TrySetResult(samples);
             }
 
-            ReleaseCapture();
+            input = DetachCapture();
         }
+        if (input is not null) _ = Task.Run(input.Dispose);
+        if (unexpected) CaptureEnded?.Invoke();
     }
 
-    private void ReleaseCapture()
+    private WasapiCapture? DetachCapture()
     {
-        if (_input is not null)
+        var input = _input;
+        if (input is not null)
         {
-            _input.DataAvailable -= OnDataAvailable;
-            _input.RecordingStopped -= OnRecordingStopped;
-            _input.Dispose();
+            input.DataAvailable -= OnDataAvailable;
+            input.RecordingStopped -= OnRecordingStopped;
             _input = null;
         }
         _audio?.Dispose();
         _audio = null;
+        return input;
     }
 
     public void Dispose()
     {
+        WasapiCapture? input;
         lock (_gate)
         {
             if (_disposed)
@@ -131,7 +161,8 @@ public sealed class MicrophoneRecorder : IDisposable
             }
             _disposed = true;
             _completion?.TrySetCanceled();
-            ReleaseCapture();
+            input = DetachCapture();
         }
+        input?.Dispose();
     }
 }

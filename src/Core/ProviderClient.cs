@@ -37,8 +37,16 @@ public sealed class ProviderClient(HttpClient client)
         return new UriBuilder(baseUri) { Path = $"{path}/{resource}" }.Uri;
     }
 
-    public async Task<string> CompleteAsync(ProviderSettings provider, RoleSettings role, string prompt, string? apiKey,
-        CancellationToken cancellationToken = default)
+    public Task<string> CompleteAsync(ProviderSettings provider, RoleSettings role, string prompt, string? apiKey,
+        CancellationToken cancellationToken = default) =>
+        CompleteCoreAsync(provider, role, null, prompt, apiKey, cancellationToken);
+
+    internal Task<string> CompleteRoleAsync(ProviderSettings provider, RoleSettings role, string instructions, string data,
+        string? apiKey, CancellationToken cancellationToken) =>
+        CompleteCoreAsync(provider, role, instructions, data, apiKey, cancellationToken);
+
+    private async Task<string> CompleteCoreAsync(ProviderSettings provider, RoleSettings role, string? instructions,
+        string data, string? apiKey, CancellationToken cancellationToken)
     {
         Uri endpoint = GetEndpoint(provider);
         if (string.IsNullOrWhiteSpace(role.Model)) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
@@ -51,14 +59,19 @@ public sealed class ProviderClient(HttpClient client)
 
         if (role.MaxOutputTokens is <= 0) throw new ArgumentException(L10n.Get("Core.TokenLimitPositive"));
 
+        var messages = new List<object>();
+        if (!anthropic && instructions is not null) messages.Add(new { role = "system", content = instructions });
+        messages.Add(new { role = "user", content = data });
+
         var body = new Dictionary<string, object>
         {
             ["model"] = role.Model.Trim(),
-            ["messages"] = new[] { new { role = "user", content = prompt } }
+            ["messages"] = messages
         };
         if (role.Temperature.HasValue) body["temperature"] = role.Temperature.Value;
         if (anthropic)
         {
+            if (instructions is not null) body["system"] = instructions;
             body["max_tokens"] = role.MaxOutputTokens ?? 2048;
         }
         else if (role.MaxOutputTokens.HasValue)

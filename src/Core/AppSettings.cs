@@ -15,11 +15,21 @@ public sealed record AppSettings
     public AppTheme Theme { get; init; }
     public AppMaterial Material { get; init; }
     public int HoldThresholdMilliseconds { get; init; } = 350;
+    public string? RecordingDeviceId { get; init; }
+    public TextDeliveryMode TextDeliveryMode { get; init; }
+    public ClipboardAfterPaste ClipboardAfterPaste { get; init; }
+    public WindowCloseBehavior CloseBehavior { get; init; }
 }
 
 public enum AppTheme { System, Light, Dark }
 
 public enum AppMaterial { Mica, Acrylic, Solid }
+
+public enum TextDeliveryMode { Automatic, Keystrokes, Clipboard }
+
+public enum ClipboardAfterPaste { Restore, Clear, Keep }
+
+public enum WindowCloseBehavior { HideToTray, Exit }
 
 public enum TriggerMode { Hold, Toggle, Hybrid }
 

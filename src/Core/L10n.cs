@@ -29,12 +29,17 @@ public static class L10n
 
     public static string Get(string key, params object?[] arguments)
     {
+        var value = GetInCulture(key, CultureInfo.CurrentUICulture);
+        return arguments.Length == 0 ? value : string.Format(CultureInfo.CurrentCulture, value, arguments);
+    }
+
+    internal static string GetInCulture(string key, CultureInfo culture)
+    {
         var separator = key.IndexOf('.');
         if (separator < 1) throw new ArgumentException("A resource area and key are required.", nameof(key));
         var resource = Tables.GetOrAdd(key[..separator], area =>
             new ResourceManager("OpenTypeless.Core.Resources." + area, typeof(L10n).Assembly));
-        var value = resource.GetString(key[(separator + 1)..], CultureInfo.CurrentUICulture)
+        return resource.GetString(key[(separator + 1)..], culture)
             ?? throw new MissingManifestResourceException($"Missing localized string {key}.");
-        return arguments.Length == 0 ? value : string.Format(CultureInfo.CurrentCulture, value, arguments);
     }
 }

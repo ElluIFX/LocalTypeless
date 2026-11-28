@@ -1,9 +1,13 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Desktop;
 
-public enum TextDeliveryResult { Delivered, FocusChanged, ModifiersHeld, Rejected }
+public enum TextDeliveryResult
+{
+    Delivered, DeliveredClipboardCleanupFailed, FocusChanged, ModifiersHeld, MultilineUnavailable, ClipboardUnavailable, Rejected
+}
 
 public sealed class TargetSnapshot
 {
@@ -41,7 +45,8 @@ public sealed class TargetSnapshot
         return IsCurrent() ? selection : null;
     }
 
-    public async Task<TextDeliveryResult> DeliverAsync(string text, CancellationToken cancellationToken = default)
+    public async Task<TextDeliveryResult> DeliverAsync(string text, TextDeliveryMode mode, ClipboardAfterPaste clipboard,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsCurrent()) return TextDeliveryResult.FocusChanged;
@@ -57,15 +62,17 @@ public sealed class TargetSnapshot
         if (current is null || current.IsPassword) return TextDeliveryResult.Rejected;
         if (!focus.RuntimeId.AsSpan().SequenceEqual(current.RuntimeId)) return TextDeliveryResult.FocusChanged;
 
-        if (text.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        var multiline = text.AsSpan().IndexOfAny('\r', '\n') >= 0;
+        if (mode == TextDeliveryMode.Clipboard)
+            return await PasteAsync();
+
+        if (multiline)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!IsCurrent()) return TextDeliveryResult.FocusChanged;
+            var validation = ValidateInputTarget();
+            if (validation != TextDeliveryResult.Delivered) return validation;
             var replaced = ReplaceMultilineSelection(text);
             if (replaced.HasValue) return replaced.Value;
-            var validation = await ValidatePasteTargetAsync(current, cancellationToken);
-            if (validation != TextDeliveryResult.Delivered) return validation;
-            return await ClipboardPaste.DispatchAsync(text, token => ValidatePasteTargetAsync(current, token), SendPasteAsync, cancellationToken);
+            return mode == TextDeliveryMode.Keystrokes ? TextDeliveryResult.MultilineUnavailable : await PasteAsync();
         }
 
         // Windows processes the input batch without interspersing other keyboard input.
@@ -82,6 +89,9 @@ public sealed class TargetSnapshot
         return SendInput((uint)input.Length, input, Marshal.SizeOf<Input>()) == input.Length
             ? TextDeliveryResult.Delivered
             : TextDeliveryResult.Rejected;
+
+        Task<TextDeliveryResult> PasteAsync() => ClipboardPaste.DispatchAsync(text, clipboard,
+            token => ValidatePasteTargetAsync(current, token), SendPasteAsync, cancellationToken);
     }
 
     private TextDeliveryResult? ReplaceMultilineSelection(string text)

@@ -7,7 +7,8 @@
     <Grid ColumnSpacing="16">
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <StackPanel Spacing="9">
-      <TextBlock x:FieldModifier="internal" x:Name="State" Text="{local:Loc Key=Settings.DictationReady}" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+      <TextBlock x:FieldModifier="internal" x:Name="State" Text="{local:Loc Key=Settings.DictationReady}" Style="{ThemeResource SubtitleTextBlockStyle}"
+                 AutomationProperties.LiveSetting="Polite"/>
       <TextBlock x:FieldModifier="internal" x:Name="GestureTip" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
       <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
        <Button x:FieldModifier="internal" x:Name="Record" Content="{local:Loc Key=Settings.TestRecording}" Style="{ThemeResource AccentButtonStyle}"/>

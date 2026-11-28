@@ -14,6 +14,7 @@ namespace OpenTypeless;
 public sealed partial class MainWindow
 {
     private readonly SettingsView _settingsView = new();
+    private readonly SpeechSettingsView _speechView = new();
     private CancellationTokenSource? _modelOperation;
     private bool _refreshingSettings;
     private AppMaterial? _appliedMaterial;
@@ -40,9 +41,11 @@ public sealed partial class MainWindow
     private void SetupSettings()
     {
         foreach (var model in SpeechModelStore.Models)
-            _settingsView.ModelChoice.Items.Add(new ComboBoxItem { Tag = model.Id, Content = model.DisplayName });
-        AddOption(_settingsView.ProviderChoice, "CPU", "CPU");
-        AddOption(_settingsView.ProviderChoice, "DML", "DirectML");
+            _speechView.ModelChoice.Items.Add(new ComboBoxItem { Tag = model.Id, Content = model.DisplayName });
+        AddOption(_speechView.ProviderChoice, "CPU", "CPU");
+        AddOption(_speechView.ProviderChoice, "DML", "DirectML");
+        SetupInputSettings();
+        SetupGeneralSettings();
 
         _settingsView.ThemeChoice.SelectionChanged += (_, _) =>
         {
@@ -75,67 +78,67 @@ public sealed partial class MainWindow
             if (double.IsNaN(_settingsView.HoldThresholdChoice.Value))
                 _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
         };
-        _settingsView.ModelChoice.SelectionChanged += (_, _) =>
+        _speechView.ModelChoice.SelectionChanged += (_, _) =>
         {
-            if (_settingsView.ModelChoice.SelectedItem is ComboBoxItem { Tag: string id } && id != Settings.Speech.ModelId)
+            if (_speechView.ModelChoice.SelectedItem is ComboBoxItem { Tag: string id } && id != Settings.Speech.ModelId)
                 ChangeSetting(Settings with { Speech = Settings.Speech with { ModelId = id, Language = "auto" } });
         };
-        _settingsView.LanguageChoice.SelectionChanged += (_, _) =>
+        _speechView.LanguageChoice.SelectionChanged += (_, _) =>
         {
-            if (_settingsView.LanguageChoice.SelectedItem is ComboBoxItem { Tag: string language })
+            if (_speechView.LanguageChoice.SelectedItem is ComboBoxItem { Tag: string language })
                 ChangeSetting(Settings with { Speech = Settings.Speech with { Language = language } });
         };
-        _settingsView.ProviderChoice.SelectionChanged += (_, _) =>
+        _speechView.ProviderChoice.SelectionChanged += (_, _) =>
         {
-            if (_settingsView.ProviderChoice.SelectedItem is ComboBoxItem { Tag: string provider })
+            if (_speechView.ProviderChoice.SelectedItem is ComboBoxItem { Tag: string provider })
                 ChangeSetting(Settings with { Speech = Settings.Speech with { OnnxProvider = provider } });
         };
-        _settingsView.GpuChoice.Toggled += (_, _) =>
-            ChangeSetting(Settings with { Speech = Settings.Speech with { UseGpu = _settingsView.GpuChoice.IsOn } });
-        _settingsView.TemperatureChoice.ValueChanged += (_, args) =>
+        _speechView.GpuChoice.Toggled += (_, _) =>
+            ChangeSetting(Settings with { Speech = Settings.Speech with { UseGpu = _speechView.GpuChoice.IsOn } });
+        _speechView.TemperatureChoice.ValueChanged += (_, args) =>
         {
             if (double.IsFinite(args.NewValue))
                 ChangeSetting(Settings with { Speech = Settings.Speech with { Temperature = args.NewValue } });
         };
-        _settingsView.TemperatureChoice.LostFocus += (_, _) =>
+        _speechView.TemperatureChoice.LostFocus += (_, _) =>
         {
-            if (double.IsNaN(_settingsView.TemperatureChoice.Value))
-                _settingsView.TemperatureChoice.Value = Settings.Speech.Temperature;
+            if (double.IsNaN(_speechView.TemperatureChoice.Value))
+                _speechView.TemperatureChoice.Value = Settings.Speech.Temperature;
         };
-        _settingsView.NormalizationChoice.Toggled += (_, _) =>
-            ChangeSetting(Settings with { Speech = Settings.Speech with { InverseTextNormalization = _settingsView.NormalizationChoice.IsOn } });
+        _speechView.NormalizationChoice.Toggled += (_, _) =>
+            ChangeSetting(Settings with { Speech = Settings.Speech with { InverseTextNormalization = _speechView.NormalizationChoice.IsOn } });
         SetupEngineOptions();
 
-        _settingsView.DownloadModel.Click += async (_, _) =>
+        _speechView.DownloadModel.Click += async (_, _) =>
         {
             var model = SelectedModel;
             await TransferModelAsync(SettingsText("Downloading", model.DisplayName),
                 (progress, token) => _models.InstallAsync(model.Id, progress, token));
         };
-        _settingsView.ImportModel.Click += async (_, _) =>
+        _speechView.ImportModel.Click += async (_, _) =>
         {
             var model = SelectedModel;
             await ImportModelAsync(model.DisplayName, (folder, progress, token) =>
                 _models.ImportAsync(model.Id, folder, progress, token));
         };
-        _settingsView.DownloadDependency.Click += async (_, _) =>
+        _speechView.DownloadDependency.Click += async (_, _) =>
         {
             if (SelectedIsQwen)
                 await TransferModelAsync(SettingsText("Downloading", "Qwen3-ForcedAligner"), _models.InstallAlignerAsync);
             else
                 await TransferModelAsync(SettingsText("Downloading", "CT-Transformer"), _models.InstallPunctuationAsync);
         };
-        _settingsView.ImportDependency.Click += async (_, _) =>
+        _speechView.ImportDependency.Click += async (_, _) =>
         {
             if (SelectedIsQwen) await ImportModelAsync("Qwen3-ForcedAligner", _models.ImportAlignerAsync);
             else await ImportModelAsync("CT-Transformer", _models.ImportPunctuationAsync);
         };
-        _settingsView.OpenModels.Click += (_, _) => OpenFolder(_models.RootPath);
-        _settingsView.RefreshModels.Click += (_, _) => RefreshModelStatus();
-        _settingsView.CancelTransfer.Click += (_, _) =>
+        _speechView.OpenModels.Click += (_, _) => OpenFolder(_models.RootPath);
+        _speechView.RefreshModels.Click += (_, _) => RefreshModelStatus();
+        _speechView.CancelTransfer.Click += (_, _) =>
         {
-            _settingsView.CancelTransfer.IsEnabled = false;
-            _settingsView.TransferLabel.Text = SettingsText("Cancelling");
+            _speechView.CancelTransfer.IsEnabled = false;
+            _speechView.TransferLabel.Text = SettingsText("Cancelling");
             _modelOperation?.Cancel();
         };
     }
@@ -161,62 +164,74 @@ public sealed partial class MainWindow
         _refreshingSettings = true;
         try
         {
-            var model = SelectedModel;
+            if (_page == "speech")
+            {
+                RefreshSpeechSettings();
+                return;
+            }
+
             _settingsView.ThemeChoice.SelectedIndex = Enum.IsDefined(Settings.Theme) ? (int)Settings.Theme : 0;
             _settingsView.MaterialChoice.SelectedIndex = Enum.IsDefined(Settings.Material) ? (int)Settings.Material : 0;
             SelectOption(_settingsView.InterfaceLanguageChoice, Settings.InterfaceLanguage);
+            RefreshInputSettings();
+            SelectInputOption(_settingsView.CloseBehaviorChoice, Settings.CloseBehavior);
             _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
             _settingsView.MaterialState.Text = SettingsText("SolidFallback");
             _settingsView.MaterialState.Visibility = Settings.Material != AppMaterial.Solid && _appliedMaterial == AppMaterial.Solid
                 ? Visibility.Visible : Visibility.Collapsed;
-            SelectOption(_settingsView.ModelChoice, model.Id);
-            _settingsView.ModelChoice.IsEnabled = _modelOperation is null;
-            if (_languageEngine != model.Engine)
-            {
-                var languages = _settingsView.LanguageChoice;
-                languages.Items.Clear();
-                if (SelectedIsParaformer) AddOption(languages, "auto", SettingsText("LanguageChinese"));
-                else
-                {
-                    AddOption(languages, "auto", SettingsText("RecognitionAuto"));
-                    AddOption(languages, "chinese", SettingsText("LanguageChinese"));
-                    AddOption(languages, "english", SettingsText("LanguageEnglish"));
-                    AddOption(languages, "japanese", SettingsText("LanguageJapanese"));
-                    if (model.Engine != "fun_asr_nano")
-                    {
-                        AddOption(languages, "cantonese", SettingsText("LanguageCantonese"));
-                        AddOption(languages, "korean", SettingsText("LanguageKorean"));
-                    }
-                    if (SelectedIsQwen)
-                        foreach (var (value, label) in QwenLanguages) AddOption(languages, value, label);
-                }
-                _languageEngine = model.Engine;
-            }
-            SelectOption(_settingsView.LanguageChoice, Settings.Speech.Language);
-            _settingsView.LanguageChoice.IsEnabled = _settingsView.LanguageChoice.Items.Count > 1;
-            SelectOption(_settingsView.ProviderChoice, SelectedIsParaformer ? "CPU" : Settings.Speech.OnnxProvider);
-            _settingsView.ProviderChoice.IsEnabled = !SelectedIsParaformer;
-            _settingsView.GpuChoice.Visibility = model.Engine is "qwen_asr" or "fun_asr_nano"
-                ? Visibility.Visible : Visibility.Collapsed;
-            _settingsView.GpuChoice.IsOn = Settings.Speech.UseGpu;
-            _settingsView.TemperatureOptions.Visibility = SelectedIsQwen ? Visibility.Visible : Visibility.Collapsed;
-            _settingsView.TemperatureChoice.Value = Settings.Speech.Temperature;
-            _settingsView.NormalizationChoice.Visibility = model.Engine == "sensevoice" ? Visibility.Visible : Visibility.Collapsed;
-            _settingsView.NormalizationChoice.IsOn = Settings.Speech.InverseTextNormalization;
-            RefreshEngineOptions(model.Engine);
-            _settingsView.ModelDescription.Text = SelectedIsQwen
-                ? SettingsText("QwenDescription")
-                : model.Engine switch
-                {
-                    "fun_asr_nano" => SettingsText("FunAsrDescription"),
-                    "sensevoice" => SettingsText("SenseVoiceDescription"),
-                    _ => SettingsText("ParaformerDescription")
-                };
-            _settingsView.SourceLink.NavigateUri = new Uri(model.DownloadUrl ?? SpeechModelStore.DownloadUrl);
-            _settingsView.ManualImportHelp.Visibility = model.CanDownload ? Visibility.Collapsed : Visibility.Visible;
-            RefreshSettingsModelState();
         }
         finally { _refreshingSettings = false; }
+    }
+
+    private void RefreshSpeechSettings()
+    {
+        var model = SelectedModel;
+        SelectOption(_speechView.ModelChoice, model.Id);
+        _speechView.ModelChoice.IsEnabled = _modelOperation is null;
+        if (_languageEngine != model.Engine)
+        {
+            var languages = _speechView.LanguageChoice;
+            languages.Items.Clear();
+            if (SelectedIsParaformer) AddOption(languages, "auto", SettingsText("LanguageChinese"));
+            else
+            {
+                AddOption(languages, "auto", SettingsText("RecognitionAuto"));
+                AddOption(languages, "chinese", SettingsText("LanguageChinese"));
+                AddOption(languages, "english", SettingsText("LanguageEnglish"));
+                AddOption(languages, "japanese", SettingsText("LanguageJapanese"));
+                if (model.Engine != "fun_asr_nano")
+                {
+                    AddOption(languages, "cantonese", SettingsText("LanguageCantonese"));
+                    AddOption(languages, "korean", SettingsText("LanguageKorean"));
+                }
+                if (SelectedIsQwen)
+                    foreach (var (value, label) in QwenLanguages) AddOption(languages, value, label);
+            }
+            _languageEngine = model.Engine;
+        }
+        SelectOption(_speechView.LanguageChoice, Settings.Speech.Language);
+        _speechView.LanguageChoice.IsEnabled = _speechView.LanguageChoice.Items.Count > 1;
+        SelectOption(_speechView.ProviderChoice, SelectedIsParaformer ? "CPU" : Settings.Speech.OnnxProvider);
+        _speechView.ProviderChoice.IsEnabled = !SelectedIsParaformer;
+        _speechView.GpuChoice.Visibility = model.Engine is "qwen_asr" or "fun_asr_nano"
+            ? Visibility.Visible : Visibility.Collapsed;
+        _speechView.GpuChoice.IsOn = Settings.Speech.UseGpu;
+        _speechView.TemperatureOptions.Visibility = SelectedIsQwen ? Visibility.Visible : Visibility.Collapsed;
+        _speechView.TemperatureChoice.Value = Settings.Speech.Temperature;
+        _speechView.NormalizationChoice.Visibility = model.Engine == "sensevoice" ? Visibility.Visible : Visibility.Collapsed;
+        _speechView.NormalizationChoice.IsOn = Settings.Speech.InverseTextNormalization;
+        RefreshEngineOptions(model.Engine);
+        _speechView.ModelDescription.Text = SelectedIsQwen
+            ? SettingsText("QwenDescription")
+            : model.Engine switch
+            {
+                "fun_asr_nano" => SettingsText("FunAsrDescription"),
+                "sensevoice" => SettingsText("SenseVoiceDescription"),
+                _ => SettingsText("ParaformerDescription")
+            };
+        _speechView.SourceLink.NavigateUri = new Uri(model.DownloadUrl ?? SpeechModelStore.DownloadUrl);
+        _speechView.ManualImportHelp.Visibility = model.CanDownload ? Visibility.Collapsed : Visibility.Visible;
+        RefreshSettingsModelState();
     }
 
     private void RefreshSettingsModelState()
@@ -225,7 +240,7 @@ public sealed partial class MainWindow
         var qwen = SelectedIsQwen;
         var paraformer = SelectedIsParaformer;
         var runtime = _recognizer.RuntimeName;
-        _settingsView.RuntimeStatus.Visibility = string.IsNullOrWhiteSpace(runtime) ? Visibility.Collapsed : Visibility.Visible;
+        _speechView.RuntimeStatus.Visibility = string.IsNullOrWhiteSpace(runtime) ? Visibility.Collapsed : Visibility.Visible;
         if (!string.IsNullOrWhiteSpace(runtime))
         {
             runtime = runtime.Replace("qwen_asr", "Qwen3-ASR", StringComparison.Ordinal)
@@ -233,36 +248,36 @@ public sealed partial class MainWindow
                 .Replace("sensevoice", "SenseVoice-Small", StringComparison.Ordinal)
                 .Replace("paraformer", "Paraformer", StringComparison.Ordinal);
             var fallback = _recognizer.LastUsedAccelerationFallback ? SettingsText("RuntimeFallback") : "";
-            _settingsView.RuntimeStatus.Text = SettingsText("LastRuntime", runtime, fallback);
+            _speechView.RuntimeStatus.Text = SettingsText("LastRuntime", runtime, fallback);
         }
         var available = CanInstallModel;
         var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
         var modelInstalled = _models.IsModelReady(model.Id);
         var fileReady = _models.IsReady(model.Id, SpeechTask.File);
         var componentReady = qwen ? _models.IsAlignerReady() : paraformer && _models.IsPunctuationReady();
-        _settingsView.ModelPath.Text = Path.Combine(_models.RootPath, model.DirectoryName);
-        _settingsView.ModelState.Text = fileReady ? SettingsText("ReadyForBoth") :
+        _speechView.ModelPath.Text = Path.Combine(_models.RootPath, model.DirectoryName);
+        _speechView.ModelState.Text = fileReady ? SettingsText("ReadyForBoth") :
             modelReady ? SettingsText("MissingAligner") :
             modelInstalled ? SettingsText("MissingPunctuation") : SettingsText("MissingModel");
         if (_active is not null || _fileCancel is not null)
-            _settingsView.ModelState.Text += SettingsText("WaitForCurrentTask");
-        _settingsView.DownloadModel.Visibility = model.CanDownload ? Visibility.Visible : Visibility.Collapsed;
-        _settingsView.DownloadModel.IsEnabled = available;
-        _settingsView.DownloadModel.Label = modelInstalled ? SettingsText("DownloadAgain") : SettingsText("DownloadModel");
-        _settingsView.ImportModel.IsEnabled = available;
-        _settingsView.ImportModel.Label = modelInstalled ? SettingsText("ReplaceFromFolder") : SettingsText("ImportFolder");
-        _settingsView.Dependency.Visibility = qwen || paraformer ? Visibility.Visible : Visibility.Collapsed;
-        _settingsView.DependencyTitle.Text = qwen ? "Qwen3-ForcedAligner" : "CT-Transformer";
-        _settingsView.DependencyPath.Text = qwen ? _models.AlignerPath : _models.PunctuationPath;
-        _settingsView.DependencyState.Text = componentReady
+            _speechView.ModelState.Text += SettingsText("WaitForCurrentTask");
+        _speechView.DownloadModel.Visibility = model.CanDownload ? Visibility.Visible : Visibility.Collapsed;
+        _speechView.DownloadModel.IsEnabled = available;
+        _speechView.DownloadModel.Label = modelInstalled ? SettingsText("DownloadAgain") : SettingsText("DownloadModel");
+        _speechView.ImportModel.IsEnabled = available;
+        _speechView.ImportModel.Label = modelInstalled ? SettingsText("ReplaceFromFolder") : SettingsText("ImportFolder");
+        _speechView.Dependency.Visibility = qwen || paraformer ? Visibility.Visible : Visibility.Collapsed;
+        _speechView.DependencyTitle.Text = qwen ? "Qwen3-ForcedAligner" : "CT-Transformer";
+        _speechView.DependencyPath.Text = qwen ? _models.AlignerPath : _models.PunctuationPath;
+        _speechView.DependencyState.Text = componentReady
             ? SettingsText("Installed")
             : qwen ? SettingsText("AlignerRequired") : SettingsText("PunctuationRequired");
-        _settingsView.DownloadDependency.IsEnabled = available;
-        _settingsView.DownloadDependency.Content = componentReady ? SettingsText("DownloadAgain") : SettingsText("DownloadComponent");
-        _settingsView.ImportDependency.IsEnabled = available;
-        _settingsView.ImportDependency.Content = componentReady ? SettingsText("ReplaceFromFolder") : SettingsText("ImportComponent");
-        _settingsView.Transfer.Visibility = _modelOperation is null ? Visibility.Collapsed : Visibility.Visible;
-        _settingsView.CancelTransfer.IsEnabled = _modelOperation is { IsCancellationRequested: false };
+        _speechView.DownloadDependency.IsEnabled = available;
+        _speechView.DownloadDependency.Label = componentReady ? SettingsText("DownloadAgain") : SettingsText("DownloadComponent");
+        _speechView.ImportDependency.IsEnabled = available;
+        _speechView.ImportDependency.Label = componentReady ? SettingsText("ReplaceFromFolder") : SettingsText("ImportFolder");
+        _speechView.Transfer.Visibility = _modelOperation is null ? Visibility.Collapsed : Visibility.Visible;
+        _speechView.CancelTransfer.IsEnabled = _modelOperation is { IsCancellationRequested: false };
     }
 
     private void RefreshModelStatus()
@@ -288,10 +303,15 @@ public sealed partial class MainWindow
     {
         if (!CanInstallModel) return;
         using var operation = _modelOperation = new();
-        _settingsView.TransferLabel.Text = message;
-        _settingsView.TransferProgress.Value = 0;
-        _settingsView.TransferProgress.IsIndeterminate = true;
+        _speechView.TransferLabel.Text = message;
+        _speechView.TransferProgress.Value = 0;
+        _speechView.TransferProgress.IsIndeterminate = true;
         RefreshSettings();
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_page == "speech" && _modelOperation == operation)
+                _speechView.Transfer.StartBringIntoView();
+        });
         RefreshHome();
         RefreshSubtitleActions();
         try
@@ -299,8 +319,8 @@ public sealed partial class MainWindow
             var progress = new Progress<double>(value =>
             {
                 if (_modelOperation != operation) return;
-                _settingsView.TransferProgress.IsIndeterminate = value <= 0;
-                _settingsView.TransferProgress.Value = Math.Clamp(value, 0, 1);
+                _speechView.TransferProgress.IsIndeterminate = value <= 0;
+                _speechView.TransferProgress.Value = Math.Clamp(value, 0, 1);
             });
             await transfer(progress, operation.Token);
             if (!_quitting) Inform(SettingsText("ModelInstalled"), InfoBarSeverity.Success);
@@ -329,7 +349,7 @@ public sealed partial class MainWindow
             _ => ElementTheme.Default
         };
         Layout.RequestedTheme = theme;
-        _overlay.SetTheme(theme);
+        _overlay.SetAppearance(theme, Settings.Material);
         ApplyWindowMaterial();
         ApplyCaptionTheme();
     }
@@ -377,7 +397,7 @@ public sealed partial class MainWindow
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
             ?? assembly.GetName().Version?.ToString(3) ?? "";
         var title = EditorText("OpenTypeless");
-        title.Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"];
+        title.Style = (Style)Application.Current.Resources["SectionHeadingText"];
         var hero = new StackPanel { Spacing = 6, Children =
         {
             title,
@@ -392,7 +412,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(hero, 1);
         var licensesPath = Path.Combine(PortableResources.DirectoryPath, "Licenses");
         var licenseTitle = EditorText(SettingsText("ThirdPartyLicenses"));
-        licenseTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        licenseTitle.Style = (Style)Application.Current.Resources["SectionHeadingText"];
         var licenses = new StackPanel { Spacing = 10, Children =
         {
             licenseTitle,
@@ -402,7 +422,7 @@ public sealed partial class MainWindow
         if (Directory.Exists(licensesPath))
             licenses.Children.Add(EditorAction(SettingsText("OpenLicenseFolder"), () => { OpenFolder(licensesPath); return Task.CompletedTask; }));
         var diagnosticsTitle = EditorText(SettingsText("Diagnostics"));
-        diagnosticsTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        diagnosticsTitle.Style = (Style)Application.Current.Resources["SectionHeadingText"];
         var diagnostics = new StackPanel { Spacing = 10, Children =
         {
             diagnosticsTitle,

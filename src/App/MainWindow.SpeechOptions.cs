@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(control);
         row.Children.Add(help);
-        _settingsView.AdvancedEngineOptions.Children.Add(row);
+        _speechView.AdvancedEngineOptions.Children.Add(row);
         _engineOptionControls.Add(new(engine, row, control, read));
     }
 

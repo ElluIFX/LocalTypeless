@@ -64,10 +64,41 @@ public sealed partial class MainWindow
         foreach (var item in providers) provider.Items.Add(item.Name);
         provider.SelectedIndex = Array.FindIndex(providers, item => item.Id == source.ProviderId) + 1;
         var model = new TextBox { Header = L10n.Get("Editor.ModelName"), Text = source.Model };
-        var temperature = new NumberBox { Header = L10n.Get("Editor.Temperature"), Minimum = 0, Maximum = 2, Value = source.Temperature ?? double.NaN, PlaceholderText = L10n.Get("Editor.ProviderDefault") };
+        var temperature = new NumberBox { Header = L10n.Get("Editor.Temperature"), Minimum = 0, Maximum = 2,
+            Value = source.Temperature ?? double.NaN, SmallChange = 0.1, LargeChange = 0.5,
+            PlaceholderText = L10n.Get("Editor.ProviderDefault") };
         var tokens = new NumberBox { Header = L10n.Get("Editor.MaxTokens"), Minimum = 1, Maximum = int.MaxValue, Value = source.MaxOutputTokens is int count ? count : double.NaN, PlaceholderText = L10n.Get("Editor.ProviderDefault") };
-        var prompt = new TextBox { Header = L10n.Get("Editor.Prompt"), Text = source.Prompt, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, MinHeight = 116 };
-        var variables = EditorText(L10n.Get("Editor.Variables"), secondary: true);
+        var prompt = new TextBox { Header = L10n.Get("Editor.Prompt"), Text = source.Prompt, TextWrapping = TextWrapping.Wrap,
+            AcceptsReturn = true, Height = 156 };
+        ScrollViewer.SetVerticalScrollBarVisibility(prompt, ScrollBarVisibility.Auto);
+        var variableHelp = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE946" },
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Flyout = new Flyout { Content = EditorText(L10n.Get("Editor.Variables")) }
+        };
+        AutomationProperties.SetName(variableHelp, L10n.Get("Editor.VariablesLabel"));
+        ToolTipService.SetToolTip(variableHelp, new TextBlock
+        {
+            Text = L10n.Get("Editor.Variables"), MaxWidth = 280, TextWrapping = TextWrapping.Wrap
+        });
+        var variables = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var variableLabel = EditorText(L10n.Get("Editor.VariablesLabel"), secondary: true);
+        variableLabel.VerticalAlignment = VerticalAlignment.Center;
+        variables.Children.Add(variableLabel);
+        foreach (var variable in new[] { "{{input}}", "{{selection}}", "{{clipboard}}" })
+        {
+            var insert = new Button { Content = variable, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+            insert.Click += (_, _) =>
+            {
+                var position = prompt.SelectionStart;
+                prompt.SelectedText = variable;
+                prompt.Focus(FocusState.Programmatic);
+                prompt.Select(position + variable.Length, 0);
+            };
+            variables.Children.Add(insert);
+        }
+        variables.Children.Add(variableHelp);
         var trigger = new ComboBox { Header = L10n.Get("Editor.Trigger"), HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(trigger, L10n.Get("Editor.Trigger"));
         trigger.Items.Add(L10n.Get("Editor.Shortcut"));
@@ -85,18 +116,30 @@ public sealed partial class MainWindow
         trigger.SelectionChanged += (_, _) => ShowTrigger();
         ShowTrigger();
 
-        var parameters = new Expander { Header = L10n.Get("Editor.ModelParameters"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = new StackPanel { Spacing = 10, Children = { temperature, tokens } } };
-        var form = new StackPanel { Spacing = 12, Children = { notice, name, enabled, provider, model, prompt, variables, parameters } };
+        var parameterFields = new Grid { ColumnSpacing = 10 };
+        parameterFields.ColumnDefinitions.Add(new ColumnDefinition());
+        parameterFields.ColumnDefinitions.Add(new ColumnDefinition());
+        temperature.HorizontalAlignment = tokens.HorizontalAlignment = HorizontalAlignment.Stretch;
+        parameterFields.Children.Add(temperature);
+        parameterFields.Children.Add(tokens);
+        Grid.SetColumn(tokens, 1);
+        var parameters = new Expander { Header = L10n.Get("Editor.ModelParameters"),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = parameterFields };
+        var form = new StackPanel { Spacing = 12, Children = { notice, name, enabled } };
         if (source.Kind == RoleKind.Custom)
         {
-            form.Children.Insert(3, trigger);
-            form.Children.Insert(4, chord);
-            form.Children.Insert(5, prefix);
+            form.Children.Add(trigger);
+            form.Children.Add(chord);
+            form.Children.Add(prefix);
         }
-
         if (source.Kind == RoleKind.Polish)
-            form.Children.Insert(3, EditorText(L10n.Get("Editor.PolishHint"), secondary: true));
+            form.Children.Add(EditorText(L10n.Get("Editor.PolishHint"), secondary: true));
+        form.Children.Add(prompt);
+        form.Children.Add(variables);
+        form.Children.Add(provider);
+        form.Children.Add(model);
+        form.Children.Add(parameters);
 
         var dialog = EditorDialog(current is null ? L10n.Get("Editor.AddRole") : L10n.Get("Editor.EditRole"), form);
         using var testing = new CancellationTokenSource();

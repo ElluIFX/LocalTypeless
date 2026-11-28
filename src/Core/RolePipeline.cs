@@ -1,5 +1,7 @@
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace OpenTypeless.Core;
@@ -48,23 +50,6 @@ public static partial class RoleRouter
         return CreateRoute(FindOrdinaryRole(settings), spoken, spoken, settings.Vocabulary);
     }
 
-    public static RoleContext GetPotentialContext(AppSettings settings, Guid? explicitRoleId = null)
-    {
-        if (explicitRoleId is Guid roleId)
-        {
-            return GetRequiredContext(settings.Roles.FirstOrDefault(role => role.Id == roleId && role.Enabled));
-        }
-
-        var context = GetRequiredContext(FindOrdinaryRole(settings));
-        foreach (var role in settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom &&
-                     NormalizePrefix(role.TriggerPrefix).Length > 0))
-        {
-            context |= GetRequiredContext(role);
-        }
-
-        return context;
-    }
-
     public static RoleContext GetRequiredContext(RoleSettings? role)
     {
         var context = RoleContext.None;
@@ -83,14 +68,8 @@ public static partial class RoleRouter
         return context;
     }
 
-    public static string Expand(string template, string input, string? selection, string? clipboard) =>
-        Variables().Replace(template, match => match.Groups[1].Value switch
-        {
-            "input" => input,
-            "selection" => selection ?? "",
-            "clipboard" => clipboard ?? "",
-            _ => match.Value
-        });
+    internal static string UseFieldReferences(string template) =>
+        Variables().Replace(template, match => $"`{match.Groups[1].Value}`");
 
     internal static string NormalizePrefix(string prefix) => prefix.Trim(Separators);
 
@@ -120,6 +99,11 @@ public sealed record RoleResult(string Text, RoleOutcome Outcome, string? Error 
 
 public sealed class RolePipeline(HttpClient client, ICredentialStore credentials)
 {
+    private static readonly JsonSerializerOptions DataJson = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private readonly ProviderClient _provider = new(client);
 
     public async Task<RoleResult> ProcessAsync(AppSettings settings, RoleRoute route, string? selection, string? clipboard,
@@ -144,9 +128,13 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
 
         try
         {
-            string prompt = RoleRouter.Expand(role.Prompt, route.Input, selection, clipboard);
+            string instructions = L10n.Get("Core.RoleDataBoundary") + "\n\n" + RoleRouter.UseFieldReferences(role.Prompt);
+            var fields = new Dictionary<string, string> { ["input"] = route.Input };
+            if (context.HasFlag(RoleContext.Selection)) fields.Add("selection", selection!);
+            if (context.HasFlag(RoleContext.Clipboard)) fields.Add("clipboard", clipboard!);
             string? apiKey = credentials.Get(provider.Id);
-            string output = await _provider.CompleteAsync(provider, role, prompt, apiKey, cancellationToken).ConfigureAwait(false);
+            string output = await _provider.CompleteRoleAsync(provider, role, instructions,
+                JsonSerializer.Serialize(fields, DataJson), apiKey, cancellationToken).ConfigureAwait(false);
             return new(output, RoleOutcome.Processed);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

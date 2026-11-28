@@ -102,9 +102,6 @@
   <data name="HoldThresholdHelp" xml:space="preserve">
     <value>After holding for this long, release to stop recording</value>
   </data>
-  <data name="ImportComponent" xml:space="preserve">
-    <value>Import component</value>
-  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Could not import model files. {0}</value>
   </data>
@@ -237,8 +234,8 @@
   <data name="LocalModel" xml:space="preserve">
     <value>Local speech model</value>
   </data>
-  <data name="LocalSpeech" xml:space="preserve">
-    <value>Local speech recognition</value>
+  <data name="RecognitionOptionsTitle" xml:space="preserve">
+    <value>Recognition options</value>
   </data>
   <data name="ManageModel" xml:space="preserve">
     <value>Manage models</value>
@@ -405,4 +402,38 @@
   <data name="WindowBackground" xml:space="preserve">
     <value>Window background</value>
   </data>
+  <data name="RecordingAndInput" xml:space="preserve"><value>Recording and input</value></data>
+  <data name="NavSpeech" xml:space="preserve"><value>Speech recognition</value></data>
+  <data name="RecordingDevice" xml:space="preserve"><value>Recording device</value></data>
+  <data name="RecordingDeviceHelp" xml:space="preserve"><value>Choose the microphone for the next recording</value></data>
+  <data name="RecordingDeviceDefault" xml:space="preserve"><value>System default</value></data>
+  <data name="RefreshRecordingDevices" xml:space="preserve"><value>Refresh recording devices</value></data>
+  <data name="RecordingDeviceDisconnected" xml:space="preserve"><value>Selected device disconnected</value></data>
+  <data name="RecordingDeviceUnavailable" xml:space="preserve"><value>Selected device unavailable</value></data>
+  <data name="RecordingDevicesUnavailable" xml:space="preserve"><value>Could not list recording devices. {0}</value></data>
+  <data name="TextDeliveryMode" xml:space="preserve"><value>Text input method</value></data>
+  <data name="DeliveryAutomatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="DeliveryAutomaticHelp" xml:space="preserve"><value>Choose a compatible method for the focused editor</value></data>
+  <data name="DeliveryKeystrokes" xml:space="preserve"><value>Simulate keystrokes</value></data>
+  <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>Send the transcript as keystrokes</value></data>
+  <data name="DeliveryClipboard" xml:space="preserve"><value>Paste from clipboard</value></data>
+  <data name="DeliveryClipboardHelp" xml:space="preserve"><value>Send the transcript using the paste shortcut</value></data>
+  <data name="ClipboardAfterPaste" xml:space="preserve"><value>Clipboard after pasting</value></data>
+  <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>Choose what the clipboard holds after pasting dictation</value></data>
+  <data name="ClipboardRestore" xml:space="preserve"><value>Restore previous contents</value></data>
+  <data name="ClipboardClear" xml:space="preserve"><value>Clear clipboard</value></data>
+  <data name="ClipboardKeep" xml:space="preserve"><value>Keep transcript</value></data>
+  <data name="StartupAndClose" xml:space="preserve"><value>Startup and closing</value></data>
+  <data name="LoginStartup" xml:space="preserve"><value>Start at sign-in</value></data>
+  <data name="LoginStartupHelp" xml:space="preserve"><value>Start OpenTypeless in the tray when you sign in</value></data>
+  <data name="LoginStartupReading" xml:space="preserve"><value>Reading startup status...</value></data>
+  <data name="LoginStartupUpdating" xml:space="preserve"><value>Updating startup settings...</value></data>
+  <data name="LoginStartupUnavailable" xml:space="preserve"><value>Startup status unavailable</value></data>
+  <data name="LoginStartupReadFailed" xml:space="preserve"><value>Could not read startup status. {0}</value></data>
+  <data name="LoginStartupWriteFailed" xml:space="preserve"><value>Could not change startup settings. {0}</value></data>
+  <data name="LoginStartupStateMismatch" xml:space="preserve"><value>The startup task did not change to the requested state</value></data>
+  <data name="CloseBehavior" xml:space="preserve"><value>Window close behavior</value></data>
+  <data name="CloseBehaviorHelp" xml:space="preserve"><value>Choose what the main window’s Close button does</value></data>
+  <data name="CloseToTray" xml:space="preserve"><value>Hide to tray</value></data>
+  <data name="CloseAndExit" xml:space="preserve"><value>Exit app</value></data>
 </root>

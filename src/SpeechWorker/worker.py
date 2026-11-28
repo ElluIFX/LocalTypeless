@@ -28,6 +28,16 @@ LANGUAGE_ALIASES = {
     "ko": "korean",
     "yue": "cantonese",
 }
+PARAFORMER_INITIALISMS = frozenset(
+    """
+    AI API ASR CPU CSS CSV DNS GPU GPT HDMI HTML HTTP HTTPS IDE IP IPC
+    JSON LAN OCR OS PDF RAM RGB SDK SRT SSH SSD TCP TLS UI UDP URL USB UTF
+    UUID VGA VPN XML
+    """.split()
+)
+SPELLED_LETTERS = re.compile(
+    r"(?<![A-Za-z0-9_])[A-Za-z](?:\s+[A-Za-z])+(?![A-Za-z0-9_])"
+)
 
 
 def model_file(directory, name, pattern=None):
@@ -346,6 +356,34 @@ def native_intervals(result, duration):
     ]
 
 
+def paraformer_text(text, hotwords):
+    # The raw transcript keeps ordinary word boundaries, but may separate spelled letters.
+    initialisms = {word.lower(): word for word in PARAFORMER_INITIALISMS}
+    initialisms.update(
+        (word.lower(), word)
+        for word in hotwords
+        if len(word) >= 2 and word.isascii() and word.isalpha() and word.isupper()
+    )
+    pattern = re.compile(
+        "|".join(sorted(initialisms, key=lambda word: (-len(word), word)))
+    )
+
+    def join_letters(match):
+        letters = "".join(match.group().split())
+        parts = []
+        end = 0
+        for known in pattern.finditer(letters.lower()):
+            if known.start() > end:
+                parts.append(letters[end : known.start()])
+            parts.append(initialisms[known.group()])
+            end = known.end()
+        if end < len(letters):
+            parts.append(letters[end:])
+        return " ".join(parts)
+
+    return SPELLED_LETTERS.sub(join_letters, re.sub(r"@@\s*", "", text))
+
+
 class Worker:
     def __init__(self):
         self.engine_key = None
@@ -473,17 +511,32 @@ class Worker:
                 temperature=options.get("temperature", 0.4),
                 itn=options.get("itn", True),
             )
-            text = " ".join(stream.result.text.replace("@@", "").split())
+            result = stream.result
+            text = (
+                paraformer_text(result.text, hotwords)
+                if name == "paraformer"
+                else result.text.replace("@@", "")
+            )
+            text = " ".join(text.split())
             if not text:
                 continue
             if name == "paraformer":
                 text = self.punctuate(root, text)
+                text = re.sub(
+                    r"(?<=[\u3400-\u9fff])(?=[A-Za-z])|(?<=[A-Za-z])(?=[\u3400-\u9fff])",
+                    " ",
+                    text,
+                )
             if task == "dictation":
                 segments.append(
                     {"start": offset, "end": offset + duration, "text": text}
                 )
                 continue
-            intervals = native_intervals(stream.result, duration)
+            # Keep individual letter timing if punctuation divides a spelled sequence.
+            timed_result = (
+                stream.internal_stream.result if name == "paraformer" else result
+            )
+            intervals = native_intervals(timed_result, duration)
             if not intervals and name in {"qwen_asr", "fun_asr_nano"}:
                 intervals = self.align(
                     root, provider, use_gpu, options, chunk, text, language

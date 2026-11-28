@@ -89,4 +89,15 @@
   <data name="ShortcutEscapeReserved" xml:space="preserve"><value>请选择有效组合，Esc 专用于取消听写</value></data>
   <data name="ShortcutOverlaps" xml:space="preserve"><value>此组合与已设置的快捷键重叠</value></data>
   <data name="OverlayTitle" xml:space="preserve"><value>OpenTypeless 听写状态</value></data>
+  <data name="MicrophoneDisconnected" xml:space="preserve"><value>录音设备已断开</value></data>
+  <data name="ClipboardCleanupFailed" xml:space="preserve"><value>文字已粘贴，剪贴板处理失败</value></data>
+  <data name="ClipboardPasteUnavailable" xml:space="preserve"><value>剪贴板粘贴失败，可在此复制识别结果</value></data>
+  <data name="KeystrokesMultilineUnavailable" xml:space="preserve"><value>此编辑器需要通过剪贴板粘贴多行文字</value></data>
+  <data name="ModifiersHeld" xml:space="preserve"><value>插入文字前请松开快捷键</value></data>
+  <data name="TrayCopyLatest" xml:space="preserve"><value>复制最近听写</value></data>
+  <data name="TrayPauseShortcuts" xml:space="preserve"><value>暂停听写快捷键</value></data>
+  <data name="TrayResumeShortcuts" xml:space="preserve"><value>恢复听写快捷键</value></data>
+  <data name="TraySpeech" xml:space="preserve"><value>语音识别</value></data>
+  <data name="TraySettings" xml:space="preserve"><value>设置</value></data>
+  <data name="ShortcutsPaused" xml:space="preserve"><value>听写快捷键已暂停</value></data>
 </root>

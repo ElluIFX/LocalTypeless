@@ -1,320 +1,324 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
-using Microsoft.UI;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
 using OpenTypeless.Core;
 using Windows.UI.ViewManagement;
 
 namespace OpenTypeless.Desktop;
 
-public sealed class StatusOverlay : IDisposable
+internal sealed class StatusOverlay : IDisposable
 {
-    private const int Height = 48;
-    private const int CollapsedHeight = 34;
-    private const int CollapsedWidth = 68;
-    private const int NormalWidth = 258;
-    private const int MaximumWidth = 340;
-    private readonly Window _window;
-    private readonly nint _hwnd;
+    private const float Height = 44;
+    private const float CollapsedHeight = 32;
+    private const float CollapsedWidth = 72;
+    private const float MinimumWidth = 154;
+    private const float MaximumWidth = 376;
+    private const int ShadowInset = 16;
+    private const int BottomMargin = 18;
+
+    private readonly nint _window;
     private readonly WindowSubclass _subclass;
     private readonly DispatcherQueueTimer _timer;
-    private readonly UISettings _settings = new();
+    private readonly UISettings _appearance = new();
     private readonly AccessibilitySettings _accessibility = new();
-    private readonly Grid _frame;
-    private readonly Border _capsule;
-    private readonly TextBlock _label;
-    private readonly FontIcon _icon;
-    private readonly ProgressRing _spinner;
-    private readonly StackPanel _meter;
-    private readonly Rectangle[] _bars = new Rectangle[5];
-    private readonly SolidColorBrush _accent = new(ColorHelper.FromArgb(255, 122, 226, 207));
-    private readonly SolidColorBrush _surface = new();
-    private readonly SolidColorBrush _stroke = new();
-    private readonly SolidColorBrush _textColor = new();
-    private int _width;
-    private Rect _windowBounds;
-    private double _renderedWidth = CollapsedWidth, _renderedHeight = CollapsedHeight, _renderedOpacity;
-    private double _initialWidth, _initialHeight, _initialOpacity;
-    private long _transitionStart;
-    private TimeSpan _transitionDuration;
-    private bool _listening, _visible, _dismissing, _disposed;
-    private float _level, _displayLevel;
-
-    public StatusOverlay()
+    private readonly Font _labelFont = new("Segoe UI Variable Text", 14, FontStyle.Bold, GraphicsUnit.Pixel);
+    private readonly StringFormat _textLayout = new(StringFormat.GenericTypographic)
     {
-        _window = new Window { Title = L10n.Get("Desktop.OverlayTitle") };
-        _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
-        var presenter = (OverlappedPresenter)_window.AppWindow.Presenter;
-        presenter.SetBorderAndTitleBar(false, false);
-        presenter.IsResizable = false;
-        presenter.IsMinimizable = false;
-        presenter.IsMaximizable = false;
-        const int windowStyle = -16;
-        const int extendedStyle = -20;
-        const int overlappedFrame = 0x00CF0000;
-        const int popup = unchecked((int)0x80000000);
-        const int appWindow = 0x00040000;
-        const int passiveToolWindow = 0x08000080;
-        SetWindowLong(_hwnd, windowStyle, (GetWindowLong(_hwnd, windowStyle) & ~overlappedFrame) | popup);
-        SetWindowLong(_hwnd, extendedStyle, (GetWindowLong(_hwnd, extendedStyle) & ~appWindow) | passiveToolWindow);
-        SetWindowPos(_hwnd, 0, 0, 0, 0, 0, 0x0037);
-        SuppressNativeFrame();
-        _subclass = new WindowSubclass(_hwnd, OnMessage);
-        _timer = _window.DispatcherQueue.CreateTimer();
+        LineAlignment = StringAlignment.Center,
+        Trimming = StringTrimming.EllipsisCharacter,
+        FormatFlags = StringFormatFlags.NoWrap
+    };
+
+    private LayeredOverlaySurface? _surface;
+    private ElementTheme _theme;
+    private AppMaterial _material;
+    private string _text = "";
+    private bool _visible, _recording, _working, _dismissing;
+    private Motion _current = new(CollapsedWidth, CollapsedHeight, 0);
+    private Motion _from, _to;
+    private float _level, _displayLevel;
+    private long _started;
+    private double _duration;
+
+    public StatusOverlay(DispatcherQueue dispatcher)
+    {
+        const uint popup = 0x80000000;
+        const uint extendedStyle = 0x080800A8; // No activate, layered, tool window, click-through, topmost.
+        _window = CreateWindowEx(extendedStyle, "STATIC", L10n.Get("Desktop.OverlayTitle"), popup,
+            0, 0, 1, 1, 0, 0, 0, 0);
+        if (_window == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            _subclass = new WindowSubclass(_window, (message, _, _) =>
+            {
+                if (message == 0x0084) return -1; // HTTRANSPARENT
+                if (message == 0x0021) return 3; // MA_NOACTIVATE
+                if (_visible && message is 0x001A or 0x007E or 0x02E0)
+                    dispatcher.TryEnqueue(() => { if (_visible) Render(); });
+                return null;
+            });
+        }
+        catch
+        {
+            DestroyWindow(_window);
+            throw;
+        }
+        _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(16);
         _timer.Tick += (_, _) => Tick();
-
-        _label = new TextBlock
-        {
-            FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = _textColor
-        };
-        AutomationProperties.SetLiveSetting(_label, AutomationLiveSetting.Polite);
-        _icon = new FontIcon { Glyph = "\uE720", FontSize = 16 };
-        _spinner = new ProgressRing { Width = 17, Height = 17, IsIndeterminate = true };
-        _meter = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        for (var index = 0; index < _bars.Length; index++)
-        {
-            var bar = new Rectangle { Width = 3, Height = 4, RadiusX = 1.5, RadiusY = 1.5, Fill = _accent,
-                VerticalAlignment = VerticalAlignment.Center };
-            _bars[index] = bar;
-            _meter.Children.Add(bar);
-        }
-
-        var indicator = new Grid { Width = 20, VerticalAlignment = VerticalAlignment.Center };
-        indicator.Children.Add(_icon);
-        indicator.Children.Add(_spinner);
-        var layout = new Grid { ColumnSpacing = 11, Padding = new Thickness(16, 0, 16, 0) };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(_label, 1);
-        Grid.SetColumn(_meter, 2);
-        layout.Children.Add(indicator);
-        layout.Children.Add(_label);
-        layout.Children.Add(_meter);
-        _capsule = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(CollapsedHeight / 2),
-            Width = CollapsedWidth, Height = CollapsedHeight, Child = layout, BorderBrush = _stroke,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
-        _frame = new Grid { Background = _surface, Children = { _capsule } };
-        _window.Content = _frame;
-        _frame.ActualThemeChanged += (_, _) => ApplyTheme();
-        ApplyTheme();
     }
 
-    public void SetTheme(ElementTheme theme)
+    public void SetAppearance(ElementTheme theme, AppMaterial material)
     {
-        _frame.RequestedTheme = theme;
-        ApplyTheme();
+        if (theme == _theme && material == _material) return;
+        _theme = theme;
+        _material = material;
+        if (_visible) Render();
     }
 
     public void Show(string text, bool listening = false, bool working = true)
     {
-        if (_disposed) return;
-        var wasVisible = _visible;
-        var previousWidth = _width;
-        _label.Text = text;
-        _label.Measure(new Windows.Foundation.Size(double.PositiveInfinity, Height));
-        _width = Math.Clamp((int)Math.Ceiling(_label.DesiredSize.Width) + (listening ? 126 : 94), NormalWidth, MaximumWidth);
-        _listening = listening;
-        _meter.Visibility = listening ? Visibility.Visible : Visibility.Collapsed;
-        ApplyTheme();
-        var animate = !listening && working && _settings.AnimationsEnabled;
-        _icon.Glyph = listening ? "\uE720" : working ? "\uE895" : "\uE946";
-        _icon.Visibility = animate ? Visibility.Collapsed : Visibility.Visible;
-        _spinner.IsActive = animate;
-        _spinner.Visibility = animate ? Visibility.Visible : Visibility.Collapsed;
-        var reopening = _dismissing;
+        _text = text;
+        _recording = listening;
+        _working = !listening && working;
         _dismissing = false;
+        SetWindowText(_window, text);
+        NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
+        var alreadyVisible = _visible;
         _visible = true;
-        if (!wasVisible || reopening || previousWidth != _width)
-            Animate(wasVisible ? 220 : 260);
-        if (!_window.AppWindow.IsVisible)
-        {
-            _window.AppWindow.Show(activateWindow: false);
-            SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x0013);
-        }
-        UpdateTimer();
+        MoveTo(new(GetWidth(), Height, 1), alreadyVisible ? 160 : 230);
+        if (_visible && !alreadyVisible) ShowWindow(_window, 4); // SW_SHOWNOACTIVATE
     }
 
     public void SetLevel(float level)
     {
         _level = float.IsFinite(level) ? Math.Clamp(level, 0, 1) : 0;
-        if (_listening && _visible && !_timer.IsRunning) RenderLevel();
+        if (_visible && _recording && !_timer.IsRunning) Render();
     }
 
     public void Hide()
     {
         if (!_visible || _dismissing) return;
+        _recording = _working = false;
         _dismissing = true;
-        _listening = false;
-        _spinner.IsActive = false;
-        Animate(220);
+        MoveTo(new(CollapsedWidth, CollapsedHeight, 0), 165);
     }
 
-    private void FinishHide()
+    private void MoveTo(Motion target, int milliseconds)
     {
-        _visible = false;
-        _dismissing = false;
-        _timer.Stop();
-        _spinner.IsActive = false;
-        _level = _displayLevel = 0;
-        RenderLevel();
-        _window.AppWindow.Hide();
-        _transitionStart = 0;
-        _renderedWidth = CollapsedWidth;
-        _renderedHeight = CollapsedHeight;
-        _renderedOpacity = 0;
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        if (_visible) FinishHide();
-        _disposed = true;
-        _subclass.Dispose();
-        _window.Close();
-    }
-
-    private void Animate(int milliseconds)
-    {
-        _initialWidth = _renderedWidth;
-        _initialHeight = _renderedHeight;
-        _initialOpacity = _renderedOpacity;
-        _transitionDuration = TimeSpan.FromMilliseconds(milliseconds);
-        _transitionStart = Stopwatch.GetTimestamp();
+        _from = _current;
+        _to = target;
+        _started = Stopwatch.GetTimestamp();
+        _duration = milliseconds;
         Tick();
-        UpdateTimer();
     }
 
     private void Tick()
     {
-        if (_transitionStart != 0)
+        var animate = _appearance.AnimationsEnabled;
+        var progress = !animate || _started == 0 ? 1 :
+            Math.Clamp(Stopwatch.GetElapsedTime(_started).TotalMilliseconds / _duration, 0, 1);
+        var eased = (float)(_dismissing ? progress * progress : 1 - Math.Pow(1 - progress, 3));
+        _current = new(
+            _from.Width + (_to.Width - _from.Width) * eased,
+            _from.Height + (_to.Height - _from.Height) * eased,
+            _from.Opacity + (_to.Opacity - _from.Opacity) * eased);
+        if (progress >= 1)
         {
-            var progress = _settings.AnimationsEnabled
-                ? Math.Min(1, Stopwatch.GetElapsedTime(_transitionStart) / _transitionDuration) : 1;
-            var eased = _dismissing ? progress * progress : 1 - Math.Pow(1 - progress, 3);
-            _renderedWidth = Interpolate(_initialWidth, _dismissing ? CollapsedWidth : _width, eased);
-            _renderedHeight = Interpolate(_initialHeight, _dismissing ? CollapsedHeight : Height, eased);
-            _renderedOpacity = Interpolate(_initialOpacity, _dismissing ? 0 : 1, eased);
-            _label.Opacity = _meter.Opacity = _renderedOpacity;
-            _capsule.Width = _renderedWidth;
-            _capsule.Height = _renderedHeight;
-            _capsule.CornerRadius = new CornerRadius(_renderedHeight / 2);
-            Position();
-            if (progress >= 1)
+            _started = 0;
+            if (_dismissing)
             {
-                _transitionStart = 0;
-                if (_dismissing) FinishHide();
-                else UpdateTimer();
+                HideImmediately();
+                return;
             }
         }
-        if (_listening) RenderLevel();
-    }
-
-    private void UpdateTimer()
-    {
-        if (_visible && _settings.AnimationsEnabled && (_transitionStart != 0 || _listening))
+        Render();
+        if (_visible && animate && (_started != 0 || _recording || _working))
         {
             if (!_timer.IsRunning) _timer.Start();
         }
         else _timer.Stop();
     }
 
-    private static double Interpolate(double start, double end, double amount) => start + (end - start) * amount;
-
-    private void RenderLevel()
+    private float GetWidth()
     {
-        _displayLevel = _settings.AnimationsEnabled ? Math.Max(_level, _displayLevel * .88f) : _level;
-        for (var index = 0; index < _bars.Length; index++)
-            _bars[index].Height = 4 + 16 * Math.Sqrt(_displayLevel) * (1 - .26 * Math.Abs(2 - index));
+        using var bitmap = new Bitmap(1, 1);
+        using var graphics = Graphics.FromImage(bitmap);
+        return Math.Clamp((float)Math.Ceiling(graphics.MeasureString(_text, _labelFont, PointF.Empty, _textLayout).Width)
+            + (_recording ? 98 : 58), MinimumWidth, MaximumWidth);
     }
 
-    private void ApplyTheme()
+    private void Render()
     {
-        var contrast = _accessibility.HighContrast;
-        var dark = _frame.ActualTheme == ElementTheme.Dark;
-        var background = dark ? ColorHelper.FromArgb(255, 31, 29, 38) : ColorHelper.FromArgb(255, 250, 248, 255);
-        var foreground = contrast ? _settings.GetColorValue(UIColorType.Foreground) :
-            dark ? Colors.White : ColorHelper.FromArgb(255, 30, 26, 40);
-        _surface.Color = contrast ? _settings.GetColorValue(UIColorType.Background) : background;
-        _textColor.Color = foreground;
-        _accent.Color = contrast ? foreground :
-            dark ? ColorHelper.FromArgb(255, 191, 180, 248) : ColorHelper.FromArgb(255, 101, 83, 169);
-        _icon.Foreground = _accent;
-        _spinner.Foreground = _accent;
-        _stroke.Color = contrast ? foreground :
-            dark ? ColorHelper.FromArgb(210, 132, 123, 159) : ColorHelper.FromArgb(220, 161, 151, 184);
-    }
-
-    private void SuppressNativeFrame()
-    {
-        const uint nonClientRenderingPolicy = 2;
-        const uint transitionsForceDisabled = 3;
-        const uint cornerPreference = 33;
-        const uint borderColor = 34;
-        const uint disabled = 1;
-        const uint noColor = 0xFFFFFFFE;
-        DwmSetWindowAttribute(_hwnd, nonClientRenderingPolicy, disabled, sizeof(uint));
-        DwmSetWindowAttribute(_hwnd, transitionsForceDisabled, disabled, sizeof(uint));
-        DwmSetWindowAttribute(_hwnd, cornerPreference, disabled, sizeof(uint));
-        DwmSetWindowAttribute(_hwnd, borderColor, noColor, sizeof(uint));
-    }
-
-    private void Position()
-    {
-        var monitor = MonitorFromPoint(new Point(), 1);
-        var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfo(monitor, ref info)) return;
-        var scale = GetDpiForWindow(_hwnd) / 96.0;
-        if (scale <= 0) scale = 1;
-        var width = (int)Math.Round(_renderedWidth * scale);
-        var height = (int)Math.Round(_renderedHeight * scale);
-        var viewportWidth = (int)Math.Round(MaximumWidth * scale);
-        var viewportHeight = (int)Math.Round(Height * scale);
-        var x = info.Work.Left + (info.Work.Right - info.Work.Left - viewportWidth) / 2;
-        var y = info.Work.Bottom - viewportHeight - (int)Math.Round(18 * scale);
-        var bounds = new Rect { Left = x, Top = y, Right = x + viewportWidth, Bottom = y + viewportHeight };
-        var left = (viewportWidth - width) / 2;
-        var top = viewportHeight - height;
-        // Keep the WinUI render target at a fixed size so resizing the clip cannot expose stale pixels.
-        var region = CreateRoundRectRgn(left, top, left + width + 1, viewportHeight + 1, height, height);
-        if (region != 0 && SetWindowRgn(_hwnd, region, true) == 0) DeleteObject(region);
-        if (!_windowBounds.Equals(bounds))
+        try
         {
-            if (SetWindowPos(_hwnd, -1, x, y, viewportWidth, viewportHeight, 0x0010))
-                _windowBounds = bounds;
+            var monitor = MonitorFromPoint(new Point(0, 0), 1);
+            var bounds = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (!GetMonitorInfo(monitor, ref bounds)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            var dpi = GetDpiForWindow(_window);
+            var scale = dpi == 0 ? 1f : dpi / 96f;
+            var size = new Size((int)Math.Ceiling((MaximumWidth + 2 * ShadowInset) * scale),
+                (int)Math.Ceiling((Height + 2 * ShadowInset) * scale));
+            if (_surface?.Size != size)
+            {
+                _surface?.Dispose();
+                _surface = null;
+                _surface = new LayeredOverlaySurface(size);
+            }
+            var origin = new Point((bounds.Work.Left + bounds.Work.Right - size.Width) / 2,
+                bounds.Work.Bottom - size.Height - (int)Math.Round((BottomMargin - ShadowInset) * scale));
+            var graphics = _surface.Graphics;
+            graphics.ResetTransform();
+            graphics.Clear(Color.Transparent);
+            graphics.ScaleTransform(scale, scale);
+            DrawCapsule(graphics);
+            _surface.Present(_window, origin, (byte)Math.Clamp((int)Math.Round(255 * _current.Opacity), 0, 255));
+        }
+        catch (Exception exception) when (exception is ExternalException or ArgumentException)
+        {
+            DiagnosticLog.Failure("overlay.render", exception);
+            HideImmediately();
         }
     }
 
-    private nint? OnMessage(uint message, nuint wParam, nint lParam)
+    private void DrawCapsule(Graphics graphics)
     {
-        if (message == 0x0084) return -1; // HTTRANSPARENT
-        if (message == 0x0021) return 3; // MA_NOACTIVATE
-        if (_visible && message is 0x001A or 0x007E or 0x02E0)
-            _window.DispatcherQueue.TryEnqueue(() => { if (_visible) { ApplyTheme(); Position(); } });
-        return null;
+        var contrast = _accessibility.HighContrast;
+        var dark = _theme == ElementTheme.Dark || (_theme == ElementTheme.Default &&
+            FromSystemColor(UIColorType.Background).GetBrightness() < 0.5);
+        var fill = contrast ? FromSystemColor(UIColorType.Background) : dark ? Color.FromArgb(33, 32, 39) : Color.FromArgb(249, 248, 252);
+        var ink = contrast ? FromSystemColor(UIColorType.Foreground) : dark ? Color.FromArgb(245, 244, 250) : Color.FromArgb(29, 28, 35);
+        var accent = contrast ? ink : dark ? Color.FromArgb(199, 186, 250) : Color.FromArgb(95, 74, 157);
+        var capsule = new RectangleF(ShadowInset + (MaximumWidth - _current.Width) / 2, ShadowInset + Height - _current.Height,
+            _current.Width, _current.Height);
+        if (!contrast)
+        {
+            for (var radius = 12; radius >= 1; radius--)
+            {
+                var halo = RectangleF.Inflate(capsule, radius, radius);
+                halo.Offset(0, 3);
+                using var shadow = RoundedCapsule(halo);
+                using var shade = new SolidBrush(Color.FromArgb(2 + (12 - radius) * 2, Color.Black));
+                graphics.FillPath(shade, shadow);
+            }
+        }
+        using var outline = RoundedCapsule(capsule);
+        using var background = new SolidBrush(!contrast && _material == AppMaterial.Acrylic ? Color.FromArgb(244, fill) : fill);
+        using var border = new Pen(contrast ? ink : Color.FromArgb(dark ? 78 : 50, accent), 1);
+        graphics.FillPath(background, outline);
+        graphics.DrawPath(border, outline);
+
+        // Keep the label and meter within the growing capsule.
+        graphics.SetClip(outline);
+        var center = capsule.Top + capsule.Height / 2;
+        DrawIndicator(graphics, capsule.Left + 23, center, accent);
+        using var foreground = new SolidBrush(ink);
+        var textWidth = Math.Max(0, capsule.Width - (_recording ? 98 : 58));
+        if (textWidth > 0)
+            graphics.DrawString(_text, _labelFont, foreground,
+                new RectangleF(capsule.Left + 41, capsule.Top, textWidth, capsule.Height), _textLayout);
+        if (_recording)
+        {
+            _displayLevel = _appearance.AnimationsEnabled ? Math.Max(_level, _displayLevel * .86f) : _level;
+            using var meterBrush = new SolidBrush(accent);
+            for (var index = 0; index < 5; index++)
+            {
+                var height = 4 + 14 * MathF.Sqrt(_displayLevel) * (1 - .24f * Math.Abs(2 - index));
+                using var bar = RoundedCapsule(new RectangleF(capsule.Right - 45 + 6 * index, center - height / 2, 2.5f, height),
+                    vertical: true);
+                graphics.FillPath(meterBrush, bar);
+            }
+        }
+        graphics.ResetClip();
     }
 
-    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public uint Size; public Rect Monitor, Work; public uint Flags; }
+    private void DrawIndicator(Graphics graphics, float x, float y, Color color)
+    {
+        using var pen = new Pen(color, 1.55f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        if (_recording)
+        {
+            using var mic = RoundedCapsule(new RectangleF(x - 2.6f, y - 7, 5.2f, 9), vertical: true);
+            graphics.DrawPath(pen, mic);
+            graphics.DrawArc(pen, x - 5, y - 4, 10, 9, 8, 164);
+            graphics.DrawLine(pen, x, y + 5, x, y + 7);
+            graphics.DrawLine(pen, x - 2.8f, y + 7, x + 2.8f, y + 7);
+        }
+        else if (_working)
+        {
+            var angle = _appearance.AnimationsEnabled ? (float)(Environment.TickCount64 % 720) / 2 : -90;
+            graphics.DrawArc(pen, x - 6, y - 6, 12, 12, angle, 250);
+        }
+        else
+        {
+            graphics.DrawEllipse(pen, x - 6, y - 6, 12, 12);
+            graphics.DrawLine(pen, x, y - 2.8f, x, y + 0.8f);
+            graphics.DrawLine(pen, x, y + 3, x, y + 3.1f);
+        }
+    }
 
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(nint hwnd, int index);
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern int SetWindowLong(nint hwnd, int index, int value);
+    private static GraphicsPath RoundedCapsule(RectangleF bounds, bool vertical = false)
+    {
+        var path = new GraphicsPath();
+        var diameter = vertical ? bounds.Width : bounds.Height;
+        if (vertical)
+        {
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 180);
+            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 0, 180);
+        }
+        else
+        {
+            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 180);
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 90, 180);
+        }
+        path.CloseFigure();
+        return path;
+    }
+
+    private Color FromSystemColor(UIColorType role)
+    {
+        var color = _appearance.GetColorValue(role);
+        return Color.FromArgb(color.R, color.G, color.B);
+    }
+
+    private void HideImmediately()
+    {
+        _visible = _dismissing = false;
+        _timer.Stop();
+        ShowWindow(_window, 0);
+        _current = new(CollapsedWidth, CollapsedHeight, 0);
+        _level = _displayLevel = 0;
+        _started = 0;
+    }
+
+    public void Dispose()
+    {
+        HideImmediately();
+        _subclass.Dispose();
+        DestroyWindow(_window);
+        _surface?.Dispose();
+        _textLayout.Dispose();
+        _labelFont.Dispose();
+    }
+
+    private readonly record struct Motion(float Width, float Height, float Opacity);
+
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorRect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public MonitorRect Monitor, Work; public uint Flags; }
+
+    [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint CreateWindowEx(uint exStyle, string windowClass, string title, uint style,
+        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+    [DllImport("user32.dll", EntryPoint = "SetWindowTextW", CharSet = CharSet.Unicode)]
+    private static extern bool SetWindowText(nint hwnd, string title);
+    [DllImport("user32.dll")] private static extern void NotifyWinEvent(uint eventId, nint hwnd, int objectId, int childId);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32.dll")] private static extern bool DestroyWindow(nint hwnd);
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(Point point, uint flags);
-    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", SetLastError = true)]
+    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
-    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
-    [DllImport("user32.dll")] private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
-    [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
-    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, uint attribute, in uint value, uint size);
 }

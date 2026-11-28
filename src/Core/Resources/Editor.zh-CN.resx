@@ -48,7 +48,7 @@
   <data name="ProviderDefault" xml:space="preserve"><value>服务默认值</value></data>
   <data name="MaxTokens" xml:space="preserve"><value>最大输出令牌数</value></data>
   <data name="Prompt" xml:space="preserve"><value>提示词</value></data>
-  <data name="Variables" xml:space="preserve"><value>可用变量  {{input}} 语音转写   {{selection}} 选中文本   {{clipboard}} 剪贴板</value></data>
+  <data name="Variables" xml:space="preserve"><value>语音转写始终发送，可用 {{input}} 引用。需要发送选中文本时添加 {{selection}}，需要发送剪贴板文本时添加 {{clipboard}}。</value></data>
   <data name="Trigger" xml:space="preserve"><value>触发方式</value></data>
   <data name="Shortcut" xml:space="preserve"><value>快捷键</value></data>
   <data name="SpokenPrefix" xml:space="preserve"><value>句首触发词</value></data>
@@ -95,4 +95,5 @@
   <data name="ProviderInUse" xml:space="preserve"><value>请先为这些角色更换或清除服务：{0}</value></data>
   <data name="DeleteProviderAndKey" xml:space="preserve"><value>删除「{0}」及其 API 密钥？</value></data>
   <data name="ListSeparator" xml:space="preserve"><value>、</value></data>
+  <data name="VariablesLabel" xml:space="preserve"><value>变量</value></data>
 </root>

@@ -18,7 +18,7 @@
   </Border>
   <Grid Grid.Row="1" RowSpacing="8">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-   <TextBlock Text="{local:Loc Key=Settings.SubtitlePreview}" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+   <TextBlock Text="{local:Loc Key=Settings.SubtitlePreview}" Style="{StaticResource SectionHeadingText}"/>
    <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="4">
     <Grid>
      <TextBlock x:Name="Empty" x:FieldModifier="internal" Text="{local:Loc Key=Settings.EmptySubtitles}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>

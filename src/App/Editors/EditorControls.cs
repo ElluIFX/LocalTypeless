@@ -27,9 +27,14 @@ public sealed partial class MainWindow
 
     private static Grid EditorRow(string title, string description, params Button[] actions)
     {
-        var names = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         var heading = EditorText(title);
         heading.FontWeight = FontWeights.SemiBold;
+        return EditorRow(heading, description, actions);
+    }
+
+    private static Grid EditorRow(TextBlock heading, string description, params Button[] actions)
+    {
+        var names = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         names.Children.Add(heading);
         if (description.Length > 0) names.Children.Add(EditorText(description, secondary: true));
 
@@ -69,7 +74,9 @@ public sealed partial class MainWindow
     private FrameworkElement EditorSection(string name, Func<Task> add, string addLabel, IEnumerable<FrameworkElement> rows)
     {
         var group = new StackPanel { Spacing = 8 };
-        group.Children.Add(EditorRow(name, "", EditorAction(addLabel, add, accent: true)));
+        var heading = EditorText(name);
+        heading.Style = (Style)Application.Current.Resources["SectionHeadingText"];
+        group.Children.Add(EditorRow(heading, "", EditorAction(addLabel, add, accent: true)));
         foreach (FrameworkElement row in rows) group.Children.Add(row);
         return group;
     }

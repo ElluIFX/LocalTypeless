@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<int, (Hotkey Key, Guid? Role)> _registered = [];
     private readonly Dictionary<Guid, int> _roleIds = [];
     private int _nextRoleId = 100;
-    private bool _capturingKey, _quitting, _allowClose;
+    private bool _capturingKey, _quitting, _allowClose, _shortcutsPaused;
     private ShortcutField? _captureField;
     private string _page = "home";
     private AppSettings Settings { get; set; }
@@ -60,11 +60,15 @@ public sealed partial class MainWindow : Window
         _recognizer = new(_models, () => Settings.Speech);
         _roles = new(_http, Store.Credentials);
         _hotkeys = new(_hwnd);
-        _tray = new(_hwnd);
-        _overlay = new();
+        _tray = new(_hwnd, DispatcherQueue);
+        _overlay = new(DispatcherQueue);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
-        Layout.ActualThemeChanged += (_, _) => ApplyCaptionTheme();
+        Layout.ActualThemeChanged += (_, _) =>
+        {
+            ApplyCaptionTheme();
+            _overlay.SetAppearance(Layout.ActualTheme, Settings.Material);
+        };
         ApplyTheme();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         var scale = GetDpiForWindow(_hwnd) / 96.0;
@@ -81,15 +85,14 @@ public sealed partial class MainWindow : Window
             available ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureMouseEdge(key, down);
         _hotkeys.CaptureKeyboardEdge += (key, down) => _captureField?.CaptureKeyboardEdge(key, down);
-        _tray.OpenRequested += () => DispatcherQueue.TryEnqueue(Reveal);
-        _tray.CancelRequested += () => DispatcherQueue.TryEnqueue(CancelSession);
-        _tray.QuitRequested += () => DispatcherQueue.TryEnqueue(RequestQuit);
+        _tray.Invoked += command => DispatcherQueue.TryEnqueue(() => ExecuteTrayCommand(command));
         ShortcutField.CaptureChanged += CaptureChanged;
         AppWindow.Closing += (_, e) =>
         {
             if (_allowClose) return;
             e.Cancel = true;
-            AppWindow.Hide();
+            if (Settings.CloseBehavior == WindowCloseBehavior.Exit) RequestQuit();
+            else AppWindow.Hide();
         };
         SetupHome();
         SetupFiles();
@@ -124,11 +127,12 @@ public sealed partial class MainWindow : Window
             "words" => BuildWords(),
             "files" => _files,
             "settings" => _settingsView,
+            "speech" => _speechView,
             "about" => BuildAbout(),
             _ => _home
         };
         RefreshHome();
-        if (_page == "settings") RefreshSettings();
+        if (_page is "settings" or "speech") RefreshSettings();
     }
 
     private void Inform(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
@@ -147,6 +151,7 @@ public sealed partial class MainWindow : Window
 
     private IEnumerable<(int Id, Hotkey Key, Guid? Role)> Bindings(AppSettings settings)
     {
+        if (_shortcutsPaused) yield break;
         yield return (MainKey, settings.Shortcut, null);
         foreach (var role in settings.Roles.Where(r => r.Kind == RoleKind.Custom && r.Enabled && r.Shortcut is not null))
         {
@@ -203,6 +208,7 @@ public sealed partial class MainWindow : Window
         _captureField = field;
         _capturingKey = field is not null;
         _hotkeys.IsSuspended = _capturingKey;
+        _tray.CanToggleShortcuts = !_capturingKey && _active is null;
     }
 
     private void OnHotkey(int id, bool down, long timestamp)
@@ -217,8 +223,33 @@ public sealed partial class MainWindow : Window
                 _ = FinishRecordingAsync();
             return;
         }
-        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(DialogRoot).Count > 0) return;
+        if (Layout.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count > 0) return;
         if (down) BeginRecording(binding.Role, preview: false, id, binding.Key.Mode, timestamp);
+    }
+
+    private void ExecuteTrayCommand(TrayCommand command)
+    {
+        if (_quitting) return;
+        switch (command)
+        {
+            case TrayCommand.Open: Reveal(); break;
+            case TrayCommand.Speech:
+            case TrayCommand.Settings:
+                Reveal();
+                Nav.SelectedItem = command == TrayCommand.Speech ? SpeechEntry : SettingsEntry;
+                break;
+            case TrayCommand.CopyLatest:
+                if (_active is null) CopyLatestDictation(fromTray: true);
+                break;
+            case TrayCommand.Cancel: CancelSession(); break;
+            case TrayCommand.ToggleShortcuts:
+                if (_active is not null || _capturingKey) return;
+                _shortcutsPaused = !_shortcutsPaused;
+                StartupShortcuts();
+                RefreshHome();
+                break;
+            case TrayCommand.Quit: RequestQuit(); break;
+        }
     }
 
     private async void RequestQuit()
@@ -231,7 +262,8 @@ public sealed partial class MainWindow : Window
         _modelOperation?.Cancel();
         try
         {
-            while (_active is not null || _fileCancel is not null || _modelOperation is not null || _retrying || _savingSubtitles)
+            while (_active is not null || _fileCancel is not null || _modelOperation is not null ||
+                _retrying || _savingSubtitles || _loginStartupBusy)
                 await Task.Delay(50);
             ShortcutField.CaptureChanged -= CaptureChanged;
             _hotkeys.Dispose();
