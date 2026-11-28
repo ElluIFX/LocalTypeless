@@ -55,7 +55,7 @@ public sealed class SpeechModelStore
         Define("paraformer", "Paraformer + CT-Transformer", "paraformer", new(
             "Paraformer/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-onnx",
             ["model.onnx", "tokens.txt"],
-            new("Paraformer.zip", 239979687, "A12A3F9791483329441C94AD759CBFC258D7246784A6D368CD3C591ADD4D888B")))
+            new("Paraformer.zip", 239979687, "A12A3F9791483329441C94AD759CBCF258D7246784A6D368CD3C591ADD4D888B")))
     ]);
 
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
