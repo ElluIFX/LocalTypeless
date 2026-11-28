@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using OpenTypeless.Core;
 using Windows.UI.ViewManagement;
 using WinRT;
 
@@ -51,7 +52,7 @@ public sealed class StatusOverlay : IDisposable
 
     public StatusOverlay()
     {
-        _window = new Window { Title = "OpenTypeless dictation status" };
+        _window = new Window { Title = L10n.Get("Desktop.OverlayTitle") };
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         var presenter = (OverlappedPresenter)_window.AppWindow.Presenter;
         presenter.SetBorderAndTitleBar(false, false);
@@ -247,7 +248,7 @@ public sealed class StatusOverlay : IDisposable
             _acrylic.TintColor = background;
         }
         _surface.Color = contrast ? _settings.GetColorValue(UIColorType.Background) :
-            _acrylic is null ? background : ColorHelper.FromArgb(0, 0, 0, 0);
+            _acrylic is null ? background : ColorHelper.FromArgb(184, background.R, background.G, background.B);
         _textColor.Color = foreground;
         _accent.Color = contrast ? foreground :
             dark ? ColorHelper.FromArgb(255, 191, 180, 248) : ColorHelper.FromArgb(255, 101, 83, 169);
