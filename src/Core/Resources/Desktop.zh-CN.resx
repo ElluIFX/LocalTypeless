@@ -110,4 +110,5 @@
   <data name="PreparingRecognition" xml:space="preserve"><value>正在加载语音识别模型</value></data>
   <data name="DictationTargetNotEditable" xml:space="preserve"><value>原焦点无法输入文本。可以从听写面板复制结果。</value></data>
   <data name="PreviousCuesKept" xml:space="preserve"><value>{0}，已保留上次转写结果</value></data>
+  <data name="PreparingFirstCue" xml:space="preserve"><value>正在准备模型和第一段音频</value></data>
 </root>

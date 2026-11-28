@@ -140,9 +140,10 @@ public sealed partial class MainWindow
                 var progress = new Progress<TranscriptionProgress>(update =>
                 {
                     if (job != _runningMedia || cancellation.IsCancellationRequested || _quitting) return;
-                    SetSubtitleProgress(update);
+                    var preparing = update.Processed <= TimeSpan.Zero;
+                    SetSubtitleProgress(preparing ? new TranscriptionProgress(TimeSpan.Zero, null) : update);
                     var elapsed = FormatCueTime(update.Processed);
-                    var detail = update.Total is { } total
+                    var detail = preparing ? L10n.Get("Desktop.PreparingFirstCue") : update.Total is { } total
                         ? L10n.Get("Desktop.TranscribedDurationWithTotal", elapsed, FormatCueTime(total))
                         : L10n.Get("Desktop.TranscribedDuration", elapsed);
                     job.Detail = detail;

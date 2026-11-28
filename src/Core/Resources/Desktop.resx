@@ -110,4 +110,5 @@
   <data name="PreparingRecognition" xml:space="preserve"><value>Loading recognition model</value></data>
   <data name="DictationTargetNotEditable" xml:space="preserve"><value>The original focus cannot accept text. Copy the result from the dashboard.</value></data>
   <data name="PreviousCuesKept" xml:space="preserve"><value>{0} The previous result is still available.</value></data>
+  <data name="PreparingFirstCue" xml:space="preserve"><value>Preparing the model and first audio segment</value></data>
 </root>
