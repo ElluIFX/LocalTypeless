@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using OpenTypeless.Core;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace OpenTypeless;
@@ -34,8 +35,13 @@ public partial class App : Application
         var language = L10n.ResolveLanguage(preference, Windows.System.UserProfile.GlobalizationPreferences.Languages);
         L10n.Apply(language);
         Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+        // Native dialogs use the thread's preferred MUI language when installed.
+        SetThreadPreferredUILanguages(0x8, language + "\0\0", out _);
         InitializeComponent();
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool SetThreadPreferredUILanguages(uint flags, string languages, out uint count);
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {

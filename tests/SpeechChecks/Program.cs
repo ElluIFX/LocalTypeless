@@ -43,6 +43,22 @@ if (!models.IsReady(settings.ModelId, SpeechTask.File))
 
 using var speech = new ConfigurableSpeechRecognizer(models, () => settings,
     Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_RUNTIME"));
+if (Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_PCM") is { Length: > 0 } fixture)
+{
+    var bytes = await File.ReadAllBytesAsync(fixture);
+    if (bytes.Length is 0 or > 16000 * sizeof(float) * 24 || bytes.Length % sizeof(float) != 0)
+        throw new InvalidDataException("Expected up to 24 seconds of 16 kHz mono float PCM.");
+    var samples = new float[bytes.Length / sizeof(float)];
+    Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
+    var transcript = new System.Text.StringBuilder();
+    await foreach (var segment in speech.RecognizeAsync(samples, new SpeechOptions(Task: SpeechTask.Dictation)))
+        transcript.Append(segment.Text);
+    var text = transcript.ToString();
+    var expected = Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_EXPECT_TEXT");
+    if (string.IsNullOrWhiteSpace(text) || expected is { Length: > 0 } && !text.Contains(expected, StringComparison.Ordinal))
+        throw new InvalidDataException($"Unexpected dictation for {settings.ModelId}: {text}");
+    Console.WriteLine($"Dictation ({speech.RuntimeName}): {text}");
+}
 var files = new FileTranscription(speech);
 if (fileErrors)
 {
@@ -105,6 +121,12 @@ catch (OperationCanceledException) when (firstCueReceived && cancel.IsCancellati
     Console.WriteLine("Cancellation stopped the file transcription after its first cue.");
 }
 
+if (forceCpu && (speech.RuntimeName is null || !speech.RuntimeName.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+    speech.RuntimeName.Contains("Vulkan", StringComparison.OrdinalIgnoreCase) ||
+    speech.RuntimeName.Contains("DirectML", StringComparison.OrdinalIgnoreCase)))
+{
+    throw new InvalidOperationException($"CPU was requested but the worker reported {speech.RuntimeName}.");
+}
 Console.WriteLine($"Runtime: {speech.RuntimeName}. Verified {segments.Count} subtitle cues.");
 
 async Task ExpectFileError<TException>(string path) where TException : Exception
