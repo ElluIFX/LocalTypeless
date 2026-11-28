@@ -22,7 +22,7 @@ public sealed class StatusOverlay : IDisposable
     private const int Height = 48;
     private const int CollapsedHeight = 34;
     private const int CollapsedWidth = 68;
-    private const int NormalWidth = 232;
+    private const int NormalWidth = 258;
     private const int MaximumWidth = 340;
     private readonly Window _window;
     private readonly nint _hwnd;
@@ -30,6 +30,7 @@ public sealed class StatusOverlay : IDisposable
     private readonly DispatcherQueueTimer _timer;
     private readonly UISettings _settings = new();
     private readonly AccessibilitySettings _accessibility = new();
+    private readonly Grid _frame;
     private readonly Border _capsule;
     private readonly TextBlock _label;
     private readonly FontIcon _icon;
@@ -43,6 +44,7 @@ public sealed class StatusOverlay : IDisposable
     private DesktopAcrylicController? _acrylic;
     private SystemBackdropConfiguration? _backdropConfiguration;
     private int _width;
+    private Rect _windowBounds;
     private double _renderedWidth = CollapsedWidth, _renderedHeight = CollapsedHeight, _renderedOpacity;
     private double _initialWidth, _initialHeight, _initialOpacity;
     private long _transitionStart;
@@ -95,17 +97,19 @@ public sealed class StatusOverlay : IDisposable
         layout.Children.Add(indicator);
         layout.Children.Add(_label);
         layout.Children.Add(_meter);
-        _capsule = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Height / 2), Child = layout,
-            Background = _surface, BorderBrush = _stroke };
-        _window.Content = _capsule;
-        _capsule.ActualThemeChanged += (_, _) => ApplyTheme();
+        _capsule = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(CollapsedHeight / 2),
+            Width = CollapsedWidth, Height = CollapsedHeight, Child = layout, BorderBrush = _stroke,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
+        _frame = new Grid { Background = _surface, Children = { _capsule } };
+        _window.Content = _frame;
+        _frame.ActualThemeChanged += (_, _) => ApplyTheme();
         ApplyTheme();
     }
 
     public void SetTheme(ElementTheme theme, bool useAcrylic)
     {
         _useAcrylic = useAcrylic;
-        _capsule.RequestedTheme = theme;
+        _frame.RequestedTheme = theme;
         ApplyTheme();
     }
 
@@ -130,7 +134,11 @@ public sealed class StatusOverlay : IDisposable
         _visible = true;
         if (!wasVisible || reopening || previousWidth != _width)
             Animate(wasVisible ? 220 : 260);
-        if (!_window.AppWindow.IsVisible) _window.AppWindow.Show(activateWindow: false);
+        if (!_window.AppWindow.IsVisible)
+        {
+            _window.AppWindow.Show(activateWindow: false);
+            SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x0013);
+        }
         UpdateTimer();
     }
 
@@ -196,6 +204,8 @@ public sealed class StatusOverlay : IDisposable
             _renderedHeight = Interpolate(_initialHeight, _dismissing ? CollapsedHeight : Height, eased);
             _renderedOpacity = Interpolate(_initialOpacity, _dismissing ? 0 : 1, eased);
             _label.Opacity = _meter.Opacity = _renderedOpacity;
+            _capsule.Width = _renderedWidth;
+            _capsule.Height = _renderedHeight;
             _capsule.CornerRadius = new CornerRadius(_renderedHeight / 2);
             Position();
             if (progress >= 1)
@@ -229,7 +239,7 @@ public sealed class StatusOverlay : IDisposable
     private void ApplyTheme()
     {
         var contrast = _accessibility.HighContrast;
-        var dark = _capsule.ActualTheme == ElementTheme.Dark;
+        var dark = _frame.ActualTheme == ElementTheme.Dark;
         var background = dark ? ColorHelper.FromArgb(255, 31, 29, 38) : ColorHelper.FromArgb(255, 250, 248, 255);
         var foreground = contrast ? _settings.GetColorValue(UIColorType.Foreground) :
             dark ? Colors.White : ColorHelper.FromArgb(255, 30, 26, 40);
@@ -293,11 +303,21 @@ public sealed class StatusOverlay : IDisposable
         if (scale <= 0) scale = 1;
         var width = (int)Math.Round(_renderedWidth * scale);
         var height = (int)Math.Round(_renderedHeight * scale);
-        var x = info.Work.Left + (info.Work.Right - info.Work.Left - width) / 2;
-        var y = info.Work.Bottom - height - (int)Math.Round(18 * scale);
-        var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, height, height);
+        var viewportWidth = (int)Math.Round(MaximumWidth * scale);
+        var viewportHeight = (int)Math.Round(Height * scale);
+        var x = info.Work.Left + (info.Work.Right - info.Work.Left - viewportWidth) / 2;
+        var y = info.Work.Bottom - viewportHeight - (int)Math.Round(18 * scale);
+        var bounds = new Rect { Left = x, Top = y, Right = x + viewportWidth, Bottom = y + viewportHeight };
+        var left = (viewportWidth - width) / 2;
+        var top = viewportHeight - height;
+        // Keep the WinUI render target at a fixed size so resizing the clip cannot expose stale pixels.
+        var region = CreateRoundRectRgn(left, top, left + width + 1, viewportHeight + 1, height, height);
         if (region != 0 && SetWindowRgn(_hwnd, region, true) == 0) DeleteObject(region);
-        SetWindowPos(_hwnd, -1, x, y, width, height, 0x0010);
+        if (!_windowBounds.Equals(bounds))
+        {
+            if (SetWindowPos(_hwnd, -1, x, y, viewportWidth, viewportHeight, 0x0010))
+                _windowBounds = bounds;
+        }
     }
 
     private nint? OnMessage(uint message, nuint wParam, nint lParam)
