@@ -329,7 +329,7 @@ public sealed partial class MainWindow
             _ => ElementTheme.Default
         };
         Layout.RequestedTheme = theme;
-        _overlay.SetTheme(theme, Settings.Material != AppMaterial.Solid);
+        _overlay.SetTheme(theme);
         ApplyWindowMaterial();
         ApplyCaptionTheme();
     }

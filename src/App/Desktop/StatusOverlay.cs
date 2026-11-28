@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
-using Microsoft.UI.Composition;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -13,7 +11,6 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using OpenTypeless.Core;
 using Windows.UI.ViewManagement;
-using WinRT;
 
 namespace OpenTypeless.Desktop;
 
@@ -41,15 +38,13 @@ public sealed class StatusOverlay : IDisposable
     private readonly SolidColorBrush _surface = new();
     private readonly SolidColorBrush _stroke = new();
     private readonly SolidColorBrush _textColor = new();
-    private DesktopAcrylicController? _acrylic;
-    private SystemBackdropConfiguration? _backdropConfiguration;
     private int _width;
     private Rect _windowBounds;
     private double _renderedWidth = CollapsedWidth, _renderedHeight = CollapsedHeight, _renderedOpacity;
     private double _initialWidth, _initialHeight, _initialOpacity;
     private long _transitionStart;
     private TimeSpan _transitionDuration;
-    private bool _listening, _visible, _dismissing, _disposed, _useAcrylic = true;
+    private bool _listening, _visible, _dismissing, _disposed;
     private float _level, _displayLevel;
 
     public StatusOverlay()
@@ -61,8 +56,16 @@ public sealed class StatusOverlay : IDisposable
         presenter.IsResizable = false;
         presenter.IsMinimizable = false;
         presenter.IsMaximizable = false;
-        var style = GetWindowLong(_hwnd, -20);
-        SetWindowLong(_hwnd, -20, (style & ~0x00040000) | 0x08000080);
+        const int windowStyle = -16;
+        const int extendedStyle = -20;
+        const int overlappedFrame = 0x00CF0000;
+        const int popup = unchecked((int)0x80000000);
+        const int appWindow = 0x00040000;
+        const int passiveToolWindow = 0x08000080;
+        SetWindowLong(_hwnd, windowStyle, (GetWindowLong(_hwnd, windowStyle) & ~overlappedFrame) | popup);
+        SetWindowLong(_hwnd, extendedStyle, (GetWindowLong(_hwnd, extendedStyle) & ~appWindow) | passiveToolWindow);
+        SetWindowPos(_hwnd, 0, 0, 0, 0, 0, 0x0037);
+        SuppressNativeFrame();
         _subclass = new WindowSubclass(_hwnd, OnMessage);
         _timer = _window.DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(16);
@@ -106,9 +109,8 @@ public sealed class StatusOverlay : IDisposable
         ApplyTheme();
     }
 
-    public void SetTheme(ElementTheme theme, bool useAcrylic)
+    public void SetTheme(ElementTheme theme)
     {
-        _useAcrylic = useAcrylic;
         _frame.RequestedTheme = theme;
         ApplyTheme();
     }
@@ -120,7 +122,7 @@ public sealed class StatusOverlay : IDisposable
         var previousWidth = _width;
         _label.Text = text;
         _label.Measure(new Windows.Foundation.Size(double.PositiveInfinity, Height));
-        _width = Math.Clamp((int)Math.Ceiling(_label.DesiredSize.Width) + (listening ? 115 : 72), NormalWidth, MaximumWidth);
+        _width = Math.Clamp((int)Math.Ceiling(_label.DesiredSize.Width) + (listening ? 126 : 94), NormalWidth, MaximumWidth);
         _listening = listening;
         _meter.Visibility = listening ? Visibility.Visible : Visibility.Collapsed;
         ApplyTheme();
@@ -177,7 +179,6 @@ public sealed class StatusOverlay : IDisposable
         if (_disposed) return;
         if (_visible) FinishHide();
         _disposed = true;
-        _acrylic?.Dispose();
         _subclass.Dispose();
         _window.Close();
     }
@@ -243,22 +244,7 @@ public sealed class StatusOverlay : IDisposable
         var background = dark ? ColorHelper.FromArgb(255, 31, 29, 38) : ColorHelper.FromArgb(255, 250, 248, 255);
         var foreground = contrast ? _settings.GetColorValue(UIColorType.Foreground) :
             dark ? Colors.White : ColorHelper.FromArgb(255, 30, 26, 40);
-        var blur = _useAcrylic && !contrast && _settings.AdvancedEffectsEnabled && DesktopAcrylicController.IsSupported();
-        if (!blur && _acrylic is not null)
-        {
-            _acrylic.Dispose();
-            _acrylic = null;
-            _backdropConfiguration = null;
-        }
-        if (blur && _acrylic is null) EnableAcrylic();
-        if (_backdropConfiguration is not null)
-        {
-            _backdropConfiguration.Theme = dark ? SystemBackdropTheme.Dark : SystemBackdropTheme.Light;
-            _acrylic!.FallbackColor = background;
-            _acrylic.TintColor = background;
-        }
-        _surface.Color = contrast ? _settings.GetColorValue(UIColorType.Background) :
-            _acrylic is null ? background : ColorHelper.FromArgb(184, background.R, background.G, background.B);
+        _surface.Color = contrast ? _settings.GetColorValue(UIColorType.Background) : background;
         _textColor.Color = foreground;
         _accent.Color = contrast ? foreground :
             dark ? ColorHelper.FromArgb(255, 191, 180, 248) : ColorHelper.FromArgb(255, 101, 83, 169);
@@ -268,30 +254,18 @@ public sealed class StatusOverlay : IDisposable
             dark ? ColorHelper.FromArgb(210, 132, 123, 159) : ColorHelper.FromArgb(220, 161, 151, 184);
     }
 
-    private void EnableAcrylic()
+    private void SuppressNativeFrame()
     {
-        var controller = new DesktopAcrylicController
-        {
-            Kind = DesktopAcrylicKind.Thin,
-            TintOpacity = 0.22f,
-            LuminosityOpacity = 0.86f
-        };
-        var configuration = new SystemBackdropConfiguration { IsInputActive = true };
-        try
-        {
-            controller.SetSystemBackdropConfiguration(configuration);
-            if (controller.AddSystemBackdropTarget(_window.As<ICompositionSupportsSystemBackdrop>()))
-            {
-                _acrylic = controller;
-                _backdropConfiguration = configuration;
-                return;
-            }
-        }
-        catch (Exception exception) when (exception is COMException or InvalidCastException)
-        {
-            Debug.WriteLine(exception);
-        }
-        controller.Dispose();
+        const uint nonClientRenderingPolicy = 2;
+        const uint transitionsForceDisabled = 3;
+        const uint cornerPreference = 33;
+        const uint borderColor = 34;
+        const uint disabled = 1;
+        const uint noColor = 0xFFFFFFFE;
+        DwmSetWindowAttribute(_hwnd, nonClientRenderingPolicy, disabled, sizeof(uint));
+        DwmSetWindowAttribute(_hwnd, transitionsForceDisabled, disabled, sizeof(uint));
+        DwmSetWindowAttribute(_hwnd, cornerPreference, disabled, sizeof(uint));
+        DwmSetWindowAttribute(_hwnd, borderColor, noColor, sizeof(uint));
     }
 
     private void Position()
@@ -342,4 +316,5 @@ public sealed class StatusOverlay : IDisposable
     [DllImport("user32.dll")] private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
     [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, uint attribute, in uint value, uint size);
 }
