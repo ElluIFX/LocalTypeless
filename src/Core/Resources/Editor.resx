@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="AddProvider" xml:space="preserve"><value>Add provider</value></data>
+  <data name="EditProvider" xml:space="preserve"><value>Edit provider</value></data>
+  <data name="DeleteProvider" xml:space="preserve"><value>Delete provider</value></data>
+  <data name="OpenAICompatible" xml:space="preserve"><value>OpenAI compatible</value></data>
+  <data name="AnthropicCompatible" xml:space="preserve"><value>Anthropic compatible</value></data>
+  <data name="ProviderName" xml:space="preserve"><value>Provider name</value></data>
+  <data name="ApiType" xml:space="preserve"><value>API type</value></data>
+  <data name="BaseAddress" xml:space="preserve"><value>Base URL</value></data>
+  <data name="UnreadableKey" xml:space="preserve"><value>The saved API key could not be read. Enter it again.</value></data>
+  <data name="ApiKey" xml:space="preserve"><value>API key</value></data>
+  <data name="ReplaceKey" xml:space="preserve"><value>Saved · enter a new key to replace it</value></data>
+  <data name="Optional" xml:space="preserve"><value>Optional</value></data>
+  <data name="ClearKey" xml:space="preserve"><value>Remove saved key</value></data>
+  <data name="EnterProviderName" xml:space="preserve"><value>Enter a provider name</value></data>
+  <data name="Roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="AddRole" xml:space="preserve"><value>Add role</value></data>
+  <data name="EditRole" xml:space="preserve"><value>Edit role</value></data>
+  <data name="DeleteRole" xml:space="preserve"><value>Delete role</value></data>
+  <data name="Providers" xml:space="preserve"><value>Model providers</value></data>
+  <data name="AddService" xml:space="preserve"><value>Add provider</value></data>
+  <data name="NoProviders" xml:space="preserve"><value>Add a provider to choose a model for your roles.</value></data>
+  <data name="NormalDictation" xml:space="preserve"><value>Standard dictation</value></data>
+  <data name="PolishPriority" xml:space="preserve"><value>Standard dictation · takes priority over the default role</value></data>
+  <data name="TriggerUnset" xml:space="preserve"><value>No trigger assigned</value></data>
+  <data name="NoModel" xml:space="preserve"><value>No model configured</value></data>
+  <data name="Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Hold" xml:space="preserve"><value>Hold to talk</value></data>
+  <data name="Hybrid" xml:space="preserve"><value>Hold or tap</value></data>
+  <data name="Toggle" xml:space="preserve"><value>Tap to start or stop</value></data>
+  <data name="RoleName" xml:space="preserve"><value>Role name</value></data>
+  <data name="EnableRole" xml:space="preserve"><value>Enable role</value></data>
+  <data name="On" xml:space="preserve"><value>On</value></data>
+  <data name="Off" xml:space="preserve"><value>Off</value></data>
+  <data name="NoSelection" xml:space="preserve"><value>None</value></data>
+  <data name="ModelName" xml:space="preserve"><value>Model name</value></data>
+  <data name="Temperature" xml:space="preserve"><value>Temperature</value></data>
+  <data name="ProviderDefault" xml:space="preserve"><value>Provider default</value></data>
+  <data name="MaxTokens" xml:space="preserve"><value>Maximum output tokens</value></data>
+  <data name="Prompt" xml:space="preserve"><value>Prompt</value></data>
+  <data name="Variables" xml:space="preserve"><value>Variables: {{input}} transcript, {{selection}} selected text, {{clipboard}} clipboard</value></data>
+  <data name="Trigger" xml:space="preserve"><value>Trigger</value></data>
+  <data name="Shortcut" xml:space="preserve"><value>Shortcut</value></data>
+  <data name="SpokenPrefix" xml:space="preserve"><value>Spoken prefix</value></data>
+  <data name="ModelParameters" xml:space="preserve"><value>Model parameters</value></data>
+  <data name="PolishHint" xml:space="preserve"><value>When enabled, the polishing role takes priority for standard dictation.</value></data>
+  <data name="TestModel" xml:space="preserve"><value>Test model</value></data>
+  <data name="ChooseModel" xml:space="preserve"><value>Choose a provider and enter a model name.</value></data>
+  <data name="RoleNameAndPrompt" xml:space="preserve"><value>Enter a role name and a prompt.</value></data>
+  <data name="AnthropicRange" xml:space="preserve"><value>Anthropic temperature must be between 0 and 1.</value></data>
+  <data name="EnabledRoleModel" xml:space="preserve"><value>Choose a provider and enter a model name for this role.</value></data>
+  <data name="ChooseTrigger" xml:space="preserve"><value>Assign a shortcut or a spoken prefix.</value></data>
+  <data name="PositiveTokens" xml:space="preserve"><value>Maximum output tokens must be a positive whole number.</value></data>
+  <data name="Testing" xml:space="preserve"><value>Testing model</value></data>
+  <data name="Connected" xml:space="preserve"><value>Connected to the model</value></data>
+  <data name="Timeout" xml:space="preserve"><value>The model provider timed out.</value></data>
+  <data name="ConnectionFailed" xml:space="preserve"><value>Could not connect to the model provider.</value></data>
+  <data name="CredentialsReadFailed" xml:space="preserve"><value>Could not read the provider credentials.</value></data>
+  <data name="Terms" xml:space="preserve"><value>Vocabulary</value></data>
+  <data name="AddTerm" xml:space="preserve"><value>Add term</value></data>
+  <data name="EditTerm" xml:space="preserve"><value>Edit term</value></data>
+  <data name="DeleteTerm" xml:space="preserve"><value>Delete term</value></data>
+  <data name="VocabularyIntro" xml:space="preserve"><value>Add names, abbreviations or technical terms. You can also correct recurring recognition errors.</value></data>
+  <data name="PreferredSpelling" xml:space="preserve"><value>Preferred spelling</value></data>
+  <data name="MisrecognizedAs" xml:space="preserve"><value>Common misrecognition (optional)</value></data>
+  <data name="EnterSpelling" xml:space="preserve"><value>Enter the preferred spelling.</value></data>
+  <data name="DuplicateCorrection" xml:space="preserve"><value>A correction already exists for this spelling.</value></data>
+  <data name="DuplicateTerm" xml:space="preserve"><value>This term already exists.</value></data>
+  <data name="InteractionMode" xml:space="preserve"><value>Recording mode</value></data>
+  <data name="RecordKeys" xml:space="preserve"><value>Record shortcut</value></data>
+  <data name="Chord" xml:space="preserve"><value>Key combination</value></data>
+  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="PressAndRelease" xml:space="preserve"><value>Press the combination, then release</value></data>
+  <data name="SideButtonHint" xml:space="preserve"><value>Hold the keyboard keys first, then press the side button to avoid navigating away.</value></data>
+  <data name="PrintableHint" xml:space="preserve"><value>The first character key may reach the focused app.</value></data>
+  <data name="RestoredModel" xml:space="preserve"><value>Default speech model settings restored</value></data>
+  <data name="ShortcutsRecovered" xml:space="preserve"><value>Global shortcuts restored</value></data>
+  <data name="ShortcutsUnavailable" xml:space="preserve"><value>Global shortcuts are unavailable. Retrying automatically. You can still record from Dictation.</value></data>
+  <data name="SettingsLoad" xml:space="preserve"><value>Could not load settings: {0}</value></data>
+  <data name="StatisticsLoad" xml:space="preserve"><value>Could not load dictation statistics: {0}</value></data>
+  <data name="RegistrationFailed" xml:space="preserve"><value>Could not register {0}. {1}</value></data>
+  <data name="SpokenTrigger" xml:space="preserve"><value>Spoken prefix · {0}</value></data>
+  <data name="DeleteNamed" xml:space="preserve"><value>Delete “{0}”?</value></data>
+  <data name="ReplaceTerm" xml:space="preserve"><value>Replace “{0}” with this term</value></data>
+  <data name="ProviderInUse" xml:space="preserve"><value>First change or clear the provider for these roles: {0}</value></data>
+  <data name="DeleteProviderAndKey" xml:space="preserve"><value>Delete “{0}” and its API key?</value></data>
+  <data name="ListSeparator" xml:space="preserve"><value>, </value></data>
+</root>

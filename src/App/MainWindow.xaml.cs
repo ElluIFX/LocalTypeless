@@ -14,8 +14,8 @@ namespace OpenTypeless;
 
 public sealed partial class MainWindow : Window
 {
-    private static readonly string DataDirectory = AppContext.GetData("OpenTypeless.DataDirectory") as string ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenTypeless");
+    private static readonly string DataDirectory = AppContext.GetData("OpenTypeless.DataDirectory") as string ??
+        Path.Combine(PortableResources.DirectoryPath, "Config");
     private readonly SettingsStore Store = new(DataDirectory);
     private readonly StatisticsStore _statistics = new(DataDirectory);
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(90) };
@@ -46,16 +46,17 @@ public sealed partial class MainWindow : Window
         string? startupWarning = null;
         try
         {
+            Store.InitializeFrom(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenTypeless"));
             Settings = Store.Load();
             if (Settings.Speech is null || SpeechModelStore.Models.All(model => model.Id != Settings.Speech.ModelId))
             {
                 Settings = Settings with { Speech = new LocalSpeechSettings() };
-                startupWarning = "已恢复默认语音模型设置";
+                startupWarning = L10n.Get("Editor.RestoredModel");
             }
         }
-        catch (Exception ex) { Settings = new AppSettings(); startupWarning = $"无法加载设置：{ex.Message}"; }
+        catch (Exception ex) { Settings = new AppSettings(); startupWarning = L10n.Get("Editor.SettingsLoad", ex.Message); }
         try { _totals = _statistics.Load(); }
-        catch (Exception ex) { _totals = new(0, 0, TimeSpan.Zero); startupWarning = $"无法加载听写统计：{ex.Message}"; }
+        catch (Exception ex) { _totals = new(0, 0, TimeSpan.Zero); startupWarning = L10n.Get("Editor.StatisticsLoad", ex.Message); }
         _recognizer = new(_models, () => Settings.Speech);
         _roles = new(_http, Store.Credentials);
         _hotkeys = new(_hwnd);
@@ -71,7 +72,15 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32(Math.Min((int)(1100 * scale), work.Width),
             Math.Min((int)(810 * scale), work.Height)));
         _hotkeys.Edge += OnHotkey;
+        _hotkeys.InputReset += () =>
+        {
+            if (_listening && _active is { Preview: false }) CancelSession();
+        };
+        _hotkeys.AvailabilityChanged += available => Inform(
+            available ? L10n.Get("Editor.ShortcutsRecovered") : L10n.Get("Editor.ShortcutsUnavailable"),
+            available ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureMouseEdge(key, down);
+        _hotkeys.CaptureKeyboardEdge += (key, down) => _captureField?.CaptureKeyboardEdge(key, down);
         _tray.OpenRequested += () => DispatcherQueue.TryEnqueue(Reveal);
         _tray.CancelRequested += () => DispatcherQueue.TryEnqueue(CancelSession);
         _tray.QuitRequested += () => DispatcherQueue.TryEnqueue(RequestQuit);
@@ -132,7 +141,7 @@ public sealed partial class MainWindow : Window
     private async Task<bool> ConfirmAsync(string title, string message, string verb)
     {
         var dialog = new ContentDialog { XamlRoot = DialogRoot, RequestedTheme = Layout.RequestedTheme, Title = title, Content = message,
-            PrimaryButtonText = verb, CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close };
+            PrimaryButtonText = verb, CloseButtonText = L10n.Get("Editor.Cancel"), DefaultButton = ContentDialogButton.Close };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
@@ -159,7 +168,8 @@ public sealed partial class MainWindow : Window
             if (_registered.ContainsKey(id)) continue;
             if (!_hotkeys.TrySet(id, key, out var error))
             {
-                var reason = $"无法注册 {key}。{error}";
+                DiagnosticLog.Write("shortcuts.binding", "invalid-or-overlapping");
+                var reason = L10n.Get("Editor.RegistrationFailed", key, error);
                 if (!continueOnError) throw new InvalidOperationException(reason);
                 Inform(reason, InfoBarSeverity.Warning);
                 continue;

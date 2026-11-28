@@ -1,4 +1,5 @@
 using Microsoft.UI.Text;
+using OpenTypeless.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -94,8 +95,8 @@ public sealed partial class MainWindow
             Title = title,
             XamlRoot = DialogRoot,
             RequestedTheme = Layout.RequestedTheme,
-            PrimaryButtonText = "保存",
-            CloseButtonText = "取消",
+            PrimaryButtonText = L10n.Get("Editor.Save"),
+            CloseButtonText = L10n.Get("Editor.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = content
         };

@@ -4,6 +4,7 @@ namespace OpenTypeless.Core;
 
 public sealed record AppSettings
 {
+    public string InterfaceLanguage { get; init; } = "system";
     public Hotkey Shortcut { get; init; } = new(0x0003, 0x20);
     public List<RoleSettings> Roles { get; init; } = BuiltInRoles.Create();
     public List<ProviderSettings> Providers { get; init; } = [];
@@ -32,10 +33,10 @@ public sealed class Hotkey : IEquatable<Hotkey>
     public Hotkey(uint modifiers, List<uint> keys, TriggerMode mode = TriggerMode.Toggle)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        if ((modifiers & ~0xFu) != 0) throw new ArgumentException("无效的快捷键修饰键", nameof(modifiers));
+        if ((modifiers & ~0xFu) != 0) throw new ArgumentException(L10n.Get("Core.InvalidModifiers"), nameof(modifiers));
         if (modifiers == 0 && keys.Count == 0 || keys.Any(key => key is 0 or > 0xFE or 0x10 or 0x11 or 0x12 or 0x1B or 0x5B or 0x5C or >= 0xA0 and <= 0xA5))
-            throw new ArgumentException("快捷键包含无效的按键", nameof(keys));
-        if (!Enum.IsDefined(mode)) throw new ArgumentException("无效的快捷键触发方式", nameof(mode));
+            throw new ArgumentException(L10n.Get("Core.InvalidShortcutKeys"), nameof(keys));
+        if (!Enum.IsDefined(mode)) throw new ArgumentException(L10n.Get("Core.InvalidTriggerMode"), nameof(mode));
         Modifiers = modifiers;
         _keys = keys.Distinct().Order().ToArray();
         Mode = mode;
@@ -85,25 +86,61 @@ public sealed class Hotkey : IEquatable<Hotkey>
             >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A => ((char)key).ToString(),
             >= 0x70 and <= 0x87 => $"F{key - 0x6F}",
             >= 0x60 and <= 0x69 => $"Num {key - 0x60}",
-            0x05 => "鼠标 X1",
-            0x06 => "鼠标 X2",
-            0x08 => "Backspace",
+            0x01 => L10n.Get("Core.MouseLeft"),
+            0x02 => L10n.Get("Core.MouseRight"),
+            0x04 => L10n.Get("Core.MouseMiddle"),
+            0x05 => L10n.Get("Core.MouseX1"),
+            0x06 => L10n.Get("Core.MouseX2"),
+            0x08 => L10n.Get("Core.Backspace"),
             0x09 => "Tab",
             0x0D => "Enter",
-            0x14 => "Caps Lock",
-            0x20 => "Space",
-            0x21 => "Page Up",
-            0x22 => "Page Down",
+            0x14 => L10n.Get("Core.CapsLock"),
+            0x20 => L10n.Get("Core.Space"),
+            0x21 => L10n.Get("Core.PageUp"),
+            0x22 => L10n.Get("Core.PageDown"),
             0x23 => "End",
             0x24 => "Home",
-            0x25 => "Left",
-            0x26 => "Up",
-            0x27 => "Right",
-            0x28 => "Down",
+            0x25 => L10n.Get("Core.LeftArrow"),
+            0x26 => L10n.Get("Core.UpArrow"),
+            0x27 => L10n.Get("Core.RightArrow"),
+            0x28 => L10n.Get("Core.DownArrow"),
             0x2D => "Insert",
             0x2E => "Delete",
+            0x13 => L10n.Get("Core.PauseKey"),
+            0x2C => L10n.Get("Core.PrintScreen"),
+            0x5D => L10n.Get("Core.MenuKey"),
+            0x6A => "Num *",
+            0x6B => "Num +",
+            0x6D => "Num -",
+            0x6E => "Num .",
+            0x6F => "Num /",
+            0x90 => L10n.Get("Core.NumLock"),
+            0x91 => L10n.Get("Core.ScrollLock"),
+            0xA6 => L10n.Get("Core.BrowserBack"),
+            0xA7 => L10n.Get("Core.BrowserForward"),
+            0xAD => L10n.Get("Core.VolumeMute"),
+            0xAE => L10n.Get("Core.VolumeDown"),
+            0xAF => L10n.Get("Core.VolumeUp"),
+            0xB0 => L10n.Get("Core.NextTrack"),
+            0xB1 => L10n.Get("Core.PreviousTrack"),
+            0xB2 => L10n.Get("Core.MediaStop"),
+            0xB3 => L10n.Get("Core.MediaPlayPause"),
+            >= 0xBA and <= 0xE2 => SystemKeyLabel(key),
             _ => $"0x{key:X2}"
         };
+
+    private static string SystemKeyLabel(uint key)
+    {
+        var text = new System.Text.StringBuilder(64);
+        var scanCode = MapVirtualKey(key, 0);
+        return scanCode != 0 && GetKeyNameText((int)(scanCode << 16), text, text.Capacity) > 0
+            ? text.ToString() : $"0x{key:X2}";
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "MapVirtualKeyW")]
+    private static extern uint MapVirtualKey(uint code, uint mapType);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int GetKeyNameText(int data, System.Text.StringBuilder text, int size);
 }
 
 public enum RoleKind { Default, Polish, Custom }

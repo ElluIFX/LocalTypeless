@@ -1,0 +1,40 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Resources;
+
+namespace OpenTypeless.Core;
+
+public static class L10n
+{
+    private static readonly ConcurrentDictionary<string, ResourceManager> Tables = new(StringComparer.Ordinal);
+
+    public static string ResolveLanguage(string? preference, IEnumerable<string> systemLanguages)
+    {
+        if (preference is "en-US" or "zh-CN") return preference;
+        foreach (var tag in systemLanguages)
+        {
+            var language = tag.Replace('_', '-').ToLowerInvariant();
+            if (language is "zh" or "zh-cn" or "zh-sg" or "zh-hans" || language.StartsWith("zh-hans-")) return "zh-CN";
+            if (language == "en" || language.StartsWith("en-")) return "en-US";
+        }
+        return "en-US";
+    }
+
+    public static void Apply(string language)
+    {
+        var culture = CultureInfo.GetCultureInfo(language);
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = culture;
+    }
+
+    public static string Get(string key, params object?[] arguments)
+    {
+        var separator = key.IndexOf('.');
+        if (separator < 1) throw new ArgumentException("A resource area and key are required.", nameof(key));
+        var resource = Tables.GetOrAdd(key[..separator], area =>
+            new ResourceManager("OpenTypeless.Core.Resources." + area, typeof(L10n).Assembly));
+        var value = resource.GetString(key[(separator + 1)..], CultureInfo.CurrentUICulture)
+            ?? throw new MissingManifestResourceException($"Missing localized string {key}.");
+        return arguments.Length == 0 ? value : string.Format(CultureInfo.CurrentCulture, value, arguments);
+    }
+}

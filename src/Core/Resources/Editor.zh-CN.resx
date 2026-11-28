@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Edit" xml:space="preserve"><value>编辑</value></data>
+  <data name="Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="AddProvider" xml:space="preserve"><value>添加模型服务</value></data>
+  <data name="EditProvider" xml:space="preserve"><value>编辑模型服务</value></data>
+  <data name="DeleteProvider" xml:space="preserve"><value>删除模型服务</value></data>
+  <data name="OpenAICompatible" xml:space="preserve"><value>OpenAI 兼容</value></data>
+  <data name="AnthropicCompatible" xml:space="preserve"><value>Anthropic 兼容</value></data>
+  <data name="ProviderName" xml:space="preserve"><value>服务名称</value></data>
+  <data name="ApiType" xml:space="preserve"><value>API 类型</value></data>
+  <data name="BaseAddress" xml:space="preserve"><value>API 基础地址</value></data>
+  <data name="UnreadableKey" xml:space="preserve"><value>无法读取已保存的 API 密钥，请重新输入</value></data>
+  <data name="ApiKey" xml:space="preserve"><value>API 密钥</value></data>
+  <data name="ReplaceKey" xml:space="preserve"><value>已保存，输入以替换</value></data>
+  <data name="Optional" xml:space="preserve"><value>可选</value></data>
+  <data name="ClearKey" xml:space="preserve"><value>清除已保存的密钥</value></data>
+  <data name="EnterProviderName" xml:space="preserve"><value>请填写服务名称</value></data>
+  <data name="Roles" xml:space="preserve"><value>角色</value></data>
+  <data name="AddRole" xml:space="preserve"><value>添加角色</value></data>
+  <data name="EditRole" xml:space="preserve"><value>编辑角色</value></data>
+  <data name="DeleteRole" xml:space="preserve"><value>删除角色</value></data>
+  <data name="Providers" xml:space="preserve"><value>模型服务</value></data>
+  <data name="AddService" xml:space="preserve"><value>添加服务</value></data>
+  <data name="NoProviders" xml:space="preserve"><value>添加服务后，可以为角色选择模型</value></data>
+  <data name="NormalDictation" xml:space="preserve"><value>普通听写</value></data>
+  <data name="PolishPriority" xml:space="preserve"><value>普通听写，优先于默认角色</value></data>
+  <data name="TriggerUnset" xml:space="preserve"><value>未设置触发方式</value></data>
+  <data name="NoModel" xml:space="preserve"><value>未配置模型</value></data>
+  <data name="Enabled" xml:space="preserve"><value>已启用</value></data>
+  <data name="Disabled" xml:space="preserve"><value>已关闭</value></data>
+  <data name="Hold" xml:space="preserve"><value>长按说话</value></data>
+  <data name="Hybrid" xml:space="preserve"><value>两者均可</value></data>
+  <data name="Toggle" xml:space="preserve"><value>点击切换</value></data>
+  <data name="RoleName" xml:space="preserve"><value>角色名称</value></data>
+  <data name="EnableRole" xml:space="preserve"><value>启用角色</value></data>
+  <data name="On" xml:space="preserve"><value>开启</value></data>
+  <data name="Off" xml:space="preserve"><value>关闭</value></data>
+  <data name="NoSelection" xml:space="preserve"><value>未选择</value></data>
+  <data name="ModelName" xml:space="preserve"><value>模型名称</value></data>
+  <data name="Temperature" xml:space="preserve"><value>温度</value></data>
+  <data name="ProviderDefault" xml:space="preserve"><value>服务默认值</value></data>
+  <data name="MaxTokens" xml:space="preserve"><value>最大输出令牌数</value></data>
+  <data name="Prompt" xml:space="preserve"><value>提示词</value></data>
+  <data name="Variables" xml:space="preserve"><value>可用变量  {{input}} 语音转写   {{selection}} 选中文本   {{clipboard}} 剪贴板</value></data>
+  <data name="Trigger" xml:space="preserve"><value>触发方式</value></data>
+  <data name="Shortcut" xml:space="preserve"><value>快捷键</value></data>
+  <data name="SpokenPrefix" xml:space="preserve"><value>句首触发词</value></data>
+  <data name="ModelParameters" xml:space="preserve"><value>模型参数</value></data>
+  <data name="PolishHint" xml:space="preserve"><value>开启后，普通听写优先使用润色角色</value></data>
+  <data name="TestModel" xml:space="preserve"><value>测试此模型</value></data>
+  <data name="ChooseModel" xml:space="preserve"><value>请选择服务并填写模型名称</value></data>
+  <data name="RoleNameAndPrompt" xml:space="preserve"><value>请填写角色名称和提示词</value></data>
+  <data name="AnthropicRange" xml:space="preserve"><value>Anthropic 温度范围为 0 至 1</value></data>
+  <data name="EnabledRoleModel" xml:space="preserve"><value>请为启用的角色选择模型服务并填写模型名称</value></data>
+  <data name="ChooseTrigger" xml:space="preserve"><value>请设置快捷键或句首触发词</value></data>
+  <data name="PositiveTokens" xml:space="preserve"><value>最大输出令牌数必须是正整数</value></data>
+  <data name="Testing" xml:space="preserve"><value>正在测试模型</value></data>
+  <data name="Connected" xml:space="preserve"><value>模型连接成功</value></data>
+  <data name="Timeout" xml:space="preserve"><value>模型服务请求超时</value></data>
+  <data name="ConnectionFailed" xml:space="preserve"><value>无法连接模型服务</value></data>
+  <data name="CredentialsReadFailed" xml:space="preserve"><value>无法读取模型服务凭据</value></data>
+  <data name="Terms" xml:space="preserve"><value>热词</value></data>
+  <data name="AddTerm" xml:space="preserve"><value>添加热词</value></data>
+  <data name="EditTerm" xml:space="preserve"><value>编辑热词</value></data>
+  <data name="DeleteTerm" xml:space="preserve"><value>删除热词</value></data>
+  <data name="VocabularyIntro" xml:space="preserve"><value>添加常用姓名、缩写或专有名词，也可以纠正常见的识别结果</value></data>
+  <data name="PreferredSpelling" xml:space="preserve"><value>正确写法</value></data>
+  <data name="MisrecognizedAs" xml:space="preserve"><value>常见误识别（可选）</value></data>
+  <data name="EnterSpelling" xml:space="preserve"><value>请填写正确写法</value></data>
+  <data name="DuplicateCorrection" xml:space="preserve"><value>这条误识别已有纠正规则</value></data>
+  <data name="DuplicateTerm" xml:space="preserve"><value>此热词已存在</value></data>
+  <data name="InteractionMode" xml:space="preserve"><value>交互模式</value></data>
+  <data name="RecordKeys" xml:space="preserve"><value>录入按键</value></data>
+  <data name="Chord" xml:space="preserve"><value>按键组合</value></data>
+  <data name="Clear" xml:space="preserve"><value>清除</value></data>
+  <data name="PressAndRelease" xml:space="preserve"><value>按住组合，再松开</value></data>
+  <data name="SideButtonHint" xml:space="preserve"><value>先按住键盘键，再按鼠标侧键，避免提前触发鼠标导航</value></data>
+  <data name="PrintableHint" xml:space="preserve"><value>先按下的字符键可能输入到原应用</value></data>
+  <data name="RestoredModel" xml:space="preserve"><value>已恢复默认语音模型设置</value></data>
+  <data name="ShortcutsRecovered" xml:space="preserve"><value>全局快捷键已恢复</value></data>
+  <data name="ShortcutsUnavailable" xml:space="preserve"><value>全局快捷键暂不可用，正在重试。仍可在听写页开始录音</value></data>
+  <data name="SettingsLoad" xml:space="preserve"><value>无法加载设置：{0}</value></data>
+  <data name="StatisticsLoad" xml:space="preserve"><value>无法加载听写统计：{0}</value></data>
+  <data name="RegistrationFailed" xml:space="preserve"><value>无法注册 {0}。{1}</value></data>
+  <data name="SpokenTrigger" xml:space="preserve"><value>触发词 · {0}</value></data>
+  <data name="DeleteNamed" xml:space="preserve"><value>删除「{0}」？</value></data>
+  <data name="ReplaceTerm" xml:space="preserve"><value>将「{0}」替换为此词</value></data>
+  <data name="ProviderInUse" xml:space="preserve"><value>请先为这些角色更换或清除服务：{0}</value></data>
+  <data name="DeleteProviderAndKey" xml:space="preserve"><value>删除「{0}」及其 API 密钥？</value></data>
+  <data name="ListSeparator" xml:space="preserve"><value>、</value></data>
+</root>

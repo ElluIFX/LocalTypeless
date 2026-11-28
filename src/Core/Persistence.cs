@@ -14,6 +14,33 @@ public sealed class SettingsStore(string directory)
 
     public AppSettings Load() => JsonFile.Read<AppSettings>(_path) ?? new AppSettings();
 
+    public void InitializeFrom(string previousDirectory)
+    {
+        if (File.Exists(_path)) return;
+        Directory.CreateDirectory(directory);
+        var oldCredentials = Path.Combine(previousDirectory, "credentials");
+        if (Directory.Exists(oldCredentials))
+        {
+            foreach (var file in Directory.EnumerateFiles(oldCredentials, "*.dat"))
+            {
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out _))
+                    Import(file, Path.Combine(directory, "credentials", Path.GetFileName(file)));
+            }
+        }
+        Import(Path.Combine(previousDirectory, "statistics.json"), Path.Combine(directory, "statistics.json"));
+        // Install settings last so an interrupted import can resume on the next start.
+        if (File.Exists(Path.Combine(previousDirectory, "settings.json")))
+            Import(Path.Combine(previousDirectory, "settings.json"), _path);
+        else
+            Save(new AppSettings());
+    }
+
+    private static void Import(string source, string destination)
+    {
+        if (File.Exists(source) && !File.Exists(destination))
+            JsonFile.WriteBytes(destination, File.ReadAllBytes(source));
+    }
+
     public void Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -24,15 +51,17 @@ public sealed class SettingsStore(string directory)
     public static void Validate(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        if (settings.HoldThresholdMilliseconds is < 100 or > 1000)
+            throw new ArgumentOutOfRangeException(nameof(settings), L10n.Get("Core.HoldThresholdRange"));
         if (settings.Roles.Select(role => role.Id).Distinct().Count() != settings.Roles.Count ||
             settings.Providers.Select(provider => provider.Id).Distinct().Count() != settings.Providers.Count)
         {
-            throw new ArgumentException("角色或服务的标识重复");
+            throw new ArgumentException(L10n.Get("Core.DuplicateIdentifier"));
         }
 
         var activeRoles = settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom).ToArray();
         var shortcuts = activeRoles.Where(role => role.Shortcut is not null).Select(role => (role.Name, Key: role.Shortcut!))
-            .Prepend((Name: "听写", Key: settings.Shortcut)).ToArray();
+            .Prepend((Name: L10n.Get("Core.DictationRole"), Key: settings.Shortcut)).ToArray();
         for (int first = 0; first < shortcuts.Length; first++)
         {
             for (int second = first + 1; second < shortcuts.Length; second++)
@@ -41,7 +70,7 @@ public sealed class SettingsStore(string directory)
                 var right = shortcuts[second];
                 if (left.Key.HasSameChord(right.Key) || left.Key.IsChordPrefixOf(right.Key) || right.Key.IsChordPrefixOf(left.Key))
                 {
-                    throw new ArgumentException($"「{left.Name}」的快捷键 {left.Key} 与「{right.Name}」的 {right.Key} 冲突");
+                    throw new ArgumentException(L10n.Get("Core.ShortcutCollision", left.Name, left.Key, right.Name, right.Key));
                 }
             }
         }
@@ -50,13 +79,13 @@ public sealed class SettingsStore(string directory)
             .Select(role => (role.Name, Prefix: RoleRouter.NormalizePrefix(role.TriggerPrefix))).ToArray();
         foreach (var (name, prefix) in prefixes)
         {
-            if (prefix.Length == 0) throw new ArgumentException($"请为「{name}」输入有效的句首触发词");
+            if (prefix.Length == 0) throw new ArgumentException(L10n.Get("Core.InvalidRolePrefix", name));
         }
 
         var duplicate = prefixes.GroupBy(item => item.Prefix, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)
         {
-            throw new ArgumentException($"角色触发词「{duplicate.Key}」重复：{string.Join("、", duplicate.Select(item => item.Name))}");
+            throw new ArgumentException(L10n.Get("Core.DuplicateRolePrefix", duplicate.Key, string.Join(L10n.Get("Core.ListSeparator"), duplicate.Select(item => item.Name))));
         }
 
         foreach (ProviderSettings provider in settings.Providers)
@@ -69,7 +98,7 @@ public sealed class SettingsStore(string directory)
             if (role.MaxOutputTokens is <= 0 || role.Temperature is double temperature &&
                 (!double.IsFinite(temperature) || temperature < 0 || temperature > 2))
             {
-                throw new ArgumentException("模型参数超出范围");
+                throw new ArgumentException(L10n.Get("Core.InvalidModelParameters"));
             }
         }
     }

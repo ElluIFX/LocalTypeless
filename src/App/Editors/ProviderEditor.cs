@@ -11,30 +11,30 @@ public sealed partial class MainWindow
 
     private FrameworkElement ProviderRow(ProviderSettings provider) => EditorCard(EditorRow(provider.Name,
         $"{ProtocolLabel(provider.Protocol)} · {provider.BaseUrl}",
-        EditorAction("编辑", () => EditProviderAsync(provider)),
-        EditorAction("删除", () => DeleteProviderAsync(provider))));
+        EditorAction(L10n.Get("Editor.Edit"), () => EditProviderAsync(provider)),
+        EditorAction(L10n.Get("Editor.Delete"), () => DeleteProviderAsync(provider))));
 
-    private static string ProtocolLabel(ProviderProtocol protocol) => protocol == ProviderProtocol.Anthropic ? "Anthropic 兼容" : "OpenAI 兼容";
+    private static string ProtocolLabel(ProviderProtocol protocol) => protocol == ProviderProtocol.Anthropic ? L10n.Get("Editor.AnthropicCompatible") : L10n.Get("Editor.OpenAICompatible");
 
     private async Task EditProviderAsync(ProviderSettings? existing)
     {
         var current = existing ?? new ProviderSettings();
         var notice = new InfoBar { IsClosable = true };
-        var name = new TextBox { Header = "服务名称", Text = current.Name };
-        var protocol = new ComboBox { Header = "API 类型", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var name = new TextBox { Header = L10n.Get("Editor.ProviderName"), Text = current.Name };
+        var protocol = new ComboBox { Header = L10n.Get("Editor.ApiType"), HorizontalAlignment = HorizontalAlignment.Stretch };
         protocol.Items.Add(ProtocolLabel(ProviderProtocol.OpenAI));
         protocol.Items.Add(ProtocolLabel(ProviderProtocol.Anthropic));
         protocol.SelectedIndex = current.Protocol == ProviderProtocol.Anthropic ? 1 : 0;
-        var baseUrl = new TextBox { Header = "API 基础地址", Text = current.BaseUrl, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
+        var baseUrl = new TextBox { Header = L10n.Get("Editor.BaseAddress"), Text = current.BaseUrl, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
         bool hasKey = false;
         if (existing is not null)
         {
             try { hasKey = Store.Credentials.Get(current.Id) is not null; }
-            catch (Exception) { EditorNotice(notice, "无法读取已保存的 API 密钥，请重新输入"); }
+            catch (Exception) { EditorNotice(notice, L10n.Get("Editor.UnreadableKey")); }
         }
 
-        var password = new PasswordBox { Header = "API 密钥", PlaceholderText = hasKey ? "已保存，输入以替换" : "可选" };
-        var removeKey = new CheckBox { Content = "清除已保存的密钥", Visibility = hasKey ? Visibility.Visible : Visibility.Collapsed };
+        var password = new PasswordBox { Header = L10n.Get("Editor.ApiKey"), PlaceholderText = hasKey ? L10n.Get("Editor.ReplaceKey") : L10n.Get("Editor.Optional") };
+        var removeKey = new CheckBox { Content = L10n.Get("Editor.ClearKey"), Visibility = hasKey ? Visibility.Visible : Visibility.Collapsed };
         removeKey.Checked += (_, _) => password.IsEnabled = false;
         removeKey.Unchecked += (_, _) => password.IsEnabled = true;
         protocol.SelectionChanged += (_, _) =>
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         };
 
         var form = new StackPanel { Spacing = 12, Children = { notice, name, protocol, baseUrl, password, removeKey } };
-        var dialog = EditorDialog(existing is null ? "添加模型服务" : "编辑模型服务", form);
+        var dialog = EditorDialog(existing is null ? L10n.Get("Editor.AddProvider") : L10n.Get("Editor.EditProvider"), form);
         EditorSave(dialog, notice, () =>
         {
             var candidate = current with
@@ -52,7 +52,7 @@ public sealed partial class MainWindow
                 Name = name.Text.Trim(), Protocol = protocol.SelectedIndex == 1 ? ProviderProtocol.Anthropic : ProviderProtocol.OpenAI,
                 BaseUrl = baseUrl.Text.Trim().TrimEnd('/')
             };
-            if (candidate.Name.Length == 0) throw new ArgumentException("请填写服务名称");
+            if (candidate.Name.Length == 0) throw new ArgumentException(L10n.Get("Editor.EnterProviderName"));
             ProviderClient.GetEndpoint(candidate);
 
             var services = Settings.Providers.ToList();
@@ -91,11 +91,11 @@ public sealed partial class MainWindow
         var roles = Settings.Roles.Where(role => role.ProviderId == provider.Id).Select(role => role.Name).ToArray();
         if (roles.Length > 0)
         {
-            Inform($"请先为这些角色更换或清除服务：{string.Join("、", roles)}", InfoBarSeverity.Warning);
+            Inform(L10n.Get("Editor.ProviderInUse", string.Join(L10n.Get("Editor.ListSeparator"), roles)), InfoBarSeverity.Warning);
             return;
         }
 
-        if (!await ConfirmAsync("删除模型服务", $"删除「{provider.Name}」及其 API 密钥？", "删除")) return;
+        if (!await ConfirmAsync(L10n.Get("Editor.DeleteProvider"), L10n.Get("Editor.DeleteProviderAndKey", provider.Name), L10n.Get("Editor.Delete"))) return;
         try
         {
             string? previousKey = Store.Credentials.Get(provider.Id);

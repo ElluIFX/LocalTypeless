@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
@@ -17,10 +16,14 @@ public sealed class NativeHotkeys : IDisposable
     private readonly bool[] _observed = new bool[256];
     private readonly bool[] _down = new bool[256];
     private readonly bool[] _consumed = new bool[256];
-    private readonly bool[] _capturedMouse = new bool[2];
+    private readonly bool[] _capturedMouse = new bool[7];
+    private readonly bool[] _capturedKeyboard = new bool[256];
     private readonly object _gate = new();
     private readonly Thread _thread;
     private readonly uint _threadId;
+    private readonly ManualResetEventSlim _stop = new();
+    private readonly WindowSubclass _subclass;
+    private const uint Reinstall = 0x8001;
     private bool _disposed;
     private bool _suspended;
     private uint _suspensionVersion;
@@ -36,10 +39,21 @@ public sealed class NativeHotkeys : IDisposable
         _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "OpenTypeless shortcuts" };
         _thread.Start();
         _threadId = ready.Task.GetAwaiter().GetResult();
+        _subclass = new WindowSubclass(hwnd, (message, wParam, _) =>
+        {
+            if ((message == 0x0218 && wParam == 18) || (message == 0x02B1 && wParam == 8))
+                PostThreadMessage(_threadId, Reinstall, 0, 0);
+            return null;
+        });
+        if (!WTSRegisterSessionNotification(hwnd, 0))
+            DiagnosticLog.Write("shortcuts.session-notification", Marshal.GetLastWin32Error().ToString());
     }
 
     public event Action<int, bool, long>? Edge;
     public event Action<uint, bool>? CaptureMouseEdge;
+    public event Action<uint, bool>? CaptureKeyboardEdge;
+    public event Action<bool>? AvailabilityChanged;
+    public event Action? InputReset;
 
     public bool IsSuspended
     {
@@ -67,7 +81,7 @@ public sealed class NativeHotkeys : IDisposable
         const uint modifierMask = 0xFu;
         if ((shortcut.Modifiers & ~modifierMask) != 0 || shortcut.Keys.Any(key => key is 0 or > 254))
         {
-            error = "此组合包含无效按键";
+            error = L10n.Get("Desktop.InvalidShortcutKey");
             return false;
         }
 
@@ -79,7 +93,7 @@ public sealed class NativeHotkeys : IDisposable
 
         if (keys.Count == 0 || keys.Contains(Escape))
         {
-            error = "请选择有效组合，Esc 专用于取消听写";
+            error = L10n.Get("Desktop.ShortcutEscapeReserved");
             return false;
         }
 
@@ -90,7 +104,7 @@ public sealed class NativeHotkeys : IDisposable
             {
                 if (otherId == id) continue;
                 if (!other.Keys.IsSubsetOf(keys) && !keys.IsSubsetOf(other.Keys)) continue;
-                error = "此组合与已设置的快捷键重叠";
+                error = L10n.Get("Desktop.ShortcutOverlaps");
                 return false;
             }
 
@@ -131,7 +145,12 @@ public sealed class NativeHotkeys : IDisposable
             _disposed = true;
             _bindings.Clear();
         }
-        if (PostThreadMessage(_threadId, 0x0012, 0, 0)) _thread.Join();
+        WTSUnRegisterSessionNotification(_window);
+        _subclass.Dispose();
+        _stop.Set();
+        PostThreadMessage(_threadId, 0x0012, 0, 0);
+        _thread.Join();
+        _stop.Dispose();
     }
 
     private void UpdateObservedKeys()
@@ -150,30 +169,72 @@ public sealed class NativeHotkeys : IDisposable
     {
         PeekMessage(out _, 0, 0, 0, 0); // Create a thread message queue before publishing its ID.
         var module = GetModuleHandle(null);
-        var keyboard = SetWindowsHookEx(13, _keyboardProc, module, 0);
-        if (keyboard == 0)
+        ready.SetResult(GetCurrentThreadId());
+        var unavailable = false;
+        while (!_stop.IsSet)
         {
-            ready.SetException(new Win32Exception(Marshal.GetLastWin32Error()));
-            return;
-        }
-
-        nint mouse = 0;
-        try
-        {
-            mouse = SetWindowsHookEx(14, _mouseProc, module, 0);
-            if (mouse == 0)
+            var keyboard = SetWindowsHookEx(13, _keyboardProc, module, 0);
+            var mouse = keyboard == 0 ? 0 : SetWindowsHookEx(14, _mouseProc, module, 0);
+            var error = Marshal.GetLastWin32Error();
+            try
             {
-                ready.SetException(new Win32Exception(Marshal.GetLastWin32Error()));
-                return;
+                if (mouse != 0)
+                {
+                    if (unavailable)
+                    {
+                        DiagnosticLog.Write("shortcuts.install", "recovered");
+                        _dispatcher.TryEnqueue(() => AvailabilityChanged?.Invoke(true));
+                        unavailable = false;
+                    }
+                    int result;
+                    Message message;
+                    do
+                    {
+                        result = GetMessage(out message, 0, 0, 0);
+                    } while (result > 0 && message.Id != Reinstall);
+                    if (result == 0) return;
+                    error = Marshal.GetLastWin32Error();
+                    ResetInputs();
+                    if (result > 0)
+                    {
+                        DiagnosticLog.Write("shortcuts.resume", "reinstall");
+                        continue;
+                    }
+                }
+                if (!unavailable)
+                {
+                    DiagnosticLog.Write("shortcuts.install", $"Win32 {error}");
+                    _dispatcher.TryEnqueue(() => AvailabilityChanged?.Invoke(false));
+                    unavailable = true;
+                }
             }
-            ready.SetResult(GetCurrentThreadId());
-            while (GetMessage(out _, 0, 0, 0) > 0) { }
+            finally
+            {
+                if (mouse != 0) UnhookWindowsHookEx(mouse);
+                if (keyboard != 0) UnhookWindowsHookEx(keyboard);
+            }
+            _stop.Wait(TimeSpan.FromSeconds(3));
         }
-        finally
+    }
+
+    private void ResetInputs()
+    {
+        lock (_gate)
         {
-            if (mouse != 0) UnhookWindowsHookEx(mouse);
-            UnhookWindowsHookEx(keyboard);
+            _suspensionVersion++;
+            Array.Clear(_observed);
+            Array.Clear(_down);
+            Array.Clear(_consumed);
+            Array.Clear(_capturedMouse);
+            Array.Clear(_capturedKeyboard);
+            UpdateObservedKeys();
+            foreach (var binding in _bindings.Values)
+            {
+                binding.Active = false;
+                binding.Blocked = binding.Keys.All(IsDown);
+            }
         }
+        _dispatcher.TryEnqueue(() => InputReset?.Invoke());
     }
 
     private nint HandleKeyboard(int code, nuint message, nint data)
@@ -191,8 +252,10 @@ public sealed class NativeHotkeys : IDisposable
                     0x12 => (flags & 1) != 0 ? (byte)0xA5 : (byte)0xA4,
                     _ => (byte)key
                 };
+                var isDown = message is 0x0100 or 0x0104;
                 lock (_gate)
-                    if (!_disposed && Process(physical, message is 0x0100 or 0x0104)) return 1;
+                    if (!_disposed && (CaptureButton(physical, isDown, _capturedKeyboard, CaptureKeyboardEdge) ||
+                        Process(physical, isDown))) return 1;
             }
         }
 
@@ -214,7 +277,7 @@ public sealed class NativeHotkeys : IDisposable
             var isDown = message is 0x0201 or 0x0204 or 0x0207 or 0x020B;
             lock (_gate)
             {
-                if (!_disposed && (key is 5 or 6 && CaptureSideButton(key, isDown) ||
+                if (!_disposed && (CaptureButton(key, isDown, _capturedMouse, CaptureMouseEdge) ||
                     (flags & 1) == 0 && Process(key, isDown))) return 1;
             }
         }
@@ -222,22 +285,21 @@ public sealed class NativeHotkeys : IDisposable
         return CallNextHookEx(0, code, message, data);
     }
 
-    private bool CaptureSideButton(byte key, bool isDown)
+    private bool CaptureButton(byte key, bool isDown, bool[] capturedButtons, Action<uint, bool>? capture)
     {
-        var index = key - 5;
-        var captured = _capturedMouse[index];
-        if (!isDown) _capturedMouse[index] = false;
-        var capturing = _suspended && GetForegroundWindow() == _window && CaptureMouseEdge is not null;
+        var captured = capturedButtons[key];
+        if (!isDown) capturedButtons[key] = false;
+        var capturing = _suspended && capture is not null && GetForegroundWindow() == _window;
         if (capturing && captured != isDown)
         {
-            _capturedMouse[index] = isDown;
+            capturedButtons[key] = isDown;
             if (_observed[key]) _down[key] = isDown;
             var version = _suspensionVersion;
             _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
             {
                 lock (_gate)
                     if (_disposed || !_suspended || version != _suspensionVersion || GetForegroundWindow() != _window) return;
-                CaptureMouseEdge?.Invoke(key, isDown);
+                capture?.Invoke(key, isDown);
             });
         }
         else if (!isDown && captured && _observed[key]) _down[key] = false;
@@ -341,6 +403,8 @@ public sealed class NativeHotkeys : IDisposable
     [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nuint message, nint data);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("wtsapi32.dll", SetLastError = true)] private static extern bool WTSRegisterSessionNotification(nint window, uint flags);
+    [DllImport("wtsapi32.dll")] private static extern bool WTSUnRegisterSessionNotification(nint window);
     [DllImport("user32.dll", EntryPoint = "GetMessageW")] private static extern int GetMessage(out Message message, nint hwnd, uint min, uint max);
     [DllImport("user32.dll", EntryPoint = "PeekMessageW")] private static extern bool PeekMessage(out Message message, nint hwnd, uint min, uint max, uint remove);
     [DllImport("user32.dll", EntryPoint = "PostThreadMessageW")] private static extern bool PostThreadMessage(uint id, uint message, nuint wParam, nint lParam);

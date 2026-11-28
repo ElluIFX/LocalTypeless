@@ -12,7 +12,7 @@ internal sealed class ShortcutField : StackPanel
 {
     internal static event Action<ShortcutField?>? CaptureChanged;
     private readonly Button _key = new();
-    private readonly ComboBox _mode = new() { Header = "交互模式", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _mode = new() { Header = L10n.Get("Editor.InteractionMode"), HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly HashSet<uint> _keys = [];
     private uint _modifiers;
@@ -37,7 +37,7 @@ internal sealed class ShortcutField : StackPanel
                 TriggerMode.Hybrid => 2,
                 _ => 1
             };
-            _key.Content = value?.ToString() ?? "录入按键";
+            _key.Content = value?.ToString() ?? L10n.Get("Editor.RecordKeys");
             UpdateHint();
         }
     }
@@ -45,16 +45,16 @@ internal sealed class ShortcutField : StackPanel
     internal ShortcutField(Hotkey? current)
     {
         Spacing = 6;
-        Children.Add(new TextBlock { Text = "按键组合" });
+        Children.Add(new TextBlock { Text = L10n.Get("Editor.Chord") });
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(_key);
         Children.Add(row);
-        var clear = new Button { Content = "清除" };
+        var clear = new Button { Content = L10n.Get("Editor.Clear") };
         clear.Click += (_, _) => { EndCapture(); Value = null; };
         row.Children.Add(clear);
-        _mode.Items.Add("长按说话");
-        _mode.Items.Add("点击切换");
-        _mode.Items.Add("两者均可");
+        _mode.Items.Add(L10n.Get("Editor.Hold"));
+        _mode.Items.Add(L10n.Get("Editor.Toggle"));
+        _mode.Items.Add(L10n.Get("Editor.Hybrid"));
         Children.Add(_mode);
         Children.Add(_hint);
         Value = current;
@@ -83,7 +83,7 @@ internal sealed class ShortcutField : StackPanel
         _keys.Clear();
         _modifiers = 0;
         CaptureChanged?.Invoke(this);
-        _key.Content = "按住组合，再松开";
+        _key.Content = L10n.Get("Editor.PressAndRelease");
         _hint.Visibility = Visibility.Collapsed;
         _key.Focus(FocusState.Programmatic);
     }
@@ -119,6 +119,27 @@ internal sealed class ShortcutField : StackPanel
         }
     }
 
+    internal void CaptureKeyboardEdge(uint key, bool down)
+    {
+        if (!_capturing) return;
+        if (key == (uint)VirtualKey.Escape) { EndCapture(); return; }
+        var modifier = key switch
+        {
+            0x10 or 0xA0 or 0xA1 => 4u,
+            0x11 or 0xA2 or 0xA3 => 2u,
+            0x12 or 0xA4 or 0xA5 => 1u,
+            0x5B or 0x5C => 8u,
+            _ => 0u
+        };
+        if (down)
+        {
+            _modifiers |= modifier;
+            if (modifier == 0) _keys.Add(key);
+            ShowChord();
+        }
+        else if (_keys.Count > 0 || _modifiers != 0) FinishCapture();
+    }
+
     private void ShowChord() => _key.Content = new Hotkey(_modifiers, _keys.ToList()).ToString();
     private void FinishCapture()
     {
@@ -130,7 +151,7 @@ internal sealed class ShortcutField : StackPanel
     {
         if (!_capturing) return;
         _capturing = false;
-        _key.Content = _value?.ToString() ?? "录入按键";
+        _key.Content = _value?.ToString() ?? L10n.Get("Editor.RecordKeys");
         UpdateHint();
         CaptureChanged?.Invoke(null);
     }
@@ -146,9 +167,9 @@ internal sealed class ShortcutField : StackPanel
         var keys = binding.Keys;
         var hints = new List<string>();
         if (keys.Any(IsSideButton) && (binding.Modifiers != 0 || keys.Any(key => !IsSideButton(key))))
-            hints.Add("先按住键盘键，再按鼠标侧键，避免提前触发鼠标导航");
+            hints.Add(L10n.Get("Editor.SideButtonHint"));
         if (keys.Count > 1 && binding.Modifiers == 0 && keys.Any(IsPrintableKey))
-            hints.Add("先按下的字符键可能输入到原应用");
+            hints.Add(L10n.Get("Editor.PrintableHint"));
         _hint.Text = string.Join("\n", hints);
         _hint.Visibility = hints.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using OpenTypeless.Core;
+using System.Text.Json;
 
 namespace OpenTypeless;
 
@@ -8,7 +10,32 @@ public partial class App : Application
     private EventWaitHandle? _activate;
     private RegisteredWaitHandle? _activationWait;
 
-    public App() => InitializeComponent();
+    public App()
+    {
+        var directory = AppContext.GetData("OpenTypeless.DataDirectory") as string ??
+            Path.Combine(PortableResources.DirectoryPath, "Config");
+        string? preference = null;
+        try
+        {
+            var settingsPath = Path.Combine(directory, "settings.json");
+            if (File.Exists(settingsPath))
+            {
+                using var stream = File.OpenRead(settingsPath);
+                using var settings = JsonDocument.Parse(stream);
+                if (settings.RootElement.ValueKind == JsonValueKind.Object &&
+                    settings.RootElement.TryGetProperty(nameof(AppSettings.InterfaceLanguage), out var value) &&
+                    value.ValueKind == JsonValueKind.String) preference = value.GetString();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Desktop.DiagnosticLog.Failure("settings.language", ex);
+        }
+        var language = L10n.ResolveLanguage(preference, Windows.System.UserProfile.GlobalizationPreferences.Languages);
+        L10n.Apply(language);
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+        InitializeComponent();
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {

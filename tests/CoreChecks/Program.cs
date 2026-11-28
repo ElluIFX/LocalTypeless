@@ -61,6 +61,10 @@ Require(quickHybrid.ShouldFinish(true, TimeSpan.FromMilliseconds(800)), "Quick h
 var longHybrid = new RecordingGesture(TriggerMode.Hybrid);
 Require(!longHybrid.ShouldFinish(true, TimeSpan.FromMilliseconds(350)), "Hybrid reaches threshold while still recording");
 Require(longHybrid.ShouldFinish(false, TimeSpan.FromMilliseconds(350)), "Hybrid finishes on release at threshold");
+var configuredHybrid = new RecordingGesture(TriggerMode.Hybrid, 600);
+Require(!configuredHybrid.ShouldFinish(false, TimeSpan.FromMilliseconds(599)), "Hybrid uses the configured threshold");
+Require(new RecordingGesture(TriggerMode.Hybrid, 600).ShouldFinish(false, TimeSpan.FromMilliseconds(600)),
+    "Hybrid finishes at the configured threshold");
 Require(RoleRouter.GetPotentialContext(settings) == RoleContext.Selection, "Prefix role context availability");
 Require(RoleRouter.Resolve(settings, "翻译一下，凯瑟", shortRole.Id).Role?.Id == shortRole.Id, "Explicit shortcut priority");
 RoleRoute route = RoleRouter.Resolve(settings, "，翻译一下，凯瑟 boxing box");
@@ -116,6 +120,18 @@ Guid sessionId = Guid.NewGuid();
 var count = stats.Record(sessionId, "语音 isn't 123", TimeSpan.FromSeconds(5));
 Require(count == new DictationStatistics(1, 4, TimeSpan.FromSeconds(5)), "Aggregate counting");
 Require(new StatisticsStore(directory).Record(sessionId, "retry", TimeSpan.FromSeconds(10)) == count, "Persisted deduplication");
+using var installation = new TestDirectory();
+var portableDirectory = Path.Combine(installation.Path, "Resources", "Config");
+var portableStore = new SettingsStore(portableDirectory);
+portableStore.InitializeFrom(directory);
+Require(portableStore.Load().Shortcut == onlyModifiers && new StatisticsStore(portableDirectory).Load() == count,
+    "Portable configuration imports settings and statistics");
+Require(portableStore.Credentials.Get(openAi.Id) == store.Credentials.Get(openAi.Id), "Portable credentials decrypt for the same user");
+portableStore.Save(initial);
+portableStore.Credentials.Delete(openAi.Id);
+portableStore.InitializeFrom(directory);
+Require(portableStore.Load().Shortcut == initial.Shortcut && portableStore.Credentials.Get(openAi.Id) is null,
+    "Later starts preserve portable edits and deleted credentials");
 store.Credentials.Delete(openAi.Id);
 Require(store.Credentials.Get(openAi.Id) is null, "Credential removal");
 Console.WriteLine("Core checks passed.");
