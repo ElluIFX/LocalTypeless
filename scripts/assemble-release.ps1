@@ -56,6 +56,16 @@ function Copy-AdditionalModels([string] $source, [string] $destination) {
         }
     }
 }
+function Move-ReleaseDirectory([string] $source, [string] $destination) {
+    for ($attempt = 0; $attempt -lt 12; $attempt++) {
+        try { [IO.Directory]::Move($source, $destination); return }
+        catch {
+            if ($attempt -eq 11 -or $_.Exception.GetBaseException() -isnot [IO.IOException] -and
+                $_.Exception.GetBaseException() -isnot [UnauthorizedAccessException]) { throw }
+            Start-Sleep -Milliseconds 750
+        }
+    }
+}
 if (!$FFmpegPath) {
     $FFmpegPath = @("$projectRoot/artifacts/media-build/ffmpeg.exe", "$projectRoot/artifacts/ffmpeg-win-x64/ffmpeg.exe", "$output/Resources/FFmpeg/ffmpeg.exe", "$installedResources/FFmpeg/ffmpeg.exe") |
         Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
@@ -103,27 +113,29 @@ try {
     & "$PSScriptRoot/build-speech-runtime.ps1" -CapsWriterPath $CapsWriterPath -OutputPath "$resources/SpeechRuntime" | Out-Host
     $models = New-Item -Path "$resources/Models" -ItemType Directory
     Copy-BundledModels $models.FullName
-    [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$work/package.zip", [IO.Compression.CompressionLevel]::Fastest, $false)
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$work/package.zip", [IO.Compression.CompressionLevel]::Optimal, $false)
 
     # Only the local installation inherits personal settings and additional models.
     if (Test-Path -LiteralPath "$output/Resources/Config") {
         Copy-Item -LiteralPath "$output/Resources/Config" -Destination $resources -Recurse
-    }
+    } else { $null = New-Item -ItemType Directory -Path "$resources/Config" }
     Copy-AdditionalModels "$output/Resources/Models" $models.FullName
-    if (Test-Path -LiteralPath $output) { [IO.Directory]::Move($output, $previous) }
+    if (Test-Path -LiteralPath $output) { Move-ReleaseDirectory $output $previous }
     try {
-        [IO.Directory]::Move($stage, $output)
+        Move-ReleaseDirectory $stage $output
         [IO.File]::Move("$work/package.zip", $archive, $true)
     } catch {
-        if (!(Test-Path -LiteralPath $stage)) { [IO.Directory]::Move($output, $stage) }
-        if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $output) }
+        if (!(Test-Path -LiteralPath $stage)) { Move-ReleaseDirectory $output $stage }
+        if (Test-Path -LiteralPath $previous) { Move-ReleaseDirectory $previous $output }
         throw
     }
     Write-Output (Join-Path $output 'OpenTypeless.exe'), $archive
 } finally {
     # A failed rollback leaves the previous installation available for recovery.
     $owned = Get-Item -LiteralPath $work
-    if ($owned.Parent.FullName -eq $parent -and !$owned.LinkType -and
+    if (Test-Path -LiteralPath "$work/package.zip") {
+        Write-Warning "Completed package retained for recovery in $work"
+    } elseif ($owned.Parent.FullName -eq $parent -and !$owned.LinkType -and
         (!(Test-Path -LiteralPath $previous) -or ((Test-Path -LiteralPath $output) -and !(Test-Path -LiteralPath "$work/package.zip")))) {
         Remove-Item -LiteralPath $owned.FullName -Recurse -Force
     }

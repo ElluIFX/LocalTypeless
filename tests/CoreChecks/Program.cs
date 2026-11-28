@@ -2,6 +2,14 @@ using System.Net;
 using System.Text.Json;
 using OpenTypeless.Core;
 
+Require(L10n.ResolveLanguage("system", ["fr-FR", "zh-Hans-SG", "en-GB"]) == "zh-CN" &&
+    L10n.ResolveLanguage("en-US", ["zh-CN"]) == "en-US" &&
+    L10n.ResolveLanguage(null, ["fr-FR"]) == "en-US", "UI preference and supported language fallback");
+L10n.Apply("zh-CN");
+Require(L10n.Get("Editor.Save") == "保存", "Chinese satellite is available");
+L10n.Apply("en-US");
+Require(L10n.Get("Editor.Save") == "Save", "English resources are available");
+
 using var temporary = new TestDirectory();
 string directory = temporary.Path;
 var store = new SettingsStore(directory);

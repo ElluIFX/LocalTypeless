@@ -1,3 +1,10 @@
+Qwen3-ASR-1.7B and Qwen3-ForcedAligner-0.6B
+Original model cards and license declarations:
+https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
+ONNX and GGUF distributions:
+https://github.com/HaujetZhao/CapsWriter-Offline/releases/tag/models
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/

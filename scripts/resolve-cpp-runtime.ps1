@@ -11,7 +11,4 @@ if (!$Directory) {
 if (!$Directory -or !(Test-Path -LiteralPath "$Directory/vcruntime140.dll")) {
     throw 'Specify CppRuntimeDirectory with the x64 MSVC redistributable CRT directory.'
 }
-$openMp = Get-Item -Path "$(Split-Path $Directory)/Microsoft.VC*.OpenMP/vcomp140.dll" | Select-Object -First 1
-if (!$openMp) { throw 'The matching x64 MSVC OpenMP redistributable is required.' }
 (Get-ChildItem -LiteralPath $Directory -File -Filter '*.dll').FullName
-$openMp.FullName
