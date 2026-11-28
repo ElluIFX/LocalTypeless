@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)] [string] $FixturesDirectory,
     [Parameter(Mandatory)] [string] $AdditionalModelsDirectory,
     [string] $UiCheck = (Join-Path (Split-Path $PSScriptRoot) 'tests/DesktopChecks/verify-release-ui.ps1'),
-    [string] $EvidenceDirectory,
+    [string] $SubtitleCheck = (Join-Path (Split-Path $PSScriptRoot) 'tests/DesktopChecks/verify-subtitles.ps1'),
+    [Parameter(Mandatory)] [string] $EvidenceDirectory,
     [string] $ExpectedText
 )
 
@@ -66,6 +67,8 @@ $env:OPENTYPELESS_TEST_EXPECT_TEXT = $ExpectedText
 & "$resources/FFmpeg/ffmpeg.exe" -hide_banner -nostdin -v error -i "$FixturesDirectory/spoken-fixture.mp4" -t 18 -ac 1 -ar 16000 -f f32le $env:OPENTYPELESS_TEST_PCM
 if ($LASTEXITCODE) { throw 'Cannot decode the input for the dictation check.' }
 $speech = Join-Path $ChecksDirectory 'Speech/SpeechChecks.exe'
+& $speech --model-import $AdditionalModelsDirectory
+if ($LASTEXITCODE) { throw 'Model import and cancellation checks failed.' }
 & $speech "$FixturesDirectory/delayed.mp4" "$FixturesDirectory/spoken-fixture.mp4" --media-errors "$FixturesDirectory/invalid.mp4" "$FixturesDirectory/no-audio.mp4" 2.9
 if ($LASTEXITCODE) { throw 'Bundled Qwen, alignment or cancellation checks failed.' }
 & $speech "$FixturesDirectory/delayed.mp4" "$FixturesDirectory/spoken-fixture.mp4" --cpu
@@ -84,6 +87,10 @@ try {
     $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = $bundleDirectory
     & $UiCheck -Executable $executable.FullName -EvidenceDirectory $EvidenceDirectory
     if (!$?) { throw 'Release UI checks failed.' }
+    $subtitleOptions = @{}
+    if ($ExpectedText) { $subtitleOptions.ExpectedText = $ExpectedText }
+    & $SubtitleCheck -Executable $executable.FullName -MediaFile "$FixturesDirectory/spoken-fixture.mp4" -EvidenceDirectory $EvidenceDirectory @subtitleOptions
+    if (!$?) { throw 'Subtitle UI export failed.' }
     $files = @(Get-ChildItem -LiteralPath $bundleDirectory -File -Recurse -Force)
     if (!($files | Where-Object Extension -eq '.xbf') -or !($files | Where-Object Name -eq 'OpenTypeless.pri')) {
         throw 'The executable did not extract its compiled XAML and resource index.'

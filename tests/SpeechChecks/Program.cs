@@ -2,6 +2,12 @@ using System.Globalization;
 using OpenTypeless.Core;
 using OpenTypeless.Speech;
 
+if (args is ["--model-import", var sourceRoot])
+{
+    await ModelImportChecks.RunAsync(sourceRoot);
+    return;
+}
+
 if (args is ["--mic"])
 {
     using var microphone = new MicrophoneRecorder();
