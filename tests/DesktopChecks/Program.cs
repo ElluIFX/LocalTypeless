@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OpenTypeless.Core;
 using OpenTypeless.Desktop;
 
 namespace OpenTypeless.DesktopChecks;
@@ -133,7 +134,7 @@ internal static class Program
         overlay.Show("正在听写", listening: true);
         overlay.SetLevel(.65f);
         await Task.Delay(250, cancellationToken);
-        var overlayHandle = NativeFixture.FindOwnWindow("OpenTypeless dictation status");
+        var overlayHandle = NativeFixture.FindOwnWindow(L10n.Get("Desktop.OverlayTitle"));
         Require(NativeFixture.IsVisible(overlayHandle), "the recording overlay is visible");
         Require(NativeFixture.ForegroundWindow == editor && NativeFixture.FocusedWindow(editor) == first,
             "the recording overlay opens without activating or changing focus");
@@ -142,7 +143,8 @@ internal static class Program
         Require(NativeFixture.ForegroundWindow == editor && NativeFixture.FocusedWindow(editor) == first,
             "the processing overlay keeps the same focus");
         overlay.Hide();
-        Require(!NativeFixture.IsVisible(overlayHandle), "the overlay hides after the status ends");
+        await WaitUntilAsync(() => !NativeFixture.IsVisible(overlayHandle),
+            "the overlay hides after the exit animation", cancellationToken);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string check, CancellationToken cancellationToken)

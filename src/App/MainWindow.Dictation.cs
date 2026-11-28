@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     private RecoverableRole? _retry;
     private string? _lastText;
     private string _resultStatus = "";
-    private string _phase = "准备听写";
+    private string _phase = L10n.Get("Desktop.DictationReady");
     private int _overlayVersion;
     private bool _listening;
     private bool _retrying;
@@ -50,11 +50,11 @@ public sealed partial class MainWindow
             var field = new ShortcutField(Settings.Shortcut);
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var body = new StackPanel { Spacing = 12, Children = { field, error } };
-            var dialog = new ContentDialog { Title = "听写快捷键", XamlRoot = DialogRoot, RequestedTheme = Layout.RequestedTheme, Content = body,
-                PrimaryButtonText = "保存", CloseButtonText = "取消" };
+            var dialog = new ContentDialog { Title = L10n.Get("Desktop.DictationShortcut"), XamlRoot = DialogRoot, RequestedTheme = Layout.RequestedTheme, Content = body,
+                PrimaryButtonText = L10n.Get("Desktop.Save"), CloseButtonText = L10n.Get("Desktop.Cancel") };
             dialog.PrimaryButtonClick += (_, args) =>
             {
-                try { SaveSettings(Settings with { Shortcut = field.Value ?? throw new ArgumentException("请录入听写快捷键") }); }
+                try { SaveSettings(Settings with { Shortcut = field.Value ?? throw new ArgumentException(L10n.Get("Desktop.RecordShortcut")) }); }
                 catch (Exception ex) { error.Text = ex.Message; args.Cancel = true; }
             };
             await dialog.ShowAsync();
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
         {
             if (_lastText is null) return;
             bool copied = DesktopClipboard.WriteText(_lastText, _hwnd);
-            Inform(copied ? "已复制听写结果" : "剪贴板正被占用，请重试", copied ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+            Inform(L10n.Get(copied ? "Desktop.ResultCopied" : "Desktop.ClipboardBusy"), copied ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         };
         _home.Retry.Click += async (_, _) => await RetryRoleAsync();
         _home.ManageModel.Click += (_, _) => Nav.SelectedItem = SettingsEntry;
@@ -75,15 +75,15 @@ public sealed partial class MainWindow
         _home.State.Text = _phase;
         _home.GestureTip.Text = Settings.Shortcut.Mode switch
         {
-            TriggerMode.Hold => $"按住 {Settings.Shortcut} 说话，松开转写",
-            TriggerMode.Hybrid => $"{Settings.Shortcut} · 短按切换录音，长按说话",
-            _ => $"按 {Settings.Shortcut} 开始，再按一次结束"
+            TriggerMode.Hold => L10n.Get("Desktop.HoldShortcut", Settings.Shortcut),
+            TriggerMode.Hybrid => L10n.Get("Desktop.HybridShortcut", Settings.Shortcut),
+            _ => L10n.Get("Desktop.ToggleShortcut", Settings.Shortcut)
         };
-        _home.Record.Content = _listening ? "结束录音" : "试录一段";
+        _home.Record.Content = L10n.Get(_listening ? "Desktop.FinishRecording" : "Desktop.TryRecording");
         _home.Record.IsEnabled = !_quitting && !_retrying && _modelOperation is null && (_active is null || _listening);
         _home.Cancel.Visibility = _active is null ? Visibility.Collapsed : Visibility.Visible;
         _home.ChangeKey.IsEnabled = _active is null;
-        _home.Result.Text = _lastText ?? "完成听写后，可在这里查看和复制结果";
+        _home.Result.Text = _lastText ?? L10n.Get("Desktop.EmptyDictation");
         _home.ResultStatus.Text = _resultStatus;
         _home.ResultStatus.Visibility = _resultStatus.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _home.Copy.IsEnabled = !string.IsNullOrWhiteSpace(_lastText);
@@ -92,11 +92,12 @@ public sealed partial class MainWindow
         _home.Sessions.Text = _totals.Sessions.ToString("N0");
         _home.Words.Text = _totals.Words.ToString("N0");
         var duration = _totals.AudioDuration;
-        _home.Duration.Text = duration.TotalMinutes < 1 ? $"{(int)duration.TotalSeconds} 秒" :
-            duration.TotalHours < 1 ? $"{(int)duration.TotalMinutes} 分" : $"{(int)duration.TotalHours} 小时 {duration.Minutes} 分";
+        _home.Duration.Text = duration.TotalMinutes < 1 ? L10n.Get("Desktop.DurationSeconds", (int)duration.TotalSeconds) :
+            duration.TotalHours < 1 ? L10n.Get("Desktop.DurationMinutes", (int)duration.TotalMinutes) :
+            L10n.Get("Desktop.DurationHours", (int)duration.TotalHours, duration.Minutes);
         var model = SelectedModel;
-        var modelState = _models.IsReady(model.Id) ? "已就绪" :
-            _models.IsModelReady(model.Id) ? "缺少所需组件" : "缺少模型文件";
+        var modelState = L10n.Get(_models.IsReady(model.Id) ? "Desktop.ModelReady" :
+            _models.IsModelReady(model.Id) ? "Desktop.ModelComponentsMissing" : "Desktop.ModelMissing");
         _home.Model.Text = $"{model.DisplayName} · {modelState}";
         if (_page == "settings") RefreshSettingsModelState();
     }
@@ -106,13 +107,13 @@ public sealed partial class MainWindow
         if (_active is not null || _quitting || _retrying) return;
         if (_modelOperation is not null)
         {
-            EndOverlay("请等待语音模型安装完成");
+            EndOverlay(L10n.Get("Desktop.ModelInstalling"));
             return;
         }
         if (!_models.IsReady(Settings.Speech.ModelId))
         {
-            EndOverlay("请在设置中安装语音模型");
-            Inform("请在设置中安装所选语音模型后再开始录音", InfoBarSeverity.Warning);
+            EndOverlay(L10n.Get("Desktop.InstallModel"));
+            Inform(L10n.Get("Desktop.InstallModelBeforeRecording"), InfoBarSeverity.Warning);
             return;
         }
         var session = new Dictation(Settings, roleId, preview, bindingId, mode, timestamp == 0 ? Stopwatch.GetTimestamp() : timestamp);
@@ -134,12 +135,13 @@ public sealed partial class MainWindow
             _hotkeys.SetCancelEnabled(CancelKey, true);
             _tray.CanCancel = true;
             var role = Settings.Roles.FirstOrDefault(r => r.Id == roleId);
-            SetPhase(role is null ? "录音中" : $"录音中 · {role.Name}", true);
+            SetPhase(role is null ? L10n.Get("Desktop.Recording") : L10n.Get("Desktop.RecordingRole", role.Name), true);
         }
         catch (Exception ex)
         {
-            CompleteSession(session, "录音未开始");
-            Inform($"无法开始录音。请检查默认麦克风与录音权限。{ex.Message}", InfoBarSeverity.Error);
+            DiagnosticLog.Failure("dictation.microphone", ex);
+            CompleteSession(session, L10n.Get("Desktop.RecordingNotStarted"));
+            Inform(L10n.Get("Desktop.MicrophoneUnavailable", ex.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -155,10 +157,10 @@ public sealed partial class MainWindow
         if (!_listening || _active is not { } session) return;
         _listening = false;
         var token = session.Cancel.Token;
-        string terminal = "听写已结束";
+        string terminal = L10n.Get("Desktop.DictationEnded");
         try
         {
-            SetPhase(token.IsCancellationRequested ? "正在取消" : "正在转写");
+            SetPhase(L10n.Get(token.IsCancellationRequested ? "Desktop.Cancelling" : "Desktop.Transcribing"));
             var samples = await session.Recorder.StopAsync();
             token.ThrowIfCancellationRequested();
             var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(session.Settings.Vocabulary),
@@ -170,10 +172,10 @@ public sealed partial class MainWindow
                 spoken.Append(segment.Text);
             }
             token.ThrowIfCancellationRequested();
-            if (spoken.Length == 0) { terminal = "未检测到语音"; return; }
+            if (spoken.Length == 0) { terminal = L10n.Get("Desktop.NoSpeech"); return; }
             var route = RoleRouter.Resolve(session.Settings, spoken.ToString(), session.RoleId);
             string? selection = null, clipboard = null;
-            if (route.Role is { } role) SetPhase($"正在处理 · {role.Name}");
+            if (route.Role is { } role) SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name));
             if (route.Context.HasFlag(RoleContext.Selection) && session.Target is not null)
                 selection = await (session.InitialSelection ?? session.Target.ReadSelectionAsync(token));
             if (route.Context.HasFlag(RoleContext.Clipboard))
@@ -182,41 +184,54 @@ public sealed partial class MainWindow
             token.ThrowIfCancellationRequested();
             if (result.Outcome == RoleOutcome.Failed)
             {
-                terminal = "角色处理失败";
-                _resultStatus = $"{result.Error}。原文已保留";
+                DiagnosticLog.Write("dictation.role", "failed");
+                terminal = L10n.Get("Desktop.RoleFailed");
+                _resultStatus = L10n.Get("Desktop.RoleFailedOriginalKept", result.Error);
             }
             else
             {
                 TextDeliveryResult? delivery = null;
                 if (!session.Preview && session.Target is not null)
                 {
-                    SetPhase("正在输入");
+                    SetPhase(L10n.Get("Desktop.Delivering"));
                     try
                     {
                         if (selection is null || selection == await session.Target.ReadSelectionAsync(token))
                             delivery = await session.Target.DeliverAsync(result.Text, token);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
-                    { Inform($"输入失败，可在听写页复制结果。{ex.Message}", InfoBarSeverity.Warning); }
+                    {
+                        DiagnosticLog.Failure("dictation.delivery", ex);
+                        Inform(L10n.Get("Desktop.DeliveryFailed", ex.Message), InfoBarSeverity.Warning);
+                    }
                 }
                 if (delivery != TextDeliveryResult.Delivered) token.ThrowIfCancellationRequested();
-                terminal = session.Preview ? "试录完成" : delivery == TextDeliveryResult.Delivered ? "已发送到输入位置" : "结果已保留";
-                _resultStatus = (result.Outcome == RoleOutcome.Fallback ? $"{result.Error}，已使用原文。 " : "") +
-                    (session.Preview || delivery == TextDeliveryResult.Delivered ? terminal : "未输入到原位置，可复制结果");
+                terminal = L10n.Get(session.Preview ? "Desktop.PreviewComplete" :
+                    delivery == TextDeliveryResult.Delivered ? "Desktop.ResultDelivered" : "Desktop.ResultKept");
+                _resultStatus = session.Preview || delivery == TextDeliveryResult.Delivered
+                    ? terminal : L10n.Get("Desktop.ResultNotDelivered");
+                if (result.Outcome == RoleOutcome.Fallback)
+                    _resultStatus = L10n.Get("Desktop.RoleFallback", result.Error, _resultStatus);
             }
             _lastText = result.Text;
             _retry = result.Outcome is RoleOutcome.Failed or RoleOutcome.Fallback && route.Role is not null
                 ? new(route.Role.Id, route.Input, route.OriginalText, selection, clipboard) : null;
             try { _totals = _statistics.Record(session.Id, result.Text, TimeSpan.FromSeconds(samples.Length / 16000d)); }
-            catch (Exception ex) { Inform($"结果已保留，统计保存失败。{ex.Message}", InfoBarSeverity.Warning); }
+            catch (Exception ex) { Inform(L10n.Get("Desktop.StatisticsSaveFailed", ex.Message), InfoBarSeverity.Warning); }
         }
-        catch (OperationCanceledException) { terminal = "录音已取消"; }
-        catch (SpeechRuntimeUnavailableException)
+        catch (OperationCanceledException) { terminal = L10n.Get("Desktop.RecordingCancelled"); }
+        catch (SpeechRuntimeUnavailableException ex)
         {
-            terminal = "识别引擎不可用";
-            Inform("请完整解压发行包，确认 Resources/SpeechRuntime 内含语音识别组件", InfoBarSeverity.Error);
+            DiagnosticLog.Failure("dictation.runtime", ex);
+            terminal = L10n.Get("Desktop.EngineUnavailable");
+            Inform(L10n.Get("Desktop.ExtractSpeechRuntime"), InfoBarSeverity.Error);
         }
-        catch (Exception ex) { terminal = "听写失败"; Inform($"听写失败。{ex.Message}", InfoBarSeverity.Error); }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Failure("dictation.recognition", ex);
+            terminal = L10n.Get("Desktop.DictationFailed");
+            Inform(L10n.Get("Desktop.DictationFailedDetail", ex.Message), InfoBarSeverity.Error);
+        }
         finally { CompleteSession(session, terminal); }
     }
 
@@ -230,20 +245,20 @@ public sealed partial class MainWindow
         try
         {
             var role = Settings.Roles.Find(r => r.Id == retry.RoleId);
-            if (role is null) { Inform("角色已删除，原文可供复制", InfoBarSeverity.Warning); return; }
-            _phase = $"正在处理 · {role.Name}";
+            if (role is null) { Inform(L10n.Get("Desktop.RoleDeleted"), InfoBarSeverity.Warning); return; }
+            _phase = L10n.Get("Desktop.ProcessingRole", role.Name);
             RefreshHome();
             if (!role.Enabled || role.Kind == RoleKind.Default && !Settings.DefaultRoleEnabled ||
                 role.Kind == RoleKind.Polish && !Settings.PolishEnabled)
-            { Inform("请先启用这个角色", InfoBarSeverity.Warning); return; }
+            { Inform(L10n.Get("Desktop.EnableRoleBeforeRetry"), InfoBarSeverity.Warning); return; }
             var route = new RoleRoute(role, retry.Input, retry.Original);
             var result = await _roles.ProcessAsync(Settings, route, retry.Selection, retry.Clipboard, _closing.Token);
             _lastText = result.Text;
-            _resultStatus = result.Error ?? "角色处理完成，可复制结果";
+            _resultStatus = result.Error ?? L10n.Get("Desktop.RoleComplete");
             if (result.Outcome == RoleOutcome.Processed) _retry = null;
         }
         catch (Exception ex) { Inform(ex.Message, InfoBarSeverity.Error); }
-        finally { _retrying = false; _phase = "准备听写"; RefreshHome(); }
+        finally { _retrying = false; _phase = L10n.Get("Desktop.DictationReady"); RefreshHome(); }
     }
 
     private void SetPhase(string phase, bool recording = false)
@@ -263,7 +278,7 @@ public sealed partial class MainWindow
         _tray.CanCancel = false;
         session.Recorder.Dispose();
         session.Cancel.Dispose();
-        _phase = "准备听写";
+        _phase = L10n.Get("Desktop.DictationReady");
         _home.SetRecording(false);
         EndOverlay(terminal);
         RefreshHome();

@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            Inform($"无法打开文件选择器：{exception.Message}", InfoBarSeverity.Error);
+            Inform(L10n.Get("Desktop.FilePickerFailed", exception.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -68,20 +68,20 @@ public sealed partial class MainWindow
         ClearSubtitleResult();
         RefreshSubtitleActions();
         SetSubtitleProgress(new TranscriptionProgress(TimeSpan.Zero, null));
-        SetSubtitleStatus("正在读取音轨");
+        SetSubtitleStatus(L10n.Get("Desktop.ReadingAudio"));
 
         try
         {
             if (!_models.IsReady(settings.Speech.ModelId, SpeechTask.File))
             {
                 SetSubtitleProgress(null);
-                SetSubtitleStatus("请在设置中安装所选模型和字幕所需组件");
+                SetSubtitleStatus(L10n.Get("Desktop.InstallSubtitleModel"));
                 return;
             }
             if (FfmpegTools.Find() is null)
             {
                 SetSubtitleProgress(null);
-                SetSubtitleStatus("找不到 FFmpeg。请将 ffmpeg.exe 和 ffprobe.exe 放入程序的 FFmpeg 文件夹，或加入 PATH");
+                SetSubtitleStatus(L10n.Get("Desktop.FfmpegMissing"));
                 return;
             }
 
@@ -96,8 +96,9 @@ public sealed partial class MainWindow
                 }
                 SetSubtitleProgress(update);
                 var elapsed = FormatCueTime(update.Processed);
-                var duration = update.Total is { } total ? $" / {FormatCueTime(total)}" : "";
-                SetSubtitleStatus($"已转写 {elapsed}{duration}", announce: false);
+                SetSubtitleStatus(update.Total is { } total
+                    ? L10n.Get("Desktop.TranscribedDurationWithTotal", elapsed, FormatCueTime(total))
+                    : L10n.Get("Desktop.TranscribedDuration", elapsed), announce: false);
             });
 
             var transcription = new FileTranscription(_recognizer);
@@ -118,25 +119,27 @@ public sealed partial class MainWindow
             _fileCompleted = true;
             _files.Progress.IsIndeterminate = false;
             _files.Progress.Value = 1;
-            AutomationProperties.SetHelpText(_files.Progress, "已完成");
+            AutomationProperties.SetHelpText(_files.Progress, L10n.Get("Desktop.Completed"));
             if (_subtitleSegments.Count == 0)
             {
-                _files.Empty.Text = "未检测到可转写的语音";
-                SetSubtitleStatus("转写完成，未检测到语音");
+                _files.Empty.Text = L10n.Get("Desktop.NoSpeechToTranscribe");
+                SetSubtitleStatus(L10n.Get("Desktop.TranscriptionCompleteNoSpeech"));
             }
             else
             {
-                SetSubtitleStatus($"转写完成 · {_subtitleSegments.Count} 条字幕");
+                SetSubtitleStatus(_subtitleSegments.Count == 1 ? L10n.Get("Desktop.TranscriptionCompleteSingleCue")
+                    : L10n.Get("Desktop.TranscriptionCompleteCues", _subtitleSegments.Count));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             SetSubtitleProgress(null);
-            SetSubtitleStatus("已取消转写");
+            SetSubtitleStatus(L10n.Get("Desktop.TranscriptionCancelled"));
         }
         catch (Exception exception)
         {
             SetSubtitleProgress(null);
+            DiagnosticLog.Failure("subtitles.recognition", exception);
             SetSubtitleStatus(DescribeTranscriptionError(exception));
         }
         finally
@@ -153,7 +156,7 @@ public sealed partial class MainWindow
             return;
         }
         _files.Stop.IsEnabled = false;
-        SetSubtitleStatus("正在取消转写");
+        SetSubtitleStatus(L10n.Get("Desktop.CancellingTranscription"));
         cancellation.Cancel();
     }
 
@@ -176,20 +179,20 @@ public sealed partial class MainWindow
             }
             if (string.Equals(Path.GetFullPath(destination), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
             {
-                SetSubtitleStatus("请选择其他位置，避免覆盖源文件");
+                SetSubtitleStatus(L10n.Get("Desktop.ChooseDifferentDestination"));
                 return;
             }
             await FileTranscription.WriteSrtAsync(destination, _subtitleSegments);
             if (!_quitting)
             {
-                SetSubtitleStatus($"已导出 {Path.GetFileName(destination)}");
+                SetSubtitleStatus(L10n.Get("Desktop.SubtitlesExported", Path.GetFileName(destination)));
             }
         }
         catch (Exception exception)
         {
             if (!_quitting)
             {
-                SetSubtitleStatus($"无法导出字幕：{exception.Message}");
+                SetSubtitleStatus(L10n.Get("Desktop.SubtitleExportFailed", exception.Message));
             }
         }
         finally
@@ -207,7 +210,7 @@ public sealed partial class MainWindow
         _fileCompleted = false;
         _subtitleSegments.Clear();
         _files.Cues.Items.Clear();
-        _files.Empty.Text = "转写后，字幕将逐段显示在这里";
+        _files.Empty.Text = L10n.Get("Desktop.EmptySubtitleList");
         _files.Empty.Visibility = Visibility.Visible;
     }
 
@@ -231,7 +234,7 @@ public sealed partial class MainWindow
         _files.Progress.IsIndeterminate = progress is { Fraction: null };
         _files.Progress.Value = progress?.Fraction ?? 0;
         AutomationProperties.SetHelpText(_files.Progress, progress?.Fraction is { } fraction
-            ? $"已完成 {fraction:P0}" : "正在转写，音频总时长未知");
+            ? L10n.Get("Desktop.TranscriptionFraction", fraction) : L10n.Get("Desktop.TranscribingUnknownDuration"));
     }
 
     private void SetSubtitleStatus(string text, bool announce = true)
@@ -250,12 +253,12 @@ public sealed partial class MainWindow
     private static string DescribeTranscriptionError(Exception exception) => exception switch
     {
         FileNotFoundException file when Path.GetFileName(file.FileName) is { Length: > 0 } name
-            => $"找不到文件 {name}，请重新选择",
-        FileNotFoundException => "本地语音模型不可用，请在设置中检查模型文件",
-        SpeechRuntimeUnavailableException => "无法加载语音识别组件，请确认程序已完整解压",
-        UnauthorizedAccessException => "无法读取所选文件，请检查文件访问权限",
-        MediaWithoutAudioException => "所选文件没有可转写的音轨",
-        InvalidDataException => "无法读取音轨，请确认文件完整并且格式受支持",
-        _ => $"转写失败：{exception.Message}"
+            => L10n.Get("Desktop.MediaMissing", name),
+        FileNotFoundException => L10n.Get("Desktop.LocalModelUnavailable"),
+        SpeechRuntimeUnavailableException => L10n.Get("Desktop.ExtractSpeechRuntime"),
+        UnauthorizedAccessException => L10n.Get("Desktop.MediaReadDenied"),
+        MediaWithoutAudioException => L10n.Get("Desktop.MediaWithoutAudio"),
+        InvalidDataException => L10n.Get("Desktop.InvalidMedia"),
+        _ => L10n.Get("Desktop.TranscriptionFailed", exception.Message)
     };
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Desktop;
 
@@ -38,7 +39,7 @@ public sealed class NativeTray : IDisposable
         if (!AddIcon())
         {
             Dispose();
-            throw new Win32Exception("The notification area icon could not be created.");
+            throw new Win32Exception(L10n.Get("Desktop.TrayIconCreationFailed"));
         }
     }
 
@@ -83,10 +84,10 @@ public sealed class NativeTray : IDisposable
         uint command;
         try
         {
-            AppendMenu(menu, 0, 1, "打开 OpenTypeless");
-            if (CanCancel) AppendMenu(menu, 0, 2, "取消听写");
+            AppendMenu(menu, 0, 1, L10n.Get("Desktop.TrayOpen"));
+            if (CanCancel) AppendMenu(menu, 0, 2, L10n.Get("Desktop.TrayCancel"));
             AppendMenu(menu, 0x800, 0, null);
-            AppendMenu(menu, 0, 3, "退出");
+            AppendMenu(menu, 0, 3, L10n.Get("Desktop.TrayQuit"));
             if (!GetCursorPos(out var point)) return;
             SetForegroundWindow(_window);
             command = TrackPopupMenu(menu, 0x0102, point.X, point.Y, 0, _window, 0);

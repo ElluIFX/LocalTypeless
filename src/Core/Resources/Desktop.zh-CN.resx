@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="DictationReady" xml:space="preserve"><value>准备听写</value></data>
+  <data name="DictationShortcut" xml:space="preserve"><value>听写快捷键</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="RecordShortcut" xml:space="preserve"><value>请录入听写快捷键</value></data>
+  <data name="ResultCopied" xml:space="preserve"><value>已复制听写结果</value></data>
+  <data name="ClipboardBusy" xml:space="preserve"><value>剪贴板正被占用，请重试</value></data>
+  <data name="HoldShortcut" xml:space="preserve"><value>按住 {0} 说话，松开转写</value></data>
+  <data name="HybridShortcut" xml:space="preserve"><value>{0} · 短按切换录音，长按说话</value></data>
+  <data name="ToggleShortcut" xml:space="preserve"><value>按 {0} 开始，再按一次结束</value></data>
+  <data name="FinishRecording" xml:space="preserve"><value>结束录音</value></data>
+  <data name="TryRecording" xml:space="preserve"><value>试录一段</value></data>
+  <data name="EmptyDictation" xml:space="preserve"><value>完成听写后，可在这里查看和复制结果</value></data>
+  <data name="DurationSeconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="DurationMinutes" xml:space="preserve"><value>{0} 分</value></data>
+  <data name="DurationHours" xml:space="preserve"><value>{0} 小时 {1} 分</value></data>
+  <data name="ModelReady" xml:space="preserve"><value>已就绪</value></data>
+  <data name="ModelComponentsMissing" xml:space="preserve"><value>缺少所需组件</value></data>
+  <data name="ModelMissing" xml:space="preserve"><value>缺少模型文件</value></data>
+  <data name="ModelInstalling" xml:space="preserve"><value>请等待语音模型安装完成</value></data>
+  <data name="InstallModel" xml:space="preserve"><value>请在设置中安装语音模型</value></data>
+  <data name="InstallModelBeforeRecording" xml:space="preserve"><value>请在设置中安装所选语音模型后再开始录音</value></data>
+  <data name="Recording" xml:space="preserve"><value>录音中</value></data>
+  <data name="RecordingRole" xml:space="preserve"><value>录音中 · {0}</value></data>
+  <data name="RecordingNotStarted" xml:space="preserve"><value>录音未开始</value></data>
+  <data name="MicrophoneUnavailable" xml:space="preserve"><value>无法开始录音。请检查默认麦克风与录音权限。{0}</value></data>
+  <data name="DictationEnded" xml:space="preserve"><value>听写已结束</value></data>
+  <data name="Cancelling" xml:space="preserve"><value>正在取消</value></data>
+  <data name="Transcribing" xml:space="preserve"><value>正在转写</value></data>
+  <data name="NoSpeech" xml:space="preserve"><value>未检测到语音</value></data>
+  <data name="ProcessingRole" xml:space="preserve"><value>正在处理 · {0}</value></data>
+  <data name="RoleFailed" xml:space="preserve"><value>角色处理失败</value></data>
+  <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0}。原文已保留</value></data>
+  <data name="Delivering" xml:space="preserve"><value>正在输入</value></data>
+  <data name="DeliveryFailed" xml:space="preserve"><value>输入失败，可在听写页复制结果。{0}</value></data>
+  <data name="PreviewComplete" xml:space="preserve"><value>试录完成</value></data>
+  <data name="ResultDelivered" xml:space="preserve"><value>已发送到输入位置</value></data>
+  <data name="ResultKept" xml:space="preserve"><value>结果已保留</value></data>
+  <data name="RoleFallback" xml:space="preserve"><value>{0}，已使用原文。 {1}</value></data>
+  <data name="ResultNotDelivered" xml:space="preserve"><value>未输入到原位置，可复制结果</value></data>
+  <data name="StatisticsSaveFailed" xml:space="preserve"><value>结果已保留，统计保存失败。{0}</value></data>
+  <data name="RecordingCancelled" xml:space="preserve"><value>录音已取消</value></data>
+  <data name="EngineUnavailable" xml:space="preserve"><value>识别引擎不可用</value></data>
+  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>请完整解压发行包，确认 Resources/SpeechRuntime 内含语音识别组件</value></data>
+  <data name="DictationFailed" xml:space="preserve"><value>听写失败</value></data>
+  <data name="DictationFailedDetail" xml:space="preserve"><value>听写失败。{0}</value></data>
+  <data name="RoleDeleted" xml:space="preserve"><value>角色已删除，原文可供复制</value></data>
+  <data name="EnableRoleBeforeRetry" xml:space="preserve"><value>请先启用这个角色</value></data>
+  <data name="RoleComplete" xml:space="preserve"><value>角色处理完成，可复制结果</value></data>
+  <data name="FilePickerFailed" xml:space="preserve"><value>无法打开文件选择器。{0}</value></data>
+  <data name="ReadingAudio" xml:space="preserve"><value>正在读取音轨</value></data>
+  <data name="InstallSubtitleModel" xml:space="preserve"><value>请在设置中安装所选模型和字幕所需组件</value></data>
+  <data name="FfmpegMissing" xml:space="preserve"><value>找不到 FFmpeg。请将 ffmpeg.exe 和 ffprobe.exe 放入 Resources/FFmpeg，或加入 PATH</value></data>
+  <data name="TranscribedDuration" xml:space="preserve"><value>已转写 {0}</value></data>
+  <data name="TranscribedDurationWithTotal" xml:space="preserve"><value>已转写 {0} / {1}</value></data>
+  <data name="Completed" xml:space="preserve"><value>已完成</value></data>
+  <data name="NoSpeechToTranscribe" xml:space="preserve"><value>未检测到可转写的语音</value></data>
+  <data name="TranscriptionCompleteNoSpeech" xml:space="preserve"><value>转写完成，未检测到语音</value></data>
+  <data name="TranscriptionCompleteSingleCue" xml:space="preserve"><value>转写完成 · 1 条字幕</value></data>
+  <data name="TranscriptionCompleteCues" xml:space="preserve"><value>转写完成 · {0} 条字幕</value></data>
+  <data name="TranscriptionCancelled" xml:space="preserve"><value>已取消转写</value></data>
+  <data name="CancellingTranscription" xml:space="preserve"><value>正在取消转写</value></data>
+  <data name="ChooseDifferentDestination" xml:space="preserve"><value>请选择其他位置，避免覆盖源文件</value></data>
+  <data name="SubtitlesExported" xml:space="preserve"><value>已导出 {0}</value></data>
+  <data name="SubtitleExportFailed" xml:space="preserve"><value>无法导出字幕。{0}</value></data>
+  <data name="EmptySubtitleList" xml:space="preserve"><value>转写后，字幕将逐段显示在这里</value></data>
+  <data name="TranscriptionFraction" xml:space="preserve"><value>已完成 {0:P0}</value></data>
+  <data name="TranscribingUnknownDuration" xml:space="preserve"><value>正在转写，音频总时长未知</value></data>
+  <data name="MediaMissing" xml:space="preserve"><value>找不到文件 {0}，请重新选择</value></data>
+  <data name="LocalModelUnavailable" xml:space="preserve"><value>本地语音模型不可用，请在设置中检查模型文件</value></data>
+  <data name="MediaReadDenied" xml:space="preserve"><value>无法读取所选文件，请检查文件访问权限</value></data>
+  <data name="MediaWithoutAudio" xml:space="preserve"><value>所选文件没有可转写的音轨</value></data>
+  <data name="InvalidMedia" xml:space="preserve"><value>无法读取音轨，请确认文件完整并且格式受支持</value></data>
+  <data name="TranscriptionFailed" xml:space="preserve"><value>转写失败。{0}</value></data>
+  <data name="AudioAndVideo" xml:space="preserve"><value>音频和视频</value></data>
+  <data name="AllFiles" xml:space="preserve"><value>所有文件</value></data>
+  <data name="SubRipSubtitles" xml:space="preserve"><value>SubRip 字幕</value></data>
+  <data name="TrayIconCreationFailed" xml:space="preserve"><value>无法创建通知区域图标</value></data>
+  <data name="TrayOpen" xml:space="preserve"><value>打开 OpenTypeless</value></data>
+  <data name="TrayCancel" xml:space="preserve"><value>取消听写</value></data>
+  <data name="TrayQuit" xml:space="preserve"><value>退出</value></data>
+  <data name="InvalidShortcutKey" xml:space="preserve"><value>此组合包含无效按键</value></data>
+  <data name="ShortcutEscapeReserved" xml:space="preserve"><value>请选择有效组合，Esc 专用于取消听写</value></data>
+  <data name="ShortcutOverlaps" xml:space="preserve"><value>此组合与已设置的快捷键重叠</value></data>
+  <data name="OverlayTitle" xml:space="preserve"><value>OpenTypeless 听写状态</value></data>
+</root>

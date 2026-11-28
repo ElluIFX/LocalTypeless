@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Desktop;
 
@@ -13,11 +14,12 @@ public static class NativeDialogs
 
     public static string? OpenMedia(nint owner) => Show(
         (IFileDialog)new FileOpenDialog(), owner,
-        [new("音频和视频", "*.aac;*.aif;*.aiff;*.amr;*.avi;*.flac;*.m4a;*.m4v;*.mka;*.mkv;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.ogg;*.opus;*.ts;*.wav;*.webm;*.wma;*.wmv"), new("所有文件", "*.*")],
+        [new(L10n.Get("Desktop.AudioAndVideo"), "*.aac;*.aif;*.aiff;*.amr;*.avi;*.flac;*.m4a;*.m4v;*.mka;*.mkv;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.ogg;*.opus;*.ts;*.wav;*.webm;*.wma;*.wmv"),
+            new(L10n.Get("Desktop.AllFiles"), "*.*")],
         FileMustExist, null);
 
     public static string? SaveSubtitles(nint owner, string suggestedName) => Show(
-        (IFileDialog)new FileSaveDialog(), owner, [new("SubRip 字幕", "*.srt")], OverwritePrompt, suggestedName);
+        (IFileDialog)new FileSaveDialog(), owner, [new(L10n.Get("Desktop.SubRipSubtitles"), "*.srt")], OverwritePrompt, suggestedName);
 
     public static string? OpenFolder(nint owner) =>
         Show((IFileDialog)new FileOpenDialog(), owner, [], 0x00000020, null);
