@@ -73,7 +73,8 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
                 bytesBuffered -= count * FrameSize;
                 buffer.AsSpan(count * FrameSize, bytesBuffered).CopyTo(buffer);
 
-                await foreach (var segment in recognizer.RecognizeAsync(window, options, cancellationToken).ConfigureAwait(false))
+                await foreach (var segment in recognizer.RecognizeAsync(
+                    window, options with { Task = SpeechTask.File }, cancellationToken).ConfigureAwait(false))
                 {
                     var start = segment.Start < TimeSpan.Zero ? TimeSpan.Zero : segment.Start;
                     var end = segment.End > chunkDuration ? chunkDuration : segment.End;

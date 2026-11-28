@@ -1,114 +1,443 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text.Json;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Speech;
 
+public sealed record SpeechModelDefinition(string Id, string DisplayName, string DirectoryName, string Engine)
+{
+    internal ModelPack Pack { get; init; } = null!;
+    public string? DownloadUrl { get; init; }
+    public bool CanDownload => Pack?.Archive is not null;
+}
+
+internal sealed record ModelArchive(string Name, long Size, string Sha256);
+
+internal sealed record ModelPack(string DirectoryName, string[] RequiredFiles, ModelArchive? Archive = null);
+
 public sealed class SpeechModelStore
 {
-    public const string ModelFileName = "ggml-small-q5_1.bin";
-    private const long ModelSize = 190085487;
-    private const string ModelSha256 = "AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB";
-    private const string ModelUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/" + ModelFileName;
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(2) };
-    private readonly SemaphoreSlim _installGate = new(1);
+    public const string DownloadUrl = "https://github.com/HaujetZhao/CapsWriter-Offline/releases/tag/models";
+    private const string ArchiveBaseUrl = "https://github.com/HaujetZhao/CapsWriter-Offline/releases/download/models/";
+    private const string IntegrityManifest = ".opentypeless-sha256.json";
 
-    public string InstallPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "OpenTypeless", "Models", ModelFileName);
+    private static readonly string[] QwenFiles =
+        ["qwen3_asr_encoder_frontend*.onnx", "qwen3_asr_encoder_backend*.onnx", "qwen3_asr_llm*.gguf"];
+    private static readonly ModelPack Aligner = new(
+        "Qwen3-ForcedAligner/Qwen3-ForcedAligner-0.6B",
+        ["qwen3_aligner_encoder_frontend*.onnx", "qwen3_aligner_encoder_backend*.onnx", "qwen3_aligner_llm*.gguf"],
+        new("Qwen3-ForcedAligner-0.6B.zip", 626205170, "8FA035DB150E1621A01CBB313BF152B593818B0F15DD94180452F22FC77FBF43"));
+    private static readonly ModelPack Punctuation = new(
+        "Punct-CT-Transformer/sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12", ["model.onnx"],
+        new("Punct-CT-Transformer.zip", 271770396, "DE106E6CF13764BD3124F31864BC30158F04961788765B63262BDD5BA21FA421"));
 
-    public string? FindInstalledModel()
-    {
-        var bundledPath = Path.Combine(AppContext.BaseDirectory, "Models", ModelFileName);
-        if (HasExpectedSize(bundledPath))
+    public static IReadOnlyList<SpeechModelDefinition> Models { get; } = Array.AsReadOnly<SpeechModelDefinition>(
+    [
+        Define(LocalSpeechSettings.DefaultModelId, "Qwen3-ASR-1.7B Q5_K", "qwen_asr", new(
+            "Qwen3-ASR/Qwen3-ASR-1.7B", QwenFiles,
+            new("Qwen3-ASR-1.7B-q5_k.zip", 1951570656, "F40040FE62A5EF0C09F8699FDBCB30F18BB8AE2BCD515ED4954E1F62B8B0E88F"))),
+        Define("qwen3-asr-1.7b-q4-k", "Qwen3-ASR-1.7B Q4_K", "qwen_asr", new(
+            "Qwen3-ASR/Qwen3-ASR-1.7B-Q4_K", QwenFiles,
+            new("Qwen3-ASR-1.7B-q4_k.zip", 1410584449, "9B3D2A66A4A26A0404C32085EC838B7C482495A7827919A5AA674DE617C2757B"))),
+        Define("qwen3-asr-0.6b", "Qwen3-ASR-0.6B", "qwen_asr", new("Qwen3-ASR/Qwen3-ASR-0.6B", QwenFiles)) with
         {
-            return bundledPath;
-        }
+            DownloadUrl = "https://huggingface.co/qzxyz/qwen3asr_rk/tree/800ff333bfef5033f765f11306e3f6258d519aae/models"
+        },
+        Define("fun-asr-nano", "Fun-ASR-Nano", "fun_asr_nano", new(
+            "Fun-ASR-Nano/Fun-ASR-Nano-GGUF",
+            ["Fun-ASR-Nano-Encoder-Adaptor.fp16.onnx", "Fun-ASR-Nano-CTC.fp16.onnx", "Fun-ASR-Nano-Decoder.q5_k.gguf", "tokens.txt"],
+            new("Fun-ASR-Nano-GGUF.zip", 834231292, "26A557923AEDC44F1A3033D0A9B9C7B13CBB551F57FB9FD4B15A67BB4B57F998"))),
+        Define("sensevoice-small", "SenseVoice-Small", "sensevoice", new(
+            "SenseVoice-Small/Sensevoice-Small-ONNX",
+            ["SenseVoice-Encoder.fp16.onnx", "SenseVoice-CTC.fp16.onnx", "tokenizer.bpe.model"],
+            new("Sensevoice-Small-ONNX.zip", 433798984, "3948B5761F12DB1C01D7A7E596294B43B0316AA5C7A8DF77981E78573997DCBB"))),
+        Define("paraformer", "Paraformer + CT-Transformer", "paraformer", new(
+            "Paraformer/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-onnx",
+            ["model.onnx", "tokens.txt"],
+            new("Paraformer.zip", 239979687, "A12A3F9791483329441C94AD759CBFC258D7246784A6D368CD3C591ADD4D888B")))
+    ]);
 
-        return HasExpectedSize(InstallPath) ? InstallPath : null;
+    private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private static readonly SemaphoreSlim InstallGate = new(1);
+    private static readonly Dictionary<string, (long Size, string Sha256)> BundledFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["qwen3_asr_encoder_backend.onnx"] = (611276553, "4B0B1E34E8393F29222006AAE0719283B0FF28B61F289B6FF8377B3DDBDA27E3"),
+        ["qwen3_asr_encoder_frontend.onnx"] = (24063978, "FC288BA9A0CA732251B33628C803CD5188D3DD77A2CD7336F0F0FD37969ED4CD"),
+        ["qwen3_asr_llm.gguf"] = (1471800896, "89E198470F41D487AB5B6B8A36A35400B3B1534451C4499236983050FE9193E5"),
+        ["qwen3_aligner_encoder_backend.int4.onnx"] = (239010346, "ECE431A065778A4B6B4F6997F1DD360498775E62FA67CEC146A4870AA88BF1D6"),
+        ["qwen3_aligner_encoder_frontend.int4.onnx"] = (22812064, "4C90B9C56E7B871D0C65C1FBFB0F79F5F4FE8A1F6C0DFD711DC5C420BFE0248B"),
+        ["qwen3_aligner_llm.q5_k.gguf"] = (551573952, "0EE6F86D2625ADBFEEE114C05932D3592C6D5264004B94A7C37822F103CF00E3")
+    };
+    private readonly Dictionary<string, AssetFingerprint> _verifiedAssets = new(StringComparer.OrdinalIgnoreCase);
+
+    public SpeechModelStore(string? rootPath = null) =>
+        RootPath = Path.GetFullPath(rootPath ?? Path.Combine(PortableResources.DirectoryPath, "Models"));
+
+    public string RootPath { get; }
+    public string AlignerPath => Path.Combine(RootPath, Aligner.DirectoryName);
+    public string PunctuationPath => Path.Combine(RootPath, Punctuation.DirectoryName);
+
+    private static SpeechModelDefinition Define(string id, string name, string engine, ModelPack pack) =>
+        new(id, name, pack.DirectoryName, engine) { Pack = pack, DownloadUrl = pack.Archive is null ? null : DownloadUrl };
+
+    internal static SpeechModelDefinition GetModel(string modelId) =>
+        Models.FirstOrDefault(model => model.Id == modelId)
+        ?? throw new ArgumentException($"Unknown local speech model: {modelId}.", nameof(modelId));
+
+    public bool IsReady(string modelId, SpeechTask task = SpeechTask.Dictation)
+    {
+        var model = GetModel(modelId);
+        return IsModelReady(model)
+            && (model.Engine != "qwen_asr" || task != SpeechTask.File || IsAlignerReady())
+            && (model.Engine != "paraformer" || IsPunctuationReady());
     }
 
-    public async Task<string> InstallAsync(
-        IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    public bool IsModelReady(string modelId) => IsModelReady(GetModel(modelId));
+
+    private bool IsModelReady(SpeechModelDefinition model) =>
+        ResolveFiles(Path.Combine(RootPath, model.DirectoryName), model.Pack) is not null;
+
+    public bool IsAlignerReady() => ResolveFiles(AlignerPath, Aligner) is not null;
+
+    public bool IsPunctuationReady() => ResolveFiles(PunctuationPath, Punctuation) is not null;
+
+    public Task<string> ImportAsync(string modelId, string sourceDirectory,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        ImportPackAsync(GetModel(modelId).Pack, sourceDirectory, progress, cancellationToken);
+
+    public Task<string> ImportAlignerAsync(string sourceDirectory,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        ImportPackAsync(Aligner, sourceDirectory, progress, cancellationToken);
+
+    public Task<string> ImportPunctuationAsync(string sourceDirectory,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        ImportPackAsync(Punctuation, sourceDirectory, progress, cancellationToken);
+
+    public Task<string> InstallAsync(string modelId,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        DownloadPackAsync(GetModel(modelId).Pack, progress, cancellationToken);
+
+    public Task<string> InstallAlignerAsync(
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        DownloadPackAsync(Aligner, progress, cancellationToken);
+
+    public Task<string> InstallPunctuationAsync(
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        DownloadPackAsync(Punctuation, progress, cancellationToken);
+
+    internal async Task<(Dictionary<string, object> Options, string Revision)> GetWorkerOptionsAsync(
+        SpeechModelDefinition model, SpeechTask task, CancellationToken cancellationToken)
     {
-        await _installGate.WaitAsync(cancellationToken);
-        var temporaryPath = InstallPath + "." + Guid.NewGuid().ToString("N") + ".part";
+        var modelFiles = await VerifyInstalledAsync(model.Pack, cancellationToken).ConfigureAwait(false);
+        FileInfo[] auxiliaryFiles = [];
+        var options = new Dictionary<string, object>
+        {
+            ["modelDirectory"] = model.DirectoryName
+        };
+        if (model.Engine == "qwen_asr")
+        {
+            options["encoderFrontendFile"] = modelFiles[0].Name;
+            options["encoderBackendFile"] = modelFiles[1].Name;
+            options["decoderFile"] = modelFiles[2].Name;
+        }
+        if (task == SpeechTask.File && (model.Engine == "qwen_asr" || model.Engine == "fun_asr_nano" && IsAlignerReady()))
+        {
+            auxiliaryFiles = await VerifyInstalledAsync(Aligner, cancellationToken).ConfigureAwait(false);
+            options["alignerModelDirectory"] = Aligner.DirectoryName;
+            options["alignerEncoderFrontendFile"] = auxiliaryFiles[0].Name;
+            options["alignerEncoderBackendFile"] = auxiliaryFiles[1].Name;
+            options["alignerDecoderFile"] = auxiliaryFiles[2].Name;
+        }
+        if (model.Engine == "paraformer")
+        {
+            auxiliaryFiles = await VerifyInstalledAsync(Punctuation, cancellationToken).ConfigureAwait(false);
+        }
+        var revision = string.Join('|', modelFiles.Concat(auxiliaryFiles).Select(file =>
+            FormattableString.Invariant($"{file.FullName}:{file.Length}:{file.LastWriteTimeUtc.Ticks}")));
+        return (options, revision);
+    }
+
+    private static FileInfo[]? ResolveFiles(string directory, ModelPack pack)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return null;
+        }
+
+        var files = new FileInfo[pack.RequiredFiles.Length];
+        for (var i = 0; i < files.Length; i++)
+        {
+            var matches = new DirectoryInfo(directory).GetFiles(pack.RequiredFiles[i]);
+            if (matches.Length != 1 || !IsModelAsset(matches[0]))
+            {
+                return null;
+            }
+            files[i] = matches[0];
+        }
+        var companionFiles = new DirectoryInfo(directory).EnumerateFiles().Where(file =>
+            (file.Extension.ToLowerInvariant() is ".data" or ".onnx_data" or ".bin" || file.Name == "weights")
+            && IsModelAsset(file));
+        return [.. files, .. companionFiles];
+    }
+
+    private static bool IsModelAsset(FileInfo file) =>
+        file.Length >= (file.Extension.ToLowerInvariant() is ".onnx" ? 1024
+            : file.Extension.Equals(".gguf", StringComparison.OrdinalIgnoreCase) ? 1024 * 1024 : 1)
+        && (file.Attributes & FileAttributes.ReparsePoint) == 0;
+
+    private static FileInfo[] FindSourceFiles(ModelPack pack, string sourceDirectory)
+    {
+        var source = Path.GetFullPath(sourceDirectory);
+        var directFiles = ResolveFiles(source, pack) ?? ResolveFiles(Path.Combine(source, pack.DirectoryName), pack);
+        if (directFiles is not null)
+        {
+            return directFiles;
+        }
+
+        var matches = Directory.EnumerateDirectories(source, "*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            MaxRecursionDepth = 3,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        }).Select(directory => ResolveFiles(directory, pack)).OfType<FileInfo[]>().Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : throw new InvalidDataException(
+            $"Select a folder containing exactly one model pack ({string.Join(", ", pack.RequiredFiles)}).");
+    }
+
+    private async Task<string> DownloadPackAsync(ModelPack pack, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var archive = pack.Archive ?? throw new InvalidOperationException("This model requires a local import.");
+        Directory.CreateDirectory(RootPath);
+        var staging = Directory.CreateTempSubdirectory("OpenTypeless-model-");
         try
         {
-            var installedPath = await FindVerifiedModelAsync(cancellationToken);
-            if (installedPath is not null)
-            {
-                progress?.Report(1);
-                return installedPath;
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(InstallPath)!);
-            using var response = await Http.GetAsync(ModelUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            var archivePath = Path.Combine(staging.FullName, archive.Name);
+            using var response = await Http.GetAsync(ArchiveBaseUrl + archive.Name,
+                HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            await using var download = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[128 * 1024];
-            long size = 0;
-
-            await using (var output = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, buffer.Length, true))
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+            await using (var output = OpenWrite(archivePath))
             {
-                while (await download.ReadAsync(buffer, cancellationToken) is > 0 and var count)
+                var digest = await CopyAndHashAsync(input, output, archive.Size,
+                    bytes => progress?.Report(bytes * 0.7 / archive.Size), cancellationToken).ConfigureAwait(false);
+                if (digest != archive.Sha256)
                 {
-                    size += count;
-                    if (size > ModelSize)
-                    {
-                        throw new InvalidDataException("The downloaded speech model exceeds its expected size.");
-                    }
-
-                    await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
-                    hash.AppendData(buffer, 0, count);
-                    progress?.Report(Math.Min(0.99, (double)size / ModelSize));
+                    throw new InvalidDataException($"{archive.Name} failed SHA-256 verification.");
                 }
             }
 
-            if (size != ModelSize || Convert.ToHexString(hash.GetHashAndReset()) != ModelSha256)
+            var extracted = Path.Combine(staging.FullName, "extracted");
+            Directory.CreateDirectory(extracted);
+            using (var zip = ZipFile.OpenRead(archivePath))
             {
-                throw new InvalidDataException("The downloaded speech model did not pass verification.");
+                foreach (var entry in zip.Entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (entry.Name.Length == 0)
+                    {
+                        continue;
+                    }
+                    var path = Path.GetFullPath(Path.Combine(extracted, entry.FullName));
+                    if (!path.StartsWith(extracted + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException("The model archive contains an invalid path.");
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    await using var input = entry.Open();
+                    await using var output = OpenWrite(path);
+                    await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+                }
             }
 
+            return await ImportPackAsync(pack, extracted, progress is null ? null : new DownloadProgress(progress),
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            staging.Delete(true);
+        }
+    }
+
+    private async Task<string> ImportPackAsync(ModelPack pack, string sourceDirectory,
+        IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        await InstallGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var destination = Path.Combine(RootPath, pack.DirectoryName);
+        var staging = destination + "." + Guid.NewGuid().ToString("N");
+        var backup = staging + ".backup";
+        try
+        {
+            var sourceFiles = FindSourceFiles(pack, sourceDirectory);
+            Directory.CreateDirectory(staging);
+            var total = sourceFiles.Sum(file => file.Length);
+            long processed = 0;
+            var manifest = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var source in sourceFiles)
+            {
+                var path = Path.Combine(staging, source.Name);
+                string digest;
+                await using (var input = OpenRead(source.FullName))
+                await using (var output = OpenWrite(path))
+                {
+                    digest = await CopyAndHashAsync(input, output, source.Length,
+                        bytes => progress?.Report((double)(processed + bytes) / total * 0.8), cancellationToken).ConfigureAwait(false);
+                }
+                if (digest != await HashAsync(path, cancellationToken).ConfigureAwait(false))
+                {
+                    throw new InvalidDataException($"{source.Name} failed verification after copying.");
+                }
+                await VerifyGgufAsync(path, cancellationToken).ConfigureAwait(false);
+                manifest.Add(source.Name, digest);
+                processed += source.Length;
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(staging, IntegrityManifest), JsonSerializer.Serialize(manifest),
+                cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, InstallPath, overwrite: true);
+            if (Directory.Exists(destination))
+            {
+                Directory.Move(destination, backup);
+            }
+            try
+            {
+                Directory.Move(staging, destination);
+            }
+            catch
+            {
+                if (Directory.Exists(backup))
+                {
+                    Directory.Move(backup, destination);
+                }
+                throw;
+            }
+            if (Directory.Exists(backup))
+            {
+                Directory.Delete(backup, true);
+            }
             progress?.Report(1);
-            return InstallPath;
+            return destination;
         }
         finally
         {
             try
             {
-                File.Delete(temporaryPath);
+                if (Directory.Exists(staging))
+                {
+                    Directory.Delete(staging, true);
+                }
             }
             finally
             {
-                _installGate.Release();
+                InstallGate.Release();
             }
         }
     }
 
-    public async Task<string?> FindVerifiedModelAsync(CancellationToken cancellationToken = default)
+    private async Task<FileInfo[]> VerifyInstalledAsync(ModelPack pack, CancellationToken cancellationToken)
     {
-        var bundledPath = Path.Combine(AppContext.BaseDirectory, "Models", ModelFileName);
-        foreach (var path in new[] { bundledPath, InstallPath })
+        var directory = Path.Combine(RootPath, pack.DirectoryName);
+        var files = ResolveFiles(directory, pack)
+            ?? throw new FileNotFoundException($"Install the local speech model files in {directory}.", directory);
+        var manifestPath = Path.Combine(directory, IntegrityManifest);
+        var manifest = File.Exists(manifestPath)
+            ? JsonSerializer.Deserialize<Dictionary<string, string>>(
+                await File.ReadAllTextAsync(manifestPath, cancellationToken).ConfigureAwait(false))
+                ?? throw new InvalidDataException($"Invalid model integrity manifest in {directory}.")
+            : null;
+        foreach (var file in files)
         {
-            if (HasExpectedSize(path) && await IsVerifiedAsync(path, cancellationToken))
+            string? expected = null;
+            if (manifest is not null && !manifest.TryGetValue(file.Name, out expected))
             {
-                return path;
+                throw new InvalidDataException($"The model integrity manifest is missing {file.Name}.");
+            }
+            if (manifest is null && BundledFiles.TryGetValue(file.Name, out var bundled) && file.Length == bundled.Size)
+            {
+                expected = bundled.Sha256;
+            }
+
+            var fingerprint = new AssetFingerprint(file.Length, file.LastWriteTimeUtc, expected);
+            lock (_verifiedAssets)
+            {
+                if (_verifiedAssets.TryGetValue(file.FullName, out var verified) && fingerprint == verified)
+                {
+                    continue;
+                }
+            }
+            if (expected is not null && await HashAsync(file.FullName, cancellationToken).ConfigureAwait(false) != expected)
+            {
+                throw new InvalidDataException($"{file.Name} failed SHA-256 verification.");
+            }
+            await VerifyGgufAsync(file.FullName, cancellationToken).ConfigureAwait(false);
+            lock (_verifiedAssets)
+            {
+                _verifiedAssets[file.FullName] = fingerprint;
             }
         }
-        return null;
+        return files;
     }
 
-    private static bool HasExpectedSize(string path)
+    private static async Task VerifyGgufAsync(string path, CancellationToken cancellationToken)
     {
-        var file = new FileInfo(path);
-        return file.Exists && file.Length == ModelSize;
+        if (!string.Equals(Path.GetExtension(path), ".gguf", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        await using var input = OpenRead(path);
+        var header = new byte[4];
+        await input.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
+        if (!header.AsSpan().SequenceEqual("GGUF"u8))
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a GGUF model.");
+        }
     }
 
-    private static async Task<bool> IsVerifiedAsync(string path, CancellationToken cancellationToken)
+    private static async Task<string> CopyAndHashAsync(Stream input, Stream output, long expectedSize,
+        Action<long> progress, CancellationToken cancellationToken)
     {
-        await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, true);
-        return Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken)) == ModelSha256;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[128 * 1024];
+        long size = 0;
+        long nextProgress = 0;
+        while (await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false) is > 0 and var count)
+        {
+            size += count;
+            if (size > expectedSize)
+            {
+                throw new InvalidDataException("The model data exceeds its expected size.");
+            }
+            await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            hash.AppendData(buffer, 0, count);
+            if (size >= nextProgress)
+            {
+                progress(size);
+                nextProgress = size + Math.Max(1, expectedSize / 100);
+            }
+        }
+        if (size != expectedSize)
+        {
+            throw new InvalidDataException("The model data is incomplete.");
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static async Task<string> HashAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var input = OpenRead(path);
+        return Convert.ToHexString(await SHA256.HashDataAsync(input, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static FileStream OpenRead(string path) => new(path, FileMode.Open, FileAccess.Read,
+        FileShare.Read, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+    private static FileStream OpenWrite(string path) => new(path, FileMode.CreateNew, FileAccess.Write,
+        FileShare.None, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+    private sealed record AssetFingerprint(long Size, DateTime LastWrite, string? Sha256);
+
+    private sealed class DownloadProgress(IProgress<double> progress) : IProgress<double>
+    {
+        public void Report(double value) => progress.Report(0.7 + value * 0.3);
     }
 }

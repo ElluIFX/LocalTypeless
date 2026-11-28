@@ -131,6 +131,28 @@ def qwen_files(directory, options, aligner=False):
     return paths
 
 
+def enable_qwen_encoder_variants():
+    from core.server.engines.qwen_asr_gguf.inference import asr
+    from core.server.engines.qwen_asr_gguf.inference.encoder import QwenAudioEncoder
+
+    class CompatibleQwenAudioEncoder(QwenAudioEncoder):
+        def _run_frontend(self, mel):
+            input_info = self.sess_fe.get_inputs()[0]
+            if input_info.name == "mel" and input_info.shape[-1] == 128:
+                # This export performs the 100-frame split and trimming inside ONNX.
+                return self.sess_fe.run(None, {"mel": mel.T[None, ...]})[0]
+            return super()._run_frontend(mel)
+
+        def _run_backend(self, hidden_states):
+            inputs = self.sess_be.get_inputs()
+            if len(inputs) == 1 and inputs[0].name == "feat_in":
+                # Its attention mask is derived from the unpadded tensor shape.
+                return self.sess_be.run(None, {"feat_in": hidden_states})[0]
+            return super()._run_backend(hidden_states)
+
+    asr.QwenAudioEncoder = CompatibleQwenAudioEncoder
+
+
 def create_engine(name, directory, provider, use_gpu, options):
     if name == "qwen_asr":
         from core.server.engines.qwen_asr_gguf.asr_engine import (
@@ -139,6 +161,7 @@ def create_engine(name, directory, provider, use_gpu, options):
         )
 
         frontend, backend, decoder = qwen_files(directory, options)
+        enable_qwen_encoder_variants()
         engine = QwenASREngine(
             ASREngineConfig(
                 model_dir=directory.as_posix(),

@@ -1,6 +1,6 @@
 using System.Globalization;
+using OpenTypeless.Core;
 using OpenTypeless.Speech;
-using Whisper.net.Logger;
 
 if (args is ["--mic"])
 {
@@ -29,14 +29,20 @@ if (args.Length != 2 && !forceCpu && !fileErrors)
     throw new ArgumentException("Supply a spoken media fixture, a longer fixture for cancellation, and optionally --cpu or --media-errors followed by invalid media, a video without audio, and an expected minimum first-cue start in seconds.");
 }
 
-using var nativeLog = LogProvider.AddConsoleLogging(WhisperLogLevel.Info);
-var models = new SpeechModelStore();
-if (models.FindInstalledModel() is null)
+var models = new SpeechModelStore(Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_MODELS"));
+var settings = new LocalSpeechSettings
 {
-    await models.InstallAsync();
+    ModelId = Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_MODEL_ID") ?? LocalSpeechSettings.DefaultModelId,
+    OnnxProvider = forceCpu ? "CPU" : Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_PROVIDER") ?? "CPU",
+    UseGpu = !forceCpu && Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_VULKAN") == "1"
+};
+if (!models.IsReady(settings.ModelId, SpeechTask.File))
+{
+    throw new InvalidOperationException($"Install {settings.ModelId} and its subtitle dependencies in {models.RootPath}.");
 }
 
-using var speech = new WhisperSpeechRecognizer(models, preferGpu: !forceCpu);
+using var speech = new ConfigurableSpeechRecognizer(models, () => settings,
+    Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_RUNTIME"));
 var files = new FileTranscription(speech);
 if (fileErrors)
 {
