@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace OpenTypeless.Desktop;
@@ -7,6 +8,9 @@ internal sealed record AutomationFocus(int[] RuntimeId, bool IsPassword, bool Ac
 internal static class SelectionAutomation
 {
     private const int PasswordProperty = 30019;
+    private const int HasKeyboardFocus = 30008;
+    private const int ControlTypeProperty = 30003;
+    private const int PaneControlType = 50033;
     private const int ValuePatternAvailable = 30043;
     private const int ValueReadOnly = 30046;
     private const int TextPatternAvailable = 30040;
@@ -29,14 +33,32 @@ internal static class SelectionAutomation
         });
     }
 
-    public static AutomationFocus? GetFocus() => GetFocus(checkEditable: false);
+    public static AutomationFocus? GetFocus() => GetFocus(CreateClient(), checkEditable: false);
 
-    public static AutomationFocus? GetEditableFocus() => GetFocus(checkEditable: true);
+    public static AutomationFocus? GetEditableFocus() => GetFocus(CreateClient(), checkEditable: true);
 
-    private static AutomationFocus? GetFocus(bool checkEditable)
+    public static AutomationFocus? CaptureFocus(Func<bool> isCurrent)
     {
-        var element = CreateClient().GetFocusedElement();
-        if (element is null) return null;
+        var start = Stopwatch.GetTimestamp();
+        var client = CreateClient();
+        while (isCurrent())
+        {
+            var focus = GetFocus(client, checkEditable: false);
+            if (focus is not null) return isCurrent() ? focus : null;
+            if (Stopwatch.GetElapsedTime(start) >= TimeSpan.FromMilliseconds(600)) break;
+            // The first UI Automation query can activate a browser's accessibility tree.
+            Thread.Sleep(30);
+        }
+        return null;
+    }
+
+    private static AutomationFocus? GetFocus(IAutomation client, bool checkEditable)
+    {
+        var element = client.GetFocusedElement();
+        if (element is null || element.GetCurrentPropertyValue(HasKeyboardFocus) is not true) return null;
+        if (element.GetCurrentPropertyValue(ControlTypeProperty) is PaneControlType &&
+            element.GetCurrentPropertyValue(ValuePatternAvailable) is not true &&
+            element.GetCurrentPropertyValue(TextPatternAvailable) is not true) return null;
         var runtimeId = element.GetRuntimeId();
         if (runtimeId is not { Length: > 0 }) return null;
         var password = element.GetCurrentPropertyValue(PasswordProperty) is true;
@@ -58,6 +80,7 @@ internal static class SelectionAutomation
     {
         var element = CreateClient().GetFocusedElement();
         if (element is null || !element.GetRuntimeId().AsSpan().SequenceEqual(expected.RuntimeId) ||
+            element.GetCurrentPropertyValue(HasKeyboardFocus) is not true ||
             element.GetCurrentPropertyValue(PasswordProperty) is true ||
             element.GetCurrentPattern(TextPattern) is not ITextPattern textPattern)
             return null;

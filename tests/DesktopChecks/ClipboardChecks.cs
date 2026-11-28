@@ -87,7 +87,8 @@ internal static class ClipboardChecks
         var type = typeof(DesktopClipboard).Assembly.GetType("OpenTypeless.Desktop.ClipboardPaste", throwOnError: true)!;
         var method = type.GetMethod("DispatchAsync", BindingFlags.Static | BindingFlags.Public)!;
         Func<CancellationToken, Task<TextDeliveryResult>> validate = _ => Task.FromResult(validation);
-        return (Task<TextDeliveryResult>)method.Invoke(null, [Temporary, validate, send, CancellationToken.None])!;
+        Func<CancellationToken, Task<TextDeliveryResult>> dispatch = _ => Task.FromResult(send());
+        return (Task<TextDeliveryResult>)method.Invoke(null, [Temporary, validate, dispatch, CancellationToken.None])!;
     }
 
     private static void WriteHtml(nint owner, uint format, byte[] bytes)

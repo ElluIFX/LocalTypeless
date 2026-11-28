@@ -13,7 +13,7 @@ internal static class ClipboardPaste
     private static int _snapshotRunning;
 
     public static async Task<TextDeliveryResult> DispatchAsync(string text, Func<CancellationToken, Task<TextDeliveryResult>> validateTarget,
-        Func<TextDeliveryResult> sendPaste, CancellationToken cancellationToken)
+        Func<CancellationToken, Task<TextDeliveryResult>> sendPaste, CancellationToken cancellationToken)
     {
         if (SynchronizationContext.Current is null) return TextDeliveryResult.Rejected;
         var sequence = DesktopClipboard.Sequence;
@@ -48,7 +48,7 @@ internal static class ClipboardPaste
             bool? restored = null;
             try
             {
-                result = sendPaste();
+                result = await sendPaste(cancellationToken);
                 if (result == TextDeliveryResult.Delivered) await Task.Delay(400);
             }
             finally

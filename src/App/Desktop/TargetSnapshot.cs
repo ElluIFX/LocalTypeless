@@ -15,7 +15,7 @@ public sealed class TargetSnapshot
     {
         _focus = focus;
         ClipboardSequence = DesktopClipboard.Sequence;
-        _automationFocus = SelectionAutomation.Run(() => IsCurrent() ? SelectionAutomation.GetFocus() : null);
+        _automationFocus = SelectionAutomation.Run(() => SelectionAutomation.CaptureFocus(IsCurrent));
     }
 
     public uint ClipboardSequence { get; }
@@ -65,7 +65,7 @@ public sealed class TargetSnapshot
             if (replaced.HasValue) return replaced.Value;
             var validation = await ValidatePasteTargetAsync(current, cancellationToken);
             if (validation != TextDeliveryResult.Delivered) return validation;
-            return await ClipboardPaste.DispatchAsync(text, token => ValidatePasteTargetAsync(current, token), SendPaste, cancellationToken);
+            return await ClipboardPaste.DispatchAsync(text, token => ValidatePasteTargetAsync(current, token), SendPasteAsync, cancellationToken);
         }
 
         // Windows processes the input batch without interspersing other keyboard input.
@@ -112,23 +112,35 @@ public sealed class TargetSnapshot
         var validation = ValidateInputTarget();
         if (validation != TextDeliveryResult.Delivered) return validation;
         var actual = await WaitForAutomationAsync(SelectionAutomation.Run(SelectionAutomation.GetEditableFocus), cancellationToken);
-        if (actual is null || !actual.AcceptsTextPaste) return TextDeliveryResult.Rejected;
-        return expected.RuntimeId.AsSpan().SequenceEqual(actual.RuntimeId) ? ValidateInputTarget() : TextDeliveryResult.FocusChanged;
+        if (actual is null) return TextDeliveryResult.Rejected;
+        if (!expected.RuntimeId.AsSpan().SequenceEqual(actual.RuntimeId)) return TextDeliveryResult.FocusChanged;
+        return actual.AcceptsTextPaste ? ValidateInputTarget() : TextDeliveryResult.Rejected;
     }
 
-    private TextDeliveryResult SendPaste()
+    private async Task<TextDeliveryResult> SendPasteAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var validation = ValidateInputTarget();
         if (validation != TextDeliveryResult.Delivered) return validation;
-        Input[] input = [VirtualKeyInput(0x11, false), VirtualKeyInput(0x56, false), VirtualKeyInput(0x56, true), VirtualKeyInput(0x11, true)];
+        const ushort leftControlScan = 0x1D;
+        var pasteScan = (ushort)MapVirtualKeyEx(0x56, 0, GetKeyboardLayout(_focus.Thread));
+        if (pasteScan == 0) return TextDeliveryResult.Rejected;
+        Input[] input = [ScanInput(leftControlScan, false), ScanInput(pasteScan, false), ScanInput(pasteScan, true)];
         var sent = SendInput((uint)input.Length, input, Marshal.SizeOf<Input>());
-        if (sent == input.Length) return TextDeliveryResult.Delivered;
-        if (sent != 0)
+        if (sent == 0) return TextDeliveryResult.Rejected;
+        try
         {
-            Input[] release = [VirtualKeyInput(0x56, true), VirtualKeyInput(0x11, true)];
+            // Chromium can process the paste key through the input method asynchronously.
+            if (sent == input.Length) await Task.Delay(80);
+            return sent == input.Length ? TextDeliveryResult.Delivered : TextDeliveryResult.Rejected;
+        }
+        finally
+        {
+            Input[] release = sent == input.Length
+                ? [ScanInput(leftControlScan, true)]
+                : [ScanInput(pasteScan, true), ScanInput(leftControlScan, true)];
             SendInput((uint)release.Length, release, Marshal.SizeOf<Input>());
         }
-        return TextDeliveryResult.Rejected;
     }
 
     private static bool SupportsMultilineReplacement(string className) =>
@@ -162,10 +174,10 @@ public sealed class TargetSnapshot
         Data = new InputData { Keyboard = new KeyboardInput { Scan = codeUnit, Flags = keyUp ? 0x0006u : 0x0004u } }
     };
 
-    private static Input VirtualKeyInput(ushort virtualKey, bool keyUp) => new()
+    private static Input ScanInput(ushort scan, bool keyUp) => new()
     {
         Type = 1,
-        Data = new InputData { Keyboard = new KeyboardInput { VirtualKey = virtualKey, Flags = keyUp ? 0x0002u : 0 } }
+        Data = new InputData { Keyboard = new KeyboardInput { Scan = scan, Flags = keyUp ? 0x000Au : 0x0008u } }
     };
 
     private readonly record struct FocusIdentity(nint Window, nint Control, uint Thread, uint Process);
@@ -208,6 +220,8 @@ public sealed class TargetSnapshot
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern nint GetKeyboardLayout(uint threadId);
+    [DllImport("user32.dll", EntryPoint = "MapVirtualKeyExW")] private static extern uint MapVirtualKeyEx(uint code, uint mapType, nint keyboardLayout);
     [DllImport("user32.dll")] private static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint hwnd, StringBuilder className, int capacity);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(nint hwnd, int index);
