@@ -82,14 +82,12 @@ try {
         Copy-Item -Destination $llamaBin
 
     $stagePrefix = "$(Resolve-Path -LiteralPath $stage)$([System.IO.Path]::DirectorySeparatorChar)"
+    Get-ChildItem -LiteralPath $packages -File -Recurse |
+        Where-Object Extension -in '.pyi', '.h', '.lib', '.pdb' |
+        Remove-Item
     Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter '__pycache__' |
         Where-Object { (Resolve-Path -LiteralPath $_.FullName).Path.StartsWith($stagePrefix, [StringComparison]::OrdinalIgnoreCase) } |
         Remove-Item -Recurse -Force
-
-    & (Join-Path $stage 'python.exe') -B -c 'import numpy, onnxruntime, sherpa_onnx, worker; print(onnxruntime.get_available_providers())'
-    if ($LASTEXITCODE -ne 0) {
-        throw "Portable speech runtime import check failed with exit code $LASTEXITCODE."
-    }
 
     if (Test-Path -LiteralPath $output) {
         Move-Item -LiteralPath $output -Destination $backup

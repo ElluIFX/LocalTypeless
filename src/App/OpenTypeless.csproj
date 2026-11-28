@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishDir">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
@@ -18,15 +18,23 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' Or '$(_IsPublishing)' == 'true' Or '$(PublishProfile)' == 'win-x64'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <SatelliteResourceLanguages>zh-CN;en-US</SatelliteResourceLanguages>
+  </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957"/>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0"/>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0"/>
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0"/>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.8.0" PrivateAssets="all"/>
     <ProjectReference Include="..\Core\OpenTypeless.Core.csproj"/>
     <ProjectReference Include="..\Speech\OpenTypeless.Speech.csproj"/>
   </ItemGroup>
-  <Target Name="PublishCompiledWinUIResources" BeforeTargets="ComputeFilesToPublish">
+  <Target Name="PublishCompiledWinUIResources" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <CompiledWinUIResource Include="$(TargetDir)*.xbf;$(TargetDir)$(AssemblyName).pri"/>
       <ResolvedFileToPublish Include="@(CompiledWinUIResource)">
@@ -34,5 +42,31 @@
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       </ResolvedFileToPublish>
     </ItemGroup>
+  </Target>
+  <Target Name="SelectPortableRuntime" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishSingleFile)' == 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\resolve-cpp-runtime.ps1&quot;"
+          EnvironmentVariables="OPENTYPELESS_PUBLISH_CRT=$(CppRuntimeDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" ItemName="PortableCppRuntime"/>
+    </Exec>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '(?i)^runtimes[\\/](?!win-x64[\\/])'))
+          Or ('%(ResolvedFileToPublish.Extension)' == '.mui' And !$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '(?i)^(zh-CN|en-US)[\\/]')))
+          Or $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '(?i)^Assets[\\/](?!AppIcon\.ico$)|^(app\.manifest|Package\.appxmanifest|RestartAgent\.exe)$|\.(pdb|pubxml|xaml)$'))" />
+      <ResolvedFileToPublish Include="@(PortableCppRuntime)">
+        <RelativePath>%(PortableCppRuntime.Filename)%(PortableCppRuntime.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+  <Target Name="StagePortableExecutable" BeforeTargets="PrepareForPublish" Condition="'$(PublishSingleFile)' == 'true'">
+    <PropertyGroup>
+      <PortableDestination>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))</PortableDestination>
+      <PublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'bundle'))</PublishDir>
+    </PropertyGroup>
+  </Target>
+  <Target Name="AssemblePortableRelease" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\assemble-release.ps1&quot; -OutputDirectory &quot;$(PortableDestination).&quot; -CompiledExecutable &quot;$(PublishedSingleFilePath)&quot;"
+          EnvironmentVariables="OPENTYPELESS_PUBLISH_MODELS=$(ModelsDirectory);OPENTYPELESS_PUBLISH_CAPSWRITER=$(CapsWriterPath);OPENTYPELESS_PUBLISH_FFMPEG=$(FFmpegPath)"/>
   </Target>
 </Project>

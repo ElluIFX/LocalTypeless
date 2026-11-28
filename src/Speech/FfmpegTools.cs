@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Speech;
 
@@ -13,11 +14,8 @@ public sealed record FfmpegTools(string FfmpegPath, string FfprobePath)
         }
 
         var searchPath = Environment.GetEnvironmentVariable("PATH") ?? "";
-        var folders = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, "FFmpeg"),
-            AppContext.BaseDirectory
-        }.Concat(searchPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
+        var folders = searchPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Prepend(Path.Combine(PortableResources.DirectoryPath, "FFmpeg"));
         foreach (var folder in folders)
         {
             if (!Path.IsPathFullyQualified(folder))
@@ -52,7 +50,7 @@ public sealed record FfmpegTools(string FfmpegPath, string FfprobePath)
         {
             settings.ArgumentList.Add(argument);
         }
-        return Process.Start(settings) ?? throw new InvalidOperationException($"Could not start {Path.GetFileName(executable)}.");
+        return Process.Start(settings) ?? throw new InvalidOperationException(L10n.Get("Core.ProcessStartFailed", Path.GetFileName(executable)));
     }
 
     internal static void Terminate(Process process)
