@@ -1,4 +1,9 @@
 using System.Diagnostics;
+using System.Reflection;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Shapes;
 using OpenTypeless.Core;
 using OpenTypeless.Desktop;
 
@@ -131,21 +136,43 @@ internal static class Program
 
     private static async Task VerifyOverlayAsync(StatusOverlay overlay, nint editor, nint first, CancellationToken cancellationToken)
     {
-        overlay.Show("正在听写", listening: true);
+        var label = ReadOverlayField<TextBlock>(overlay, "_label");
+        var meter = ReadOverlayField<StackPanel>(overlay, "_meter");
+        var bars = ReadOverlayField<Rectangle[]>(overlay, "_bars");
+        var recording = L10n.Get("Desktop.Recording");
+        overlay.Show(recording, listening: true);
+        var initialHeight = bars.Max(bar => bar.Height);
         overlay.SetLevel(.65f);
         await Task.Delay(250, cancellationToken);
         var overlayHandle = NativeFixture.FindOwnWindow(L10n.Get("Desktop.OverlayTitle"));
         Require(NativeFixture.IsVisible(overlayHandle), "the recording overlay is visible");
         Require(NativeFixture.ForegroundWindow == editor && NativeFixture.FocusedWindow(editor) == first,
             "the recording overlay opens without activating or changing focus");
-        overlay.Show("正在转写");
+        var peer = FrameworkElementAutomationPeer.CreatePeerForElement(label);
+        Require(peer?.GetName() == recording, $"recording status automation text: {recording}");
+        var signalHeight = bars.Max(bar => bar.Height);
+        Require(meter.Visibility == Visibility.Visible && signalHeight > initialHeight,
+            $"the recording meter responds to a synthetic level ({initialHeight:F1} to {signalHeight:F1} DIPs)");
+        var transcribing = L10n.Get("Desktop.Transcribing");
+        overlay.Show(transcribing);
         await Task.Delay(150, cancellationToken);
+        Require(peer?.GetName() == transcribing && meter.Visibility == Visibility.Collapsed,
+            $"recognition status automation text: {transcribing}");
         Require(NativeFixture.ForegroundWindow == editor && NativeFixture.FocusedWindow(editor) == first,
             "the processing overlay keeps the same focus");
+        var processingRole = L10n.Get("Desktop.ProcessingRole", "Fixture");
+        overlay.Show(processingRole);
+        await Task.Delay(150, cancellationToken);
+        Require(peer?.GetName() == processingRole && meter.Visibility == Visibility.Collapsed,
+            $"role status automation text: {processingRole}");
         overlay.Hide();
         await WaitUntilAsync(() => !NativeFixture.IsVisible(overlayHandle),
             "the overlay hides after the exit animation", cancellationToken);
     }
+
+    private static T ReadOverlayField<T>(StatusOverlay overlay, string name) where T : class =>
+        typeof(StatusOverlay).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(overlay) as T
+        ?? throw new InvalidOperationException($"Could not find the overlay fixture element {name}.");
 
     private static async Task WaitUntilAsync(Func<bool> condition, string check, CancellationToken cancellationToken)
     {
