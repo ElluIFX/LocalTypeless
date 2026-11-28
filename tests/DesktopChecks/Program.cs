@@ -36,6 +36,7 @@ internal static class Program
 
     private static int Run(string[] args)
     {
+        if (args is ["--hotkeys"]) return HotkeyChecks.Run();
         if (args is ["--clipboard-worker"]) return ClipboardChecks.Run();
         if (args is ["--native-only"])
         {
@@ -49,7 +50,7 @@ internal static class Program
         }
         if (args is not ["--interactive"])
         {
-            Console.Error.WriteLine("Use --isolated for editor checks or --isolated-clipboard for a private clipboard transaction check.");
+            Console.Error.WriteLine("Use --isolated for editor checks, --isolated-clipboard for clipboard checks, or --hotkeys for shortcut checks.");
             return 2;
         }
 
