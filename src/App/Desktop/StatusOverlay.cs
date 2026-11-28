@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -9,12 +12,15 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.UI.ViewManagement;
+using WinRT;
 
 namespace OpenTypeless.Desktop;
 
 public sealed class StatusOverlay : IDisposable
 {
     private const int Height = 48;
+    private const int CollapsedHeight = 34;
+    private const int CollapsedWidth = 68;
     private const int NormalWidth = 232;
     private const int MaximumWidth = 340;
     private readonly Window _window;
@@ -30,8 +36,17 @@ public sealed class StatusOverlay : IDisposable
     private readonly StackPanel _meter;
     private readonly Rectangle[] _bars = new Rectangle[5];
     private readonly SolidColorBrush _accent = new(ColorHelper.FromArgb(255, 122, 226, 207));
+    private readonly SolidColorBrush _surface = new();
+    private readonly SolidColorBrush _stroke = new();
+    private readonly SolidColorBrush _textColor = new();
+    private DesktopAcrylicController? _acrylic;
+    private SystemBackdropConfiguration? _backdropConfiguration;
     private int _width;
-    private bool _listening, _visible, _disposed;
+    private double _renderedWidth = CollapsedWidth, _renderedHeight = CollapsedHeight, _renderedOpacity;
+    private double _initialWidth, _initialHeight, _initialOpacity;
+    private long _transitionStart;
+    private TimeSpan _transitionDuration;
+    private bool _listening, _visible, _dismissing, _disposed, _useAcrylic = true;
     private float _level, _displayLevel;
 
     public StatusOverlay()
@@ -47,13 +62,13 @@ public sealed class StatusOverlay : IDisposable
         SetWindowLong(_hwnd, -20, (style & ~0x00040000) | 0x08000080);
         _subclass = new WindowSubclass(_hwnd, OnMessage);
         _timer = _window.DispatcherQueue.CreateTimer();
-        _timer.Interval = TimeSpan.FromMilliseconds(33);
-        _timer.Tick += (_, _) => RenderLevel();
+        _timer.Interval = TimeSpan.FromMilliseconds(16);
+        _timer.Tick += (_, _) => Tick();
 
         _label = new TextBlock
         {
             FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = _textColor
         };
         AutomationProperties.SetLiveSetting(_label, AutomationLiveSetting.Polite);
         _icon = new FontIcon { Glyph = "\uE720", FontSize = 16 };
@@ -79,14 +94,25 @@ public sealed class StatusOverlay : IDisposable
         layout.Children.Add(indicator);
         layout.Children.Add(_label);
         layout.Children.Add(_meter);
-        _capsule = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Height / 2), Child = layout };
+        _capsule = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Height / 2), Child = layout,
+            Background = _surface, BorderBrush = _stroke };
         _window.Content = _capsule;
+        _capsule.ActualThemeChanged += (_, _) => ApplyTheme();
+        ApplyTheme();
+    }
+
+    public void SetTheme(ElementTheme theme, bool useAcrylic)
+    {
+        _useAcrylic = useAcrylic;
+        _capsule.RequestedTheme = theme;
         ApplyTheme();
     }
 
     public void Show(string text, bool listening = false, bool working = true)
     {
         if (_disposed) return;
+        var wasVisible = _visible;
+        var previousWidth = _width;
         _label.Text = text;
         _label.Measure(new Windows.Foundation.Size(double.PositiveInfinity, Height));
         _width = Math.Clamp((int)Math.Ceiling(_label.DesiredSize.Width) + (listening ? 115 : 72), NormalWidth, MaximumWidth);
@@ -98,11 +124,13 @@ public sealed class StatusOverlay : IDisposable
         _icon.Visibility = animate ? Visibility.Collapsed : Visibility.Visible;
         _spinner.IsActive = animate;
         _spinner.Visibility = animate ? Visibility.Visible : Visibility.Collapsed;
+        var reopening = _dismissing;
+        _dismissing = false;
         _visible = true;
-        Position();
+        if (!wasVisible || reopening || previousWidth != _width)
+            Animate(wasVisible ? 220 : 260);
         if (!_window.AppWindow.IsVisible) _window.AppWindow.Show(activateWindow: false);
-        if (listening && _settings.AnimationsEnabled) _timer.Start();
-        else _timer.Stop();
+        UpdateTimer();
     }
 
     public void SetLevel(float level)
@@ -113,27 +141,86 @@ public sealed class StatusOverlay : IDisposable
 
     public void Hide()
     {
-        if (!_visible) return;
+        if (!_visible || _dismissing) return;
+        _dismissing = true;
+        _listening = false;
+        _spinner.IsActive = false;
+        Animate(220);
+    }
+
+    private void FinishHide()
+    {
         _visible = false;
+        _dismissing = false;
         _timer.Stop();
         _spinner.IsActive = false;
         _level = _displayLevel = 0;
         RenderLevel();
         _window.AppWindow.Hide();
+        _transitionStart = 0;
+        _renderedWidth = CollapsedWidth;
+        _renderedHeight = CollapsedHeight;
+        _renderedOpacity = 0;
     }
 
     public void Dispose()
     {
         if (_disposed) return;
-        Hide();
+        if (_visible) FinishHide();
         _disposed = true;
+        _acrylic?.Dispose();
         _subclass.Dispose();
         _window.Close();
     }
 
+    private void Animate(int milliseconds)
+    {
+        _initialWidth = _renderedWidth;
+        _initialHeight = _renderedHeight;
+        _initialOpacity = _renderedOpacity;
+        _transitionDuration = TimeSpan.FromMilliseconds(milliseconds);
+        _transitionStart = Stopwatch.GetTimestamp();
+        Tick();
+        UpdateTimer();
+    }
+
+    private void Tick()
+    {
+        if (_transitionStart != 0)
+        {
+            var progress = _settings.AnimationsEnabled
+                ? Math.Min(1, Stopwatch.GetElapsedTime(_transitionStart) / _transitionDuration) : 1;
+            var eased = _dismissing ? progress * progress : 1 - Math.Pow(1 - progress, 3);
+            _renderedWidth = Interpolate(_initialWidth, _dismissing ? CollapsedWidth : _width, eased);
+            _renderedHeight = Interpolate(_initialHeight, _dismissing ? CollapsedHeight : Height, eased);
+            _renderedOpacity = Interpolate(_initialOpacity, _dismissing ? 0 : 1, eased);
+            _label.Opacity = _meter.Opacity = _renderedOpacity;
+            _capsule.CornerRadius = new CornerRadius(_renderedHeight / 2);
+            Position();
+            if (progress >= 1)
+            {
+                _transitionStart = 0;
+                if (_dismissing) FinishHide();
+                else UpdateTimer();
+            }
+        }
+        if (_listening) RenderLevel();
+    }
+
+    private void UpdateTimer()
+    {
+        if (_visible && _settings.AnimationsEnabled && (_transitionStart != 0 || _listening))
+        {
+            if (!_timer.IsRunning) _timer.Start();
+        }
+        else _timer.Stop();
+    }
+
+    private static double Interpolate(double start, double end, double amount) => start + (end - start) * amount;
+
     private void RenderLevel()
     {
-        _displayLevel = _settings.AnimationsEnabled ? Math.Max(_level, _displayLevel * .78f) : _level;
+        _displayLevel = _settings.AnimationsEnabled ? Math.Max(_level, _displayLevel * .88f) : _level;
         for (var index = 0; index < _bars.Length; index++)
             _bars[index].Height = 4 + 16 * Math.Sqrt(_displayLevel) * (1 - .26 * Math.Abs(2 - index));
     }
@@ -141,13 +228,59 @@ public sealed class StatusOverlay : IDisposable
     private void ApplyTheme()
     {
         var contrast = _accessibility.HighContrast;
-        _capsule.Background = new SolidColorBrush(contrast ? _settings.GetColorValue(UIColorType.Background) : ColorHelper.FromArgb(255, 21, 28, 33));
-        var foreground = contrast ? _settings.GetColorValue(UIColorType.Foreground) : Colors.White;
-        _label.Foreground = new SolidColorBrush(foreground);
-        _accent.Color = contrast ? foreground : ColorHelper.FromArgb(255, 122, 226, 207);
+        var dark = _capsule.ActualTheme == ElementTheme.Dark;
+        var background = dark ? ColorHelper.FromArgb(255, 31, 29, 38) : ColorHelper.FromArgb(255, 250, 248, 255);
+        var foreground = contrast ? _settings.GetColorValue(UIColorType.Foreground) :
+            dark ? Colors.White : ColorHelper.FromArgb(255, 30, 26, 40);
+        var blur = _useAcrylic && !contrast && _settings.AdvancedEffectsEnabled && DesktopAcrylicController.IsSupported();
+        if (!blur && _acrylic is not null)
+        {
+            _acrylic.Dispose();
+            _acrylic = null;
+            _backdropConfiguration = null;
+        }
+        if (blur && _acrylic is null) EnableAcrylic();
+        if (_backdropConfiguration is not null)
+        {
+            _backdropConfiguration.Theme = dark ? SystemBackdropTheme.Dark : SystemBackdropTheme.Light;
+            _acrylic!.FallbackColor = background;
+            _acrylic.TintColor = background;
+        }
+        _surface.Color = contrast ? _settings.GetColorValue(UIColorType.Background) :
+            _acrylic is null ? background : ColorHelper.FromArgb(0, 0, 0, 0);
+        _textColor.Color = foreground;
+        _accent.Color = contrast ? foreground :
+            dark ? ColorHelper.FromArgb(255, 191, 180, 248) : ColorHelper.FromArgb(255, 101, 83, 169);
         _icon.Foreground = _accent;
         _spinner.Foreground = _accent;
-        _capsule.BorderBrush = new SolidColorBrush(contrast ? foreground : ColorHelper.FromArgb(255, 63, 92, 96));
+        _stroke.Color = contrast ? foreground :
+            dark ? ColorHelper.FromArgb(210, 132, 123, 159) : ColorHelper.FromArgb(220, 161, 151, 184);
+    }
+
+    private void EnableAcrylic()
+    {
+        var controller = new DesktopAcrylicController
+        {
+            Kind = DesktopAcrylicKind.Thin,
+            TintOpacity = 0.22f,
+            LuminosityOpacity = 0.86f
+        };
+        var configuration = new SystemBackdropConfiguration { IsInputActive = true };
+        try
+        {
+            controller.SetSystemBackdropConfiguration(configuration);
+            if (controller.AddSystemBackdropTarget(_window.As<ICompositionSupportsSystemBackdrop>()))
+            {
+                _acrylic = controller;
+                _backdropConfiguration = configuration;
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is COMException or InvalidCastException)
+        {
+            Debug.WriteLine(exception);
+        }
+        controller.Dispose();
     }
 
     private void Position()
@@ -157,8 +290,8 @@ public sealed class StatusOverlay : IDisposable
         if (!GetMonitorInfo(monitor, ref info)) return;
         var scale = GetDpiForWindow(_hwnd) / 96.0;
         if (scale <= 0) scale = 1;
-        var width = (int)Math.Round(_width * scale);
-        var height = (int)Math.Round(Height * scale);
+        var width = (int)Math.Round(_renderedWidth * scale);
+        var height = (int)Math.Round(_renderedHeight * scale);
         var x = info.Work.Left + (info.Work.Right - info.Work.Left - width) / 2;
         var y = info.Work.Bottom - height - (int)Math.Round(18 * scale);
         var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, height, height);

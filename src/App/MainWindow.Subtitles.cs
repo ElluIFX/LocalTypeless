@@ -22,7 +22,9 @@ public sealed partial class MainWindow
         _files.SelectFile.Click += (_, _) => DispatcherQueue.TryEnqueue(SelectMedia);
         _files.Convert.Click += async (_, _) => await TranscribeMediaAsync();
         _files.Stop.Click += (_, _) => CancelFileTranscription();
+        _files.ManageModel.Click += (_, _) => Nav.SelectedItem = SettingsEntry;
         _files.Export.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportSubtitlesAsync());
+        RefreshSubtitleActions();
     }
 
     private void SelectMedia()
@@ -55,12 +57,13 @@ public sealed partial class MainWindow
 
     private async Task TranscribeMediaAsync()
     {
-        if (_quitting || _fileCancel is not null || _savingSubtitles || _mediaPath is not { } path)
+        if (_quitting || _fileCancel is not null || _modelOperation is not null || _savingSubtitles || _mediaPath is not { } path)
         {
             return;
         }
 
         using var cancellation = new CancellationTokenSource();
+        var settings = Settings;
         _fileCancel = cancellation;
         ClearSubtitleResult();
         RefreshSubtitleActions();
@@ -69,10 +72,10 @@ public sealed partial class MainWindow
 
         try
         {
-            if (_models.FindInstalledModel() is null)
+            if (!_models.IsReady(settings.Speech.ModelId, SpeechTask.File))
             {
                 SetSubtitleProgress(null);
-                SetSubtitleStatus("请在听写页下载本地语音模型");
+                SetSubtitleStatus("请在设置中安装所选模型和字幕所需组件");
                 return;
             }
             if (FfmpegTools.Find() is null)
@@ -82,8 +85,9 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var vocabulary = Settings.Vocabulary.ToArray();
-            var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(vocabulary));
+            var vocabulary = settings.Vocabulary.ToArray();
+            var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(vocabulary),
+                Task: SpeechTask.File, Settings: settings.Speech);
             var progress = new Progress<TranscriptionProgress>(update =>
             {
                 if (_fileCancel != cancellation || cancellation.IsCancellationRequested || _quitting)
@@ -212,10 +216,13 @@ public sealed partial class MainWindow
         var running = _fileCancel is not null;
         var available = !running && !_savingSubtitles && !_quitting;
         _files.SelectFile.IsEnabled = available;
-        _files.Convert.IsEnabled = available && _mediaPath is not null;
+        _files.Convert.IsEnabled = available && _modelOperation is null && _mediaPath is not null;
         _files.Stop.IsEnabled = running && !_fileCancel!.IsCancellationRequested;
         _files.Stop.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
         _files.Export.IsEnabled = available && _fileCompleted && _subtitleSegments.Count > 0;
+        _files.ManageModel.Visibility = !running && !_models.IsReady(Settings.Speech.ModelId, SpeechTask.File)
+            ? Visibility.Visible : Visibility.Collapsed;
+        if (_page == "settings") RefreshSettingsModelState();
     }
 
     private void SetSubtitleProgress(TranscriptionProgress? progress)
@@ -244,7 +251,7 @@ public sealed partial class MainWindow
     {
         FileNotFoundException file when Path.GetFileName(file.FileName) is { Length: > 0 } name
             => $"找不到文件 {name}，请重新选择",
-        FileNotFoundException => "本地语音模型不可用，请在听写页重新下载",
+        FileNotFoundException => "本地语音模型不可用，请在设置中检查模型文件",
         SpeechRuntimeUnavailableException => "无法加载语音识别组件，请确认程序已完整解压",
         UnauthorizedAccessException => "无法读取所选文件，请检查文件访问权限",
         MediaWithoutAudioException => "所选文件没有可转写的音轨",

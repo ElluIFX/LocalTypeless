@@ -8,9 +8,17 @@ public sealed record AppSettings
     public List<RoleSettings> Roles { get; init; } = BuiltInRoles.Create();
     public List<ProviderSettings> Providers { get; init; } = [];
     public List<VocabularyEntry> Vocabulary { get; init; } = [];
+    public LocalSpeechSettings Speech { get; init; } = new();
     public bool PolishEnabled { get; init; }
     public bool DefaultRoleEnabled { get; init; }
+    public AppTheme Theme { get; init; }
+    public AppMaterial Material { get; init; }
+    public int HoldThresholdMilliseconds { get; init; } = 350;
 }
+
+public enum AppTheme { System, Light, Dark }
+
+public enum AppMaterial { Mica, Acrylic, Solid }
 
 public enum TriggerMode { Hold, Toggle, Hybrid }
 

@@ -1,8 +1,12 @@
 <Window x:Class="OpenTypeless.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="OpenTypeless">
- <Window.SystemBackdrop><MicaBackdrop/></Window.SystemBackdrop>
  <Grid x:Name="Layout">
+  <Grid.Resources>
+   <Style x:Key="SolidWindowStyle" TargetType="Grid">
+    <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}"/>
+   </Style>
+  </Grid.Resources>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <TitleBar x:Name="TitleArea" Title="OpenTypeless">
    <TitleBar.IconSource><FontIconSource Glyph="&#xE720;"/></TitleBar.IconSource>
@@ -14,6 +18,10 @@
     <NavigationViewItem Content="热词本" Tag="words"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;"/></NavigationViewItem.Icon></NavigationViewItem>
     <NavigationViewItem Content="文件字幕" Tag="files"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8B2;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.MenuItems>
+   <NavigationView.FooterMenuItems>
+    <NavigationViewItem x:Name="SettingsEntry" Content="设置" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem Content="关于" Tag="about"><NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon></NavigationViewItem>
+   </NavigationView.FooterMenuItems>
    <Grid Padding="28,14,28,24" ColumnSpacing="12" RowSpacing="12">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}"/>

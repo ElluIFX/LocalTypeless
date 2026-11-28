@@ -11,6 +11,7 @@
      <Button x:Name="SelectFile" x:FieldModifier="internal" Content="选择文件"/>
      <Button x:Name="Convert" x:FieldModifier="internal" Content="开始转写" Style="{ThemeResource AccentButtonStyle}" IsEnabled="False"/>
      <Button x:Name="Stop" x:FieldModifier="internal" Content="取消" Visibility="Collapsed"/>
+     <Button x:Name="ManageModel" x:FieldModifier="internal" Content="管理模型" Visibility="Collapsed"/>
     </StackPanel>
     <ProgressBar x:Name="Progress" x:FieldModifier="internal" Minimum="0" Maximum="1" Visibility="Collapsed" AutomationProperties.Name="字幕转写进度"/>
    </StackPanel>

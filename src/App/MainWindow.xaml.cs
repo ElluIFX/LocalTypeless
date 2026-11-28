@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     private readonly StatisticsStore _statistics = new(DataDirectory);
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(90) };
     private readonly SpeechModelStore _models = new();
-    private readonly WhisperSpeechRecognizer _recognizer;
+    private readonly ConfigurableSpeechRecognizer _recognizer;
     private readonly RolePipeline _roles;
     private readonly StatusOverlay _overlay;
     private readonly NativeHotkeys _hotkeys;
@@ -36,7 +36,6 @@ public sealed partial class MainWindow : Window
     private string _page = "home";
     private AppSettings Settings { get; set; }
     private XamlRoot DialogRoot => Layout.XamlRoot;
-    private CancellationTokenSource? _download;
     private DictationStatistics _totals;
     private const int MainKey = 1, CancelKey = 2;
 
@@ -45,17 +44,27 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         string? startupWarning = null;
-        try { Settings = Store.Load(); }
+        try
+        {
+            Settings = Store.Load();
+            if (Settings.Speech is null || SpeechModelStore.Models.All(model => model.Id != Settings.Speech.ModelId))
+            {
+                Settings = Settings with { Speech = new LocalSpeechSettings() };
+                startupWarning = "已恢复默认语音模型设置";
+            }
+        }
         catch (Exception ex) { Settings = new AppSettings(); startupWarning = $"无法加载设置：{ex.Message}"; }
         try { _totals = _statistics.Load(); }
         catch (Exception ex) { _totals = new(0, 0, TimeSpan.Zero); startupWarning = $"无法加载听写统计：{ex.Message}"; }
-        _recognizer = new(_models);
+        _recognizer = new(_models, () => Settings.Speech);
         _roles = new(_http, Store.Credentials);
         _hotkeys = new(_hwnd);
         _tray = new(_hwnd);
         _overlay = new();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
+        Layout.ActualThemeChanged += (_, _) => ApplyCaptionTheme();
+        ApplyTheme();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         var scale = GetDpiForWindow(_hwnd) / 96.0;
         var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
@@ -75,6 +84,7 @@ public sealed partial class MainWindow : Window
         };
         SetupHome();
         SetupFiles();
+        SetupSettings();
         StartupShortcuts();
         Nav.SelectedItem = Nav.MenuItems[0];
         if (startupWarning is not null) Inform(startupWarning, InfoBarSeverity.Warning);
@@ -104,9 +114,12 @@ public sealed partial class MainWindow : Window
             "roles" => BuildRoles(),
             "words" => BuildWords(),
             "files" => _files,
+            "settings" => _settingsView,
+            "about" => BuildAbout(),
             _ => _home
         };
         RefreshHome();
+        if (_page == "settings") RefreshSettings();
     }
 
     private void Inform(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
@@ -118,7 +131,7 @@ public sealed partial class MainWindow : Window
 
     private async Task<bool> ConfirmAsync(string title, string message, string verb)
     {
-        var dialog = new ContentDialog { XamlRoot = DialogRoot, Title = title, Content = message,
+        var dialog = new ContentDialog { XamlRoot = DialogRoot, RequestedTheme = Layout.RequestedTheme, Title = title, Content = message,
             PrimaryButtonText = verb, CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
@@ -171,6 +184,7 @@ public sealed partial class MainWindow : Window
             StartupShortcuts();
             throw;
         }
+        ApplyTheme();
         RefreshHome();
     }
 
@@ -204,10 +218,10 @@ public sealed partial class MainWindow : Window
         _closing.Cancel();
         CancelSession();
         _fileCancel?.Cancel();
-        _download?.Cancel();
+        _modelOperation?.Cancel();
         try
         {
-            while (_active is not null || _fileCancel is not null || _download is not null || _retrying || _savingSubtitles)
+            while (_active is not null || _fileCancel is not null || _modelOperation is not null || _retrying || _savingSubtitles)
                 await Task.Delay(50);
             ShortcutField.CaptureChanged -= CaptureChanged;
             _hotkeys.Dispose();

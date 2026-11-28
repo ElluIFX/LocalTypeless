@@ -16,7 +16,12 @@
       </StackPanel>
      </StackPanel>
      <Viewbox Grid.Column="1" MaxWidth="128" Width="94" StretchDirection="DownOnly" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-      <Path x:FieldModifier="internal" x:Name="Signal" Data="M 5,30 L 5,38 M 18,19 L 18,50 M 31,6 L 31,62 M 44,16 L 44,52 M 57,1 L 57,67 M 70,15 L 70,53 M 83,24 L 83,44 M 96,29 L 96,39" Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Canvas Width="102" Height="70">
+       <Path x:Name="IdleSignal" Data="M 5,30 L 5,38 M 18,19 L 18,50 M 31,6 L 31,62 M 44,16 L 44,52 M 57,1 L 57,67 M 70,15 L 70,53 M 83,24 L 83,44 M 96,29 L 96,39"
+             Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path x:Name="LiveSignal" Visibility="Collapsed"
+             Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      </Canvas>
      </Viewbox>
     </Grid>
    </Border>
@@ -39,11 +44,10 @@
    <Border Style="{StaticResource PanelCard}">
     <Grid ColumnSpacing="12" RowSpacing="8">
      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <TextBlock Text="本地语音模型" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
      <TextBlock x:FieldModifier="internal" x:Name="Model" Grid.Row="1" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-     <Button x:FieldModifier="internal" x:Name="Install" Grid.Column="1" Grid.RowSpan="2" Content="下载模型"/>
-     <ProgressBar x:FieldModifier="internal" x:Name="Download" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" Maximum="1"/>
+     <Button x:FieldModifier="internal" x:Name="ManageModel" Grid.Column="1" Grid.RowSpan="2" Content="管理模型"/>
     </Grid>
    </Border>
   </StackPanel>

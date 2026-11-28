@@ -19,8 +19,8 @@ public sealed partial class MainWindow
     private static TextBlock EditorText(string value, bool secondary = false)
     {
         var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
-        if (secondary && Application.Current.Resources.TryGetValue("TextFillColorSecondaryBrush", out var brush))
-            text.Foreground = (Brush)brush;
+        if (secondary)
+            text.Style = (Style)Application.Current.Resources["SecondaryText"];
         return text;
     }
 
@@ -93,6 +93,7 @@ public sealed partial class MainWindow
         {
             Title = title,
             XamlRoot = DialogRoot,
+            RequestedTheme = Layout.RequestedTheme,
             PrimaryButtonText = "保存",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,

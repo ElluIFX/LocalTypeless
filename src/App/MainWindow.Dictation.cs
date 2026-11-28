@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         public bool Preview { get; } = preview;
         public int BindingId { get; } = bindingId;
         public long StartStamp { get; } = timestamp;
-        public RecordingGesture Gesture { get; } = new(mode);
+        public RecordingGesture Gesture { get; } = new(mode, settings.HoldThresholdMilliseconds);
         public TargetSnapshot? Target { get; } = preview ? null : TargetSnapshot.Capture();
         public uint ClipboardSequence { get; } = DesktopClipboard.Sequence;
         public MicrophoneRecorder Recorder { get; } = new();
@@ -35,7 +35,6 @@ public sealed partial class MainWindow
     private int _overlayVersion;
     private bool _listening;
     private bool _retrying;
-    private bool? _modelReady;
     private readonly CancellationTokenSource _closing = new();
 
     private void SetupHome()
@@ -51,7 +50,7 @@ public sealed partial class MainWindow
             var field = new ShortcutField(Settings.Shortcut);
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var body = new StackPanel { Spacing = 12, Children = { field, error } };
-            var dialog = new ContentDialog { Title = "听写快捷键", XamlRoot = DialogRoot, Content = body,
+            var dialog = new ContentDialog { Title = "听写快捷键", XamlRoot = DialogRoot, RequestedTheme = Layout.RequestedTheme, Content = body,
                 PrimaryButtonText = "保存", CloseButtonText = "取消" };
             dialog.PrimaryButtonClick += (_, args) =>
             {
@@ -67,20 +66,7 @@ public sealed partial class MainWindow
             Inform(copied ? "已复制听写结果" : "剪贴板正被占用，请重试", copied ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         };
         _home.Retry.Click += async (_, _) => await RetryRoleAsync();
-        _home.Install.Click += async (_, _) => await InstallModelAsync();
-        _ = CheckModelAsync();
-    }
-
-    private async Task CheckModelAsync()
-    {
-        try { _modelReady = await _models.FindVerifiedModelAsync(_closing.Token) is not null; }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex)
-        {
-            _modelReady = false;
-            Inform($"无法读取本地模型。{ex.Message}", InfoBarSeverity.Warning);
-        }
-        if (!_quitting) RefreshHome();
+        _home.ManageModel.Click += (_, _) => Nav.SelectedItem = SettingsEntry;
     }
 
     private void RefreshHome()
@@ -94,7 +80,7 @@ public sealed partial class MainWindow
             _ => $"按 {Settings.Shortcut} 开始，再按一次结束"
         };
         _home.Record.Content = _listening ? "结束录音" : "试录一段";
-        _home.Record.IsEnabled = !_quitting && !_retrying && (_active is null || _listening);
+        _home.Record.IsEnabled = !_quitting && !_retrying && _modelOperation is null && (_active is null || _listening);
         _home.Cancel.Visibility = _active is null ? Visibility.Collapsed : Visibility.Visible;
         _home.ChangeKey.IsEnabled = _active is null;
         _home.Result.Text = _lastText ?? "完成听写后，可在这里查看和复制结果";
@@ -108,41 +94,25 @@ public sealed partial class MainWindow
         var duration = _totals.AudioDuration;
         _home.Duration.Text = duration.TotalMinutes < 1 ? $"{(int)duration.TotalSeconds} 秒" :
             duration.TotalHours < 1 ? $"{(int)duration.TotalMinutes} 分" : $"{(int)duration.TotalHours} 小时 {duration.Minutes} 分";
-        _home.Model.Text = _modelReady switch
-        {
-            true => $"Whisper Small · 多语言{(_recognizer.RuntimeName is { } runtime ? $" · {runtime}" : " · 已就绪")}",
-            false => "Whisper Small · 多语言 · 下载约 190 MB",
-            _ => "正在校验语音模型…"
-        };
-        _home.Install.Visibility = _modelReady == false ? Visibility.Visible : Visibility.Collapsed;
-        _home.Install.Content = _download is null ? "下载模型" : "取消下载";
-        _home.Download.Visibility = _download is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private async Task InstallModelAsync()
-    {
-        if (_download is not null) { _download.Cancel(); return; }
-        using var source = _download = new();
-        _home.Download.Value = 0;
-        RefreshHome();
-        try
-        {
-            await _models.InstallAsync(new Progress<double>(value => _home.Download.Value = value), source.Token);
-            _modelReady = true;
-            Inform("本地模型已就绪", InfoBarSeverity.Success);
-        }
-        catch (OperationCanceledException) { Inform("已取消下载"); }
-        catch (Exception ex) { Inform($"模型下载失败。{ex.Message}", InfoBarSeverity.Error); }
-        finally { _download = null; RefreshHome(); }
+        var model = SelectedModel;
+        var modelState = _models.IsReady(model.Id) ? "已就绪" :
+            _models.IsModelReady(model.Id) ? "缺少所需组件" : "缺少模型文件";
+        _home.Model.Text = $"{model.DisplayName} · {modelState}";
+        if (_page == "settings") RefreshSettingsModelState();
     }
 
     private void BeginRecording(Guid? roleId, bool preview, int bindingId = 0, TriggerMode mode = TriggerMode.Toggle, long timestamp = 0)
     {
         if (_active is not null || _quitting || _retrying) return;
-        if (_modelReady == false || _models.FindInstalledModel() is null)
+        if (_modelOperation is not null)
         {
-            EndOverlay("请先下载语音模型");
-            Inform("在听写页下载本地语音模型后即可开始录音", InfoBarSeverity.Warning);
+            EndOverlay("请等待语音模型安装完成");
+            return;
+        }
+        if (!_models.IsReady(Settings.Speech.ModelId))
+        {
+            EndOverlay("请在设置中安装语音模型");
+            Inform("请在设置中安装所选语音模型后再开始录音", InfoBarSeverity.Warning);
             return;
         }
         var session = new Dictation(Settings, roleId, preview, bindingId, mode, timestamp == 0 ? Stopwatch.GetTimestamp() : timestamp);
@@ -151,7 +121,11 @@ public sealed partial class MainWindow
         {
             session.Recorder.LevelChanged += level => DispatcherQueue.TryEnqueue(() =>
             {
-                if (_active == session && _listening) _overlay.SetLevel(level);
+                if (_active == session && _listening)
+                {
+                    _overlay.SetLevel(level);
+                    if (_page == "home") _home.AddAudioLevel(level);
+                }
             });
             session.Recorder.Start();
             _listening = true;
@@ -187,7 +161,8 @@ public sealed partial class MainWindow
             SetPhase(token.IsCancellationRequested ? "正在取消" : "正在转写");
             var samples = await session.Recorder.StopAsync();
             token.ThrowIfCancellationRequested();
-            var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(session.Settings.Vocabulary));
+            var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(session.Settings.Vocabulary),
+                Settings: session.Settings.Speech);
             var spoken = new StringBuilder();
             await foreach (var segment in _recognizer.RecognizeAsync(samples, options, token))
             {
@@ -239,7 +214,7 @@ public sealed partial class MainWindow
         catch (SpeechRuntimeUnavailableException)
         {
             terminal = "识别引擎不可用";
-            Inform("请从完整的程序目录启动，确认其中包含 runtimes 文件夹和 C++ 运行库", InfoBarSeverity.Error);
+            Inform("请完整解压发行包，确认 Resources/SpeechRuntime 内含语音识别组件", InfoBarSeverity.Error);
         }
         catch (Exception ex) { terminal = "听写失败"; Inform($"听写失败。{ex.Message}", InfoBarSeverity.Error); }
         finally { CompleteSession(session, terminal); }
@@ -275,6 +250,7 @@ public sealed partial class MainWindow
     {
         _overlayVersion++;
         _phase = phase;
+        _home.SetRecording(recording);
         _overlay.Show(phase, recording);
         RefreshHome();
     }
@@ -288,6 +264,7 @@ public sealed partial class MainWindow
         session.Recorder.Dispose();
         session.Cancel.Dispose();
         _phase = "准备听写";
+        _home.SetRecording(false);
         EndOverlay(terminal);
         RefreshHome();
     }

@@ -19,12 +19,15 @@ public static class NativeDialogs
     public static string? SaveSubtitles(nint owner, string suggestedName) => Show(
         (IFileDialog)new FileSaveDialog(), owner, [new("SubRip 字幕", "*.srt")], OverwritePrompt, suggestedName);
 
+    public static string? OpenFolder(nint owner) =>
+        Show((IFileDialog)new FileOpenDialog(), owner, [], 0x00000020, null);
+
     private static string? Show(IFileDialog dialog, nint owner, FileFilter[] filters, uint options, string? fileName)
     {
         try
         {
             dialog.SetOptions(dialog.GetOptions() | options | NoChangeDirectory | ForceFileSystem | PathMustExist);
-            dialog.SetFileTypes((uint)filters.Length, filters);
+            if (filters.Length != 0) dialog.SetFileTypes((uint)filters.Length, filters);
             if (fileName is not null)
             {
                 dialog.SetFileName(fileName);
