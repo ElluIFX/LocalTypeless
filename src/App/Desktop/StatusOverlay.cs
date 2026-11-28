@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -25,7 +26,9 @@ internal sealed class StatusOverlay : IDisposable
     private readonly DispatcherQueueTimer _timer;
     private readonly UISettings _appearance = new();
     private readonly AccessibilitySettings _accessibility = new();
-    private readonly Font _labelFont = new("Segoe UI Variable Text", 14, FontStyle.Bold, GraphicsUnit.Pixel);
+    private readonly Font _labelFont = new(
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "Microsoft YaHei UI" : "Segoe UI Variable Text",
+        14, FontStyle.Bold, GraphicsUnit.Pixel);
     private readonly StringFormat _textLayout = new(StringFormat.GenericTypographic)
     {
         LineAlignment = StringAlignment.Center,

@@ -255,7 +255,7 @@ public sealed partial class MainWindow
         var modelInstalled = _models.IsModelReady(model.Id);
         var fileReady = _models.IsReady(model.Id, SpeechTask.File);
         var componentReady = qwen ? _models.IsAlignerReady() : paraformer && _models.IsPunctuationReady();
-        _speechView.ModelPath.Text = Path.Combine(_models.RootPath, model.DirectoryName);
+        _speechView.ModelPath.Text = Path.GetFullPath(Path.Combine(_models.RootPath, model.DirectoryName));
         _speechView.ModelState.Text = fileReady ? SettingsText("ReadyForBoth") :
             modelReady ? SettingsText("MissingAligner") :
             modelInstalled ? SettingsText("MissingPunctuation") : SettingsText("MissingModel");
@@ -268,7 +268,7 @@ public sealed partial class MainWindow
         _speechView.ImportModel.Label = modelInstalled ? SettingsText("ReplaceFromFolder") : SettingsText("ImportFolder");
         _speechView.Dependency.Visibility = qwen || paraformer ? Visibility.Visible : Visibility.Collapsed;
         _speechView.DependencyTitle.Text = qwen ? "Qwen3-ForcedAligner" : "CT-Transformer";
-        _speechView.DependencyPath.Text = qwen ? _models.AlignerPath : _models.PunctuationPath;
+        _speechView.DependencyPath.Text = Path.GetFullPath(qwen ? _models.AlignerPath : _models.PunctuationPath);
         _speechView.DependencyState.Text = componentReady
             ? SettingsText("Installed")
             : qwen ? SettingsText("AlignerRequired") : SettingsText("PunctuationRequired");
