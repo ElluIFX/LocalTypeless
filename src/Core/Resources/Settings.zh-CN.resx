@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>在此设备上识别语音，用快捷键听写，或将文件转写为 SRT 字幕</value>
+  </data>
+  <data name="Acrylic" xml:space="preserve">
+    <value>亚克力</value>
+  </data>
+  <data name="AdvancedRecognition" xml:space="preserve">
+    <value>高级识别选项</value>
+  </data>
+  <data name="AlignerRequired" xml:space="preserve">
+    <value>文件字幕需要安装此组件</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="AppTheme" xml:space="preserve">
+    <value>应用主题</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Cancelling" xml:space="preserve">
+    <value>正在取消</value>
+  </data>
+  <data name="ChangeShortcut" xml:space="preserve">
+    <value>更改快捷键</value>
+  </data>
+  <data name="ChooseFile" xml:space="preserve">
+    <value>选择文件</value>
+  </data>
+  <data name="ChooseMedia" xml:space="preserve">
+    <value>选择音频或视频文件</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="DecodeTemperature" xml:space="preserve">
+    <value>解码温度</value>
+  </data>
+  <data name="DecodeTemperatureHelp" xml:space="preserve">
+    <value>解码温度越低，每一步生成的结果越稳定。设为 0 时，模型始终选择当前概率最高的词元</value>
+  </data>
+  <data name="DecodeTemperatureHelpLabel" xml:space="preserve">
+    <value>解码温度说明</value>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>诊断</value>
+  </data>
+  <data name="DiagnosticsDescription" xml:space="preserve">
+    <value>诊断日志记录操作结果和系统错误代码</value>
+  </data>
+  <data name="DictationReady" xml:space="preserve">
+    <value>准备听写</value>
+  </data>
+  <data name="DictationSessions" xml:space="preserve">
+    <value>听写次数</value>
+  </data>
+  <data name="DictationWords" xml:space="preserve">
+    <value>听写字数</value>
+  </data>
+  <data name="DownloadAgain" xml:space="preserve">
+    <value>重新下载</value>
+  </data>
+  <data name="DownloadComponent" xml:space="preserve">
+    <value>下载组件</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>正在下载 {0}</value>
+  </data>
+  <data name="DownloadModel" xml:space="preserve">
+    <value>下载模型</value>
+  </data>
+  <data name="EmptySubtitles" xml:space="preserve">
+    <value>转写后，字幕将逐段显示在这里</value>
+  </data>
+  <data name="EncoderBackend" xml:space="preserve">
+    <value>编码器后端</value>
+  </data>
+  <data name="ExportSrt" xml:space="preserve">
+    <value>导出 SRT</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="FunAsrDescription" xml:space="preserve">
+    <value>多语言识别，采用 ONNX 编码器与 GGUF 解码器</value>
+  </data>
+  <data name="HoldThreshold" xml:space="preserve">
+    <value>混合模式长按判定时间（毫秒）</value>
+  </data>
+  <data name="HoldThresholdHelp" xml:space="preserve">
+    <value>按住达到指定时间后，松开即结束录音</value>
+  </data>
+  <data name="ImportComponent" xml:space="preserve">
+    <value>导入组件</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>无法导入模型文件。{0}</value>
+  </data>
+  <data name="ImportFolder" xml:space="preserve">
+    <value>导入文件夹</value>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>正在导入 {0}</value>
+  </data>
+  <data name="InstallationCancelled" xml:space="preserve">
+    <value>已取消安装</value>
+  </data>
+  <data name="InstallationFailed" xml:space="preserve">
+    <value>无法安装模型文件。{0}</value>
+  </data>
+  <data name="Installed" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="InterfaceLanguage" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="InterfaceLanguageChanged" xml:space="preserve">
+    <value>已保存界面语言。请退出并重新启动应用</value>
+  </data>
+  <data name="InterfaceLanguageHelp" xml:space="preserve">
+    <value>退出并重新启动后生效</value>
+  </data>
+  <data name="LanguageArabic" xml:space="preserve">
+    <value>阿拉伯语</value>
+  </data>
+  <data name="LanguageCantonese" xml:space="preserve">
+    <value>粤语</value>
+  </data>
+  <data name="LanguageChinese" xml:space="preserve">
+    <value>中文</value>
+  </data>
+  <data name="LanguageCzech" xml:space="preserve">
+    <value>捷克语</value>
+  </data>
+  <data name="LanguageDanish" xml:space="preserve">
+    <value>丹麦语</value>
+  </data>
+  <data name="LanguageDutch" xml:space="preserve">
+    <value>荷兰语</value>
+  </data>
+  <data name="LanguageEnglish" xml:space="preserve">
+    <value>英语</value>
+  </data>
+  <data name="LanguageFilipino" xml:space="preserve">
+    <value>菲律宾语</value>
+  </data>
+  <data name="LanguageFinnish" xml:space="preserve">
+    <value>芬兰语</value>
+  </data>
+  <data name="LanguageFrench" xml:space="preserve">
+    <value>法语</value>
+  </data>
+  <data name="LanguageGerman" xml:space="preserve">
+    <value>德语</value>
+  </data>
+  <data name="LanguageGreek" xml:space="preserve">
+    <value>希腊语</value>
+  </data>
+  <data name="LanguageHindi" xml:space="preserve">
+    <value>印地语</value>
+  </data>
+  <data name="LanguageHungarian" xml:space="preserve">
+    <value>匈牙利语</value>
+  </data>
+  <data name="LanguageIndonesian" xml:space="preserve">
+    <value>印度尼西亚语</value>
+  </data>
+  <data name="LanguageItalian" xml:space="preserve">
+    <value>意大利语</value>
+  </data>
+  <data name="LanguageJapanese" xml:space="preserve">
+    <value>日语</value>
+  </data>
+  <data name="LanguageKorean" xml:space="preserve">
+    <value>韩语</value>
+  </data>
+  <data name="LanguageMacedonian" xml:space="preserve">
+    <value>马其顿语</value>
+  </data>
+  <data name="LanguageMalay" xml:space="preserve">
+    <value>马来语</value>
+  </data>
+  <data name="LanguagePersian" xml:space="preserve">
+    <value>波斯语</value>
+  </data>
+  <data name="LanguagePolish" xml:space="preserve">
+    <value>波兰语</value>
+  </data>
+  <data name="LanguagePortuguese" xml:space="preserve">
+    <value>葡萄牙语</value>
+  </data>
+  <data name="LanguageRomanian" xml:space="preserve">
+    <value>罗马尼亚语</value>
+  </data>
+  <data name="LanguageRussian" xml:space="preserve">
+    <value>俄语</value>
+  </data>
+  <data name="LanguageSpanish" xml:space="preserve">
+    <value>西班牙语</value>
+  </data>
+  <data name="LanguageSwedish" xml:space="preserve">
+    <value>瑞典语</value>
+  </data>
+  <data name="LanguageThai" xml:space="preserve">
+    <value>泰语</value>
+  </data>
+  <data name="LanguageTurkish" xml:space="preserve">
+    <value>土耳其语</value>
+  </data>
+  <data name="LanguageVietnamese" xml:space="preserve">
+    <value>越南语</value>
+  </data>
+  <data name="LastRuntime" xml:space="preserve">
+    <value>上次实际推理 · {0}{1}</value>
+  </data>
+  <data name="LatestDictation" xml:space="preserve">
+    <value>最近一次听写</value>
+  </data>
+  <data name="LicensesDescription" xml:space="preserve">
+    <value>发行包随附语音组件、FFmpeg 和其他依赖的许可证。模型权重的使用条款由模型发布方提供</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="LocalModel" xml:space="preserve">
+    <value>本地语音模型</value>
+  </data>
+  <data name="LocalSpeech" xml:space="preserve">
+    <value>本地语音识别</value>
+  </data>
+  <data name="ManageModel" xml:space="preserve">
+    <value>管理模型</value>
+  </data>
+  <data name="ManualImportHelp" xml:space="preserve">
+    <value>从发布页下载 models/onnx 下的两个编码器文件和 models/gguf 下的解码器文件，将三个文件放在同一文件夹后导入</value>
+  </data>
+  <data name="ManualImportHelpLabel" xml:space="preserve">
+    <value>手动导入说明</value>
+  </data>
+  <data name="Mica" xml:space="preserve">
+    <value>云母</value>
+  </data>
+  <data name="MissingAligner" xml:space="preserve">
+    <value>听写已就绪 · 文件字幕缺少时间对齐组件</value>
+  </data>
+  <data name="MissingModel" xml:space="preserve">
+    <value>缺少模型文件</value>
+  </data>
+  <data name="MissingPunctuation" xml:space="preserve">
+    <value>缺少标点组件</value>
+  </data>
+  <data name="ModelFiles" xml:space="preserve">
+    <value>模型文件</value>
+  </data>
+  <data name="ModelInstalled" xml:space="preserve">
+    <value>模型文件已安装</value>
+  </data>
+  <data name="ModelInstallProgress" xml:space="preserve">
+    <value>模型文件安装进度</value>
+  </data>
+  <data name="ModelSource" xml:space="preserve">
+    <value>模型下载来源</value>
+  </data>
+  <data name="NavAbout" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="NavDictation" xml:space="preserve">
+    <value>听写</value>
+  </data>
+  <data name="NavRoles" xml:space="preserve">
+    <value>角色与服务</value>
+  </data>
+  <data name="NavSettings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="NavSubtitles" xml:space="preserve">
+    <value>文件字幕</value>
+  </data>
+  <data name="NavVocabulary" xml:space="preserve">
+    <value>热词本</value>
+  </data>
+  <data name="NormalizeSpeech" xml:space="preserve">
+    <value>将口述数字和日期转为书写格式</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>开启</value>
+  </data>
+  <data name="OpenDiagnosticFolder" xml:space="preserve">
+    <value>打开诊断日志目录</value>
+  </data>
+  <data name="OpenFolderFailed" xml:space="preserve">
+    <value>无法打开目录。{0}</value>
+  </data>
+  <data name="OpenLicenseFolder" xml:space="preserve">
+    <value>打开许可证目录</value>
+  </data>
+  <data name="OpenModelFolder" xml:space="preserve">
+    <value>打开模型目录</value>
+  </data>
+  <data name="OpenModelReleases" xml:space="preserve">
+    <value>查看模型发布页</value>
+  </data>
+  <data name="ParaformerDescription" xml:space="preserve">
+    <value>采用 CPU 推理，使用 CT-Transformer 生成标点</value>
+  </data>
+  <data name="PunctuationRequired" xml:space="preserve">
+    <value>Paraformer 需要安装此标点组件</value>
+  </data>
+  <data name="QwenDescription" xml:space="preserve">
+    <value>多语言识别。文件字幕使用 Qwen3-ForcedAligner 生成时间戳</value>
+  </data>
+  <data name="ReadyForBoth" xml:space="preserve">
+    <value>听写与文件字幕已就绪</value>
+  </data>
+  <data name="RecognitionAuto" xml:space="preserve">
+    <value>自动识别</value>
+  </data>
+  <data name="RecognitionLanguage" xml:space="preserve">
+    <value>识别语言</value>
+  </data>
+  <data name="RecognitionModel" xml:space="preserve">
+    <value>识别模型</value>
+  </data>
+  <data name="RecordedDuration" xml:space="preserve">
+    <value>录音时长</value>
+  </data>
+  <data name="RefreshInstallation" xml:space="preserve">
+    <value>刷新安装状态</value>
+  </data>
+  <data name="ReplaceFromFolder" xml:space="preserve">
+    <value>从文件夹替换</value>
+  </data>
+  <data name="RetryRole" xml:space="preserve">
+    <value>重试角色</value>
+  </data>
+  <data name="RuntimeFallback" xml:space="preserve">
+    <value> · 已回退到可用后端</value>
+  </data>
+  <data name="SenseVoiceDescription" xml:space="preserve">
+    <value>多语言识别，支持指定识别语言</value>
+  </data>
+  <data name="SettingsSaveFailed" xml:space="preserve">
+    <value>无法保存设置。{0}</value>
+  </data>
+  <data name="Shortcuts" xml:space="preserve">
+    <value>快捷键</value>
+  </data>
+  <data name="Solid" xml:space="preserve">
+    <value>纯色</value>
+  </data>
+  <data name="SolidFallback" xml:space="preserve">
+    <value>当前环境使用纯色背景</value>
+  </data>
+  <data name="StartTranscription" xml:space="preserve">
+    <value>开始转写</value>
+  </data>
+  <data name="SubtitleCues" xml:space="preserve">
+    <value>字幕片段</value>
+  </data>
+  <data name="SubtitleDescription" xml:space="preserve">
+    <value>在本地生成带时间戳的 SRT 字幕</value>
+  </data>
+  <data name="SubtitlePreview" xml:space="preserve">
+    <value>字幕预览</value>
+  </data>
+  <data name="SubtitleProgress" xml:space="preserve">
+    <value>字幕转写进度</value>
+  </data>
+  <data name="TestRecording" xml:space="preserve">
+    <value>试录一段</value>
+  </data>
+  <data name="ThirdPartyLicenses" xml:space="preserve">
+    <value>第三方许可证</value>
+  </data>
+  <data name="UiLanguageChinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="UiLanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="UseVulkan" xml:space="preserve">
+    <value>使用 Vulkan 加速 GGUF 推理</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>版本 {0}</value>
+  </data>
+  <data name="WaitForCurrentTask" xml:space="preserve">
+    <value> · 当前任务结束后可安装模型</value>
+  </data>
+  <data name="WindowBackground" xml:space="preserve">
+    <value>窗口背景</value>
+  </data>
+</root>

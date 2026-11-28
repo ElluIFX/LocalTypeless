@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>Recognize speech on this device. Dictate with a shortcut or transcribe files to SRT subtitles</value>
+  </data>
+  <data name="Acrylic" xml:space="preserve">
+    <value>Acrylic</value>
+  </data>
+  <data name="AdvancedRecognition" xml:space="preserve">
+    <value>Advanced recognition options</value>
+  </data>
+  <data name="AlignerRequired" xml:space="preserve">
+    <value>Required for file subtitles</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="AppTheme" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Cancelling" xml:space="preserve">
+    <value>Cancelling</value>
+  </data>
+  <data name="ChangeShortcut" xml:space="preserve">
+    <value>Change shortcut</value>
+  </data>
+  <data name="ChooseFile" xml:space="preserve">
+    <value>Choose file</value>
+  </data>
+  <data name="ChooseMedia" xml:space="preserve">
+    <value>Choose an audio or video file</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="DecodeTemperature" xml:space="preserve">
+    <value>Decoding temperature</value>
+  </data>
+  <data name="DecodeTemperatureHelp" xml:space="preserve">
+    <value>A lower temperature reduces variation at each decoding step. At 0, the model always chooses the most probable token</value>
+  </data>
+  <data name="DecodeTemperatureHelpLabel" xml:space="preserve">
+    <value>About decoding temperature</value>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="DiagnosticsDescription" xml:space="preserve">
+    <value>The diagnostic log records operation results and system error codes</value>
+  </data>
+  <data name="DictationReady" xml:space="preserve">
+    <value>Ready to dictate</value>
+  </data>
+  <data name="DictationSessions" xml:space="preserve">
+    <value>Dictation sessions</value>
+  </data>
+  <data name="DictationWords" xml:space="preserve">
+    <value>Words dictated</value>
+  </data>
+  <data name="DownloadAgain" xml:space="preserve">
+    <value>Download again</value>
+  </data>
+  <data name="DownloadComponent" xml:space="preserve">
+    <value>Download component</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="DownloadModel" xml:space="preserve">
+    <value>Download model</value>
+  </data>
+  <data name="EmptySubtitles" xml:space="preserve">
+    <value>Subtitles will appear here as the file is transcribed</value>
+  </data>
+  <data name="EncoderBackend" xml:space="preserve">
+    <value>Encoder backend</value>
+  </data>
+  <data name="ExportSrt" xml:space="preserve">
+    <value>Export SRT</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="FunAsrDescription" xml:space="preserve">
+    <value>Multilingual recognition with an ONNX encoder and a GGUF decoder</value>
+  </data>
+  <data name="HoldThreshold" xml:space="preserve">
+    <value>Hybrid hold threshold (ms)</value>
+  </data>
+  <data name="HoldThresholdHelp" xml:space="preserve">
+    <value>After holding for this long, release to stop recording</value>
+  </data>
+  <data name="ImportComponent" xml:space="preserve">
+    <value>Import component</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Could not import model files. {0}</value>
+  </data>
+  <data name="ImportFolder" xml:space="preserve">
+    <value>Import folder</value>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Importing {0}</value>
+  </data>
+  <data name="InstallationCancelled" xml:space="preserve">
+    <value>Installation cancelled</value>
+  </data>
+  <data name="InstallationFailed" xml:space="preserve">
+    <value>Could not install model files. {0}</value>
+  </data>
+  <data name="Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="InterfaceLanguage" xml:space="preserve">
+    <value>Interface language</value>
+  </data>
+  <data name="InterfaceLanguageChanged" xml:space="preserve">
+    <value>Interface language saved. Quit and reopen the app to apply it</value>
+  </data>
+  <data name="InterfaceLanguageHelp" xml:space="preserve">
+    <value>Applies after you quit and reopen the app</value>
+  </data>
+  <data name="LanguageArabic" xml:space="preserve">
+    <value>Arabic</value>
+  </data>
+  <data name="LanguageCantonese" xml:space="preserve">
+    <value>Cantonese</value>
+  </data>
+  <data name="LanguageChinese" xml:space="preserve">
+    <value>Chinese</value>
+  </data>
+  <data name="LanguageCzech" xml:space="preserve">
+    <value>Czech</value>
+  </data>
+  <data name="LanguageDanish" xml:space="preserve">
+    <value>Danish</value>
+  </data>
+  <data name="LanguageDutch" xml:space="preserve">
+    <value>Dutch</value>
+  </data>
+  <data name="LanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="LanguageFilipino" xml:space="preserve">
+    <value>Filipino</value>
+  </data>
+  <data name="LanguageFinnish" xml:space="preserve">
+    <value>Finnish</value>
+  </data>
+  <data name="LanguageFrench" xml:space="preserve">
+    <value>French</value>
+  </data>
+  <data name="LanguageGerman" xml:space="preserve">
+    <value>German</value>
+  </data>
+  <data name="LanguageGreek" xml:space="preserve">
+    <value>Greek</value>
+  </data>
+  <data name="LanguageHindi" xml:space="preserve">
+    <value>Hindi</value>
+  </data>
+  <data name="LanguageHungarian" xml:space="preserve">
+    <value>Hungarian</value>
+  </data>
+  <data name="LanguageIndonesian" xml:space="preserve">
+    <value>Indonesian</value>
+  </data>
+  <data name="LanguageItalian" xml:space="preserve">
+    <value>Italian</value>
+  </data>
+  <data name="LanguageJapanese" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="LanguageKorean" xml:space="preserve">
+    <value>Korean</value>
+  </data>
+  <data name="LanguageMacedonian" xml:space="preserve">
+    <value>Macedonian</value>
+  </data>
+  <data name="LanguageMalay" xml:space="preserve">
+    <value>Malay</value>
+  </data>
+  <data name="LanguagePersian" xml:space="preserve">
+    <value>Persian</value>
+  </data>
+  <data name="LanguagePolish" xml:space="preserve">
+    <value>Polish</value>
+  </data>
+  <data name="LanguagePortuguese" xml:space="preserve">
+    <value>Portuguese</value>
+  </data>
+  <data name="LanguageRomanian" xml:space="preserve">
+    <value>Romanian</value>
+  </data>
+  <data name="LanguageRussian" xml:space="preserve">
+    <value>Russian</value>
+  </data>
+  <data name="LanguageSpanish" xml:space="preserve">
+    <value>Spanish</value>
+  </data>
+  <data name="LanguageSwedish" xml:space="preserve">
+    <value>Swedish</value>
+  </data>
+  <data name="LanguageThai" xml:space="preserve">
+    <value>Thai</value>
+  </data>
+  <data name="LanguageTurkish" xml:space="preserve">
+    <value>Turkish</value>
+  </data>
+  <data name="LanguageVietnamese" xml:space="preserve">
+    <value>Vietnamese</value>
+  </data>
+  <data name="LastRuntime" xml:space="preserve">
+    <value>Last run · {0}{1}</value>
+  </data>
+  <data name="LatestDictation" xml:space="preserve">
+    <value>Latest dictation</value>
+  </data>
+  <data name="LicensesDescription" xml:space="preserve">
+    <value>The distribution includes licenses for speech components, FFmpeg, and other dependencies. Model publishers provide the terms for model weights</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="LocalModel" xml:space="preserve">
+    <value>Local speech model</value>
+  </data>
+  <data name="LocalSpeech" xml:space="preserve">
+    <value>Local speech recognition</value>
+  </data>
+  <data name="ManageModel" xml:space="preserve">
+    <value>Manage models</value>
+  </data>
+  <data name="ManualImportHelp" xml:space="preserve">
+    <value>Download the two encoder files in models/onnx and the decoder file in models/gguf. Place all three files in one folder, then import it</value>
+  </data>
+  <data name="ManualImportHelpLabel" xml:space="preserve">
+    <value>Manual import instructions</value>
+  </data>
+  <data name="Mica" xml:space="preserve">
+    <value>Mica</value>
+  </data>
+  <data name="MissingAligner" xml:space="preserve">
+    <value>Ready for dictation · File subtitles require an aligner</value>
+  </data>
+  <data name="MissingModel" xml:space="preserve">
+    <value>Model files missing</value>
+  </data>
+  <data name="MissingPunctuation" xml:space="preserve">
+    <value>Punctuation component missing</value>
+  </data>
+  <data name="ModelFiles" xml:space="preserve">
+    <value>Model files</value>
+  </data>
+  <data name="ModelInstalled" xml:space="preserve">
+    <value>Model files installed</value>
+  </data>
+  <data name="ModelInstallProgress" xml:space="preserve">
+    <value>Model installation progress</value>
+  </data>
+  <data name="ModelSource" xml:space="preserve">
+    <value>Model download source</value>
+  </data>
+  <data name="NavAbout" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="NavDictation" xml:space="preserve">
+    <value>Dictation</value>
+  </data>
+  <data name="NavRoles" xml:space="preserve">
+    <value>Roles and providers</value>
+  </data>
+  <data name="NavSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="NavSubtitles" xml:space="preserve">
+    <value>File subtitles</value>
+  </data>
+  <data name="NavVocabulary" xml:space="preserve">
+    <value>Vocabulary</value>
+  </data>
+  <data name="NormalizeSpeech" xml:space="preserve">
+    <value>Format spoken numbers and dates as written text</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="OpenDiagnosticFolder" xml:space="preserve">
+    <value>Open diagnostic log folder</value>
+  </data>
+  <data name="OpenFolderFailed" xml:space="preserve">
+    <value>Could not open the folder. {0}</value>
+  </data>
+  <data name="OpenLicenseFolder" xml:space="preserve">
+    <value>Open license folder</value>
+  </data>
+  <data name="OpenModelFolder" xml:space="preserve">
+    <value>Open model folder</value>
+  </data>
+  <data name="OpenModelReleases" xml:space="preserve">
+    <value>View model releases</value>
+  </data>
+  <data name="ParaformerDescription" xml:space="preserve">
+    <value>Runs on CPU and uses CT-Transformer for punctuation</value>
+  </data>
+  <data name="PunctuationRequired" xml:space="preserve">
+    <value>Paraformer requires this punctuation component</value>
+  </data>
+  <data name="QwenDescription" xml:space="preserve">
+    <value>Multilingual recognition. Qwen3-ForcedAligner provides timestamps for file subtitles</value>
+  </data>
+  <data name="ReadyForBoth" xml:space="preserve">
+    <value>Ready for dictation and file subtitles</value>
+  </data>
+  <data name="RecognitionAuto" xml:space="preserve">
+    <value>Detect automatically</value>
+  </data>
+  <data name="RecognitionLanguage" xml:space="preserve">
+    <value>Recognition language</value>
+  </data>
+  <data name="RecognitionModel" xml:space="preserve">
+    <value>Recognition model</value>
+  </data>
+  <data name="RecordedDuration" xml:space="preserve">
+    <value>Recording time</value>
+  </data>
+  <data name="RefreshInstallation" xml:space="preserve">
+    <value>Refresh installation status</value>
+  </data>
+  <data name="ReplaceFromFolder" xml:space="preserve">
+    <value>Replace from folder</value>
+  </data>
+  <data name="RetryRole" xml:space="preserve">
+    <value>Retry role</value>
+  </data>
+  <data name="RuntimeFallback" xml:space="preserve">
+    <value> · Used an available fallback</value>
+  </data>
+  <data name="SenseVoiceDescription" xml:space="preserve">
+    <value>Multilingual recognition with a selectable language</value>
+  </data>
+  <data name="SettingsSaveFailed" xml:space="preserve">
+    <value>Could not save settings. {0}</value>
+  </data>
+  <data name="Shortcuts" xml:space="preserve">
+    <value>Shortcuts</value>
+  </data>
+  <data name="Solid" xml:space="preserve">
+    <value>Solid</value>
+  </data>
+  <data name="SolidFallback" xml:space="preserve">
+    <value>A solid background is active in this environment</value>
+  </data>
+  <data name="StartTranscription" xml:space="preserve">
+    <value>Start transcription</value>
+  </data>
+  <data name="SubtitleCues" xml:space="preserve">
+    <value>Subtitle cues</value>
+  </data>
+  <data name="SubtitleDescription" xml:space="preserve">
+    <value>Generate timestamped SRT subtitles locally</value>
+  </data>
+  <data name="SubtitlePreview" xml:space="preserve">
+    <value>Subtitle preview</value>
+  </data>
+  <data name="SubtitleProgress" xml:space="preserve">
+    <value>Subtitle transcription progress</value>
+  </data>
+  <data name="TestRecording" xml:space="preserve">
+    <value>Test recording</value>
+  </data>
+  <data name="ThirdPartyLicenses" xml:space="preserve">
+    <value>Third-party licenses</value>
+  </data>
+  <data name="UiLanguageChinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="UiLanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="UseVulkan" xml:space="preserve">
+    <value>Use Vulkan for GGUF inference</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="WaitForCurrentTask" xml:space="preserve">
+    <value> · Installation is available after the current task</value>
+  </data>
+  <data name="WindowBackground" xml:space="preserve">
+    <value>Window background</value>
+  </data>
+</root>

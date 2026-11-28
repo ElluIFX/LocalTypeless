@@ -1,6 +1,6 @@
 <Window x:Class="OpenTypeless.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="OpenTypeless">
+ xmlns:local="using:OpenTypeless" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="OpenTypeless">
  <Grid x:Name="Layout">
   <Grid.Resources>
    <Style x:Key="SolidWindowStyle" TargetType="Grid">
@@ -13,14 +13,14 @@
   </TitleBar>
   <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" OpenPaneLength="208" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="True" SelectionChanged="Navigate">
    <NavigationView.MenuItems>
-    <NavigationViewItem Content="听写" Tag="home"><NavigationViewItem.Icon><FontIcon Glyph="&#xE720;"/></NavigationViewItem.Icon></NavigationViewItem>
-    <NavigationViewItem Content="角色与服务" Tag="roles"><NavigationViewItem.Icon><FontIcon Glyph="&#xE716;"/></NavigationViewItem.Icon></NavigationViewItem>
-    <NavigationViewItem Content="热词本" Tag="words"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;"/></NavigationViewItem.Icon></NavigationViewItem>
-    <NavigationViewItem Content="文件字幕" Tag="files"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8B2;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem Content="{local:Loc Key=Settings.NavDictation}" Tag="home"><NavigationViewItem.Icon><FontIcon Glyph="&#xE720;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem Content="{local:Loc Key=Settings.NavRoles}" Tag="roles"><NavigationViewItem.Icon><FontIcon Glyph="&#xE716;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem Content="{local:Loc Key=Settings.NavVocabulary}" Tag="words"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem Content="{local:Loc Key=Settings.NavSubtitles}" Tag="files"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8B2;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.MenuItems>
    <NavigationView.FooterMenuItems>
-    <NavigationViewItem x:Name="SettingsEntry" Content="设置" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
-    <NavigationViewItem Content="关于" Tag="about"><NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem x:Name="SettingsEntry" Content="{local:Loc Key=Settings.NavSettings}" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
+    <NavigationViewItem Content="{local:Loc Key=Settings.NavAbout}" Tag="about"><NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon></NavigationViewItem>
    </NavigationView.FooterMenuItems>
    <Grid Padding="28,14,28,24" ColumnSpacing="12" RowSpacing="12">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>

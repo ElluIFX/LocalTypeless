@@ -24,15 +24,16 @@ public sealed partial class MainWindow
     private bool SelectedIsQwen => SelectedModel.Engine == "qwen_asr";
     private bool SelectedIsParaformer => SelectedModel.Engine == "paraformer";
     private bool CanInstallModel => !_quitting && _modelOperation is null && _active is null && _fileCancel is null;
+    private static string SettingsText(string key, params object?[] args) => L10n.Get("Settings." + key, args);
     private static readonly (string Value, string Label)[] QwenLanguages =
     [
-        ("arabic", "阿拉伯语"), ("german", "德语"), ("french", "法语"), ("spanish", "西班牙语"),
-        ("portuguese", "葡萄牙语"), ("indonesian", "印度尼西亚语"), ("italian", "意大利语"), ("russian", "俄语"),
-        ("thai", "泰语"), ("vietnamese", "越南语"), ("turkish", "土耳其语"), ("hindi", "印地语"),
-        ("malay", "马来语"), ("dutch", "荷兰语"), ("swedish", "瑞典语"), ("danish", "丹麦语"),
-        ("finnish", "芬兰语"), ("polish", "波兰语"), ("czech", "捷克语"), ("filipino", "菲律宾语"),
-        ("persian", "波斯语"), ("greek", "希腊语"), ("romanian", "罗马尼亚语"),
-        ("hungarian", "匈牙利语"), ("macedonian", "马其顿语")
+        ("arabic", SettingsText("LanguageArabic")), ("german", SettingsText("LanguageGerman")), ("french", SettingsText("LanguageFrench")), ("spanish", SettingsText("LanguageSpanish")),
+        ("portuguese", SettingsText("LanguagePortuguese")), ("indonesian", SettingsText("LanguageIndonesian")), ("italian", SettingsText("LanguageItalian")), ("russian", SettingsText("LanguageRussian")),
+        ("thai", SettingsText("LanguageThai")), ("vietnamese", SettingsText("LanguageVietnamese")), ("turkish", SettingsText("LanguageTurkish")), ("hindi", SettingsText("LanguageHindi")),
+        ("malay", SettingsText("LanguageMalay")), ("dutch", SettingsText("LanguageDutch")), ("swedish", SettingsText("LanguageSwedish")), ("danish", SettingsText("LanguageDanish")),
+        ("finnish", SettingsText("LanguageFinnish")), ("polish", SettingsText("LanguagePolish")), ("czech", SettingsText("LanguageCzech")), ("filipino", SettingsText("LanguageFilipino")),
+        ("persian", SettingsText("LanguagePersian")), ("greek", SettingsText("LanguageGreek")), ("romanian", SettingsText("LanguageRomanian")),
+        ("hungarian", SettingsText("LanguageHungarian")), ("macedonian", SettingsText("LanguageMacedonian"))
     ];
     private string? _languageEngine;
 
@@ -52,6 +53,15 @@ public sealed partial class MainWindow
         {
             if (_settingsView.MaterialChoice.SelectedIndex >= 0)
                 ChangeSetting(Settings with { Material = (AppMaterial)_settingsView.MaterialChoice.SelectedIndex });
+        };
+        _settingsView.InterfaceLanguageChoice.SelectionChanged += (_, _) =>
+        {
+            if (_refreshingSettings || _settingsView.InterfaceLanguageChoice.SelectedItem is not ComboBoxItem { Tag: string language })
+                return;
+            var previous = Settings.InterfaceLanguage;
+            ChangeSetting(Settings with { InterfaceLanguage = language });
+            if (Settings.InterfaceLanguage != previous)
+                Inform(SettingsText("InterfaceLanguageChanged"), InfoBarSeverity.Success);
         };
         _settingsView.HoldThresholdChoice.ValueChanged += (_, args) =>
         {
@@ -98,7 +108,7 @@ public sealed partial class MainWindow
         _settingsView.DownloadModel.Click += async (_, _) =>
         {
             var model = SelectedModel;
-            await TransferModelAsync($"正在下载 {model.DisplayName}",
+            await TransferModelAsync(SettingsText("Downloading", model.DisplayName),
                 (progress, token) => _models.InstallAsync(model.Id, progress, token));
         };
         _settingsView.ImportModel.Click += async (_, _) =>
@@ -110,9 +120,9 @@ public sealed partial class MainWindow
         _settingsView.DownloadDependency.Click += async (_, _) =>
         {
             if (SelectedIsQwen)
-                await TransferModelAsync("正在下载 Qwen3-ForcedAligner", _models.InstallAlignerAsync);
+                await TransferModelAsync(SettingsText("Downloading", "Qwen3-ForcedAligner"), _models.InstallAlignerAsync);
             else
-                await TransferModelAsync("正在下载 CT-Transformer", _models.InstallPunctuationAsync);
+                await TransferModelAsync(SettingsText("Downloading", "CT-Transformer"), _models.InstallPunctuationAsync);
         };
         _settingsView.ImportDependency.Click += async (_, _) =>
         {
@@ -124,7 +134,7 @@ public sealed partial class MainWindow
         _settingsView.CancelTransfer.Click += (_, _) =>
         {
             _settingsView.CancelTransfer.IsEnabled = false;
-            _settingsView.TransferLabel.Text = "正在取消";
+            _settingsView.TransferLabel.Text = SettingsText("Cancelling");
             _modelOperation?.Cancel();
         };
     }
@@ -133,7 +143,7 @@ public sealed partial class MainWindow
     {
         if (_refreshingSettings || _quitting || next == Settings) return;
         try { SaveSettings(next); }
-        catch (Exception exception) { Inform($"无法保存设置。{exception.Message}", InfoBarSeverity.Error); }
+        catch (Exception exception) { Inform(SettingsText("SettingsSaveFailed", exception.Message), InfoBarSeverity.Error); }
         RefreshSettings();
         RefreshSubtitleActions();
     }
@@ -153,8 +163,9 @@ public sealed partial class MainWindow
             var model = SelectedModel;
             _settingsView.ThemeChoice.SelectedIndex = Enum.IsDefined(Settings.Theme) ? (int)Settings.Theme : 0;
             _settingsView.MaterialChoice.SelectedIndex = Enum.IsDefined(Settings.Material) ? (int)Settings.Material : 0;
+            SelectOption(_settingsView.InterfaceLanguageChoice, Settings.InterfaceLanguage);
             _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
-            _settingsView.MaterialState.Text = "当前环境使用纯色背景";
+            _settingsView.MaterialState.Text = SettingsText("SolidFallback");
             _settingsView.MaterialState.Visibility = Settings.Material != AppMaterial.Solid && _appliedMaterial == AppMaterial.Solid
                 ? Visibility.Visible : Visibility.Collapsed;
             SelectOption(_settingsView.ModelChoice, model.Id);
@@ -163,17 +174,17 @@ public sealed partial class MainWindow
             {
                 var languages = _settingsView.LanguageChoice;
                 languages.Items.Clear();
-                if (SelectedIsParaformer) AddOption(languages, "auto", "中文");
+                if (SelectedIsParaformer) AddOption(languages, "auto", SettingsText("LanguageChinese"));
                 else
                 {
-                    AddOption(languages, "auto", "自动识别");
-                    AddOption(languages, "chinese", "中文");
-                    AddOption(languages, "english", "英语");
-                    AddOption(languages, "japanese", "日语");
+                    AddOption(languages, "auto", SettingsText("RecognitionAuto"));
+                    AddOption(languages, "chinese", SettingsText("LanguageChinese"));
+                    AddOption(languages, "english", SettingsText("LanguageEnglish"));
+                    AddOption(languages, "japanese", SettingsText("LanguageJapanese"));
                     if (model.Engine != "fun_asr_nano")
                     {
-                        AddOption(languages, "cantonese", "粤语");
-                        AddOption(languages, "korean", "韩语");
+                        AddOption(languages, "cantonese", SettingsText("LanguageCantonese"));
+                        AddOption(languages, "korean", SettingsText("LanguageKorean"));
                     }
                     if (SelectedIsQwen)
                         foreach (var (value, label) in QwenLanguages) AddOption(languages, value, label);
@@ -194,12 +205,12 @@ public sealed partial class MainWindow
             _settingsView.NormalizationChoice.Visibility = model.Engine == "sensevoice" ? Visibility.Visible : Visibility.Collapsed;
             _settingsView.NormalizationChoice.IsOn = Settings.Speech.InverseTextNormalization;
             _settingsView.ModelDescription.Text = SelectedIsQwen
-                ? "多语言识别。文件字幕使用 Qwen3-ForcedAligner 生成时间戳"
+                ? SettingsText("QwenDescription")
                 : model.Engine switch
                 {
-                    "fun_asr_nano" => "多语言识别，采用 ONNX 编码器与 GGUF 解码器",
-                    "sensevoice" => "多语言识别，支持指定识别语言",
-                    _ => "采用 CPU 推理，使用 CT-Transformer 生成标点"
+                    "fun_asr_nano" => SettingsText("FunAsrDescription"),
+                    "sensevoice" => SettingsText("SenseVoiceDescription"),
+                    _ => SettingsText("ParaformerDescription")
                 };
             _settingsView.SourceLink.NavigateUri = new Uri(model.DownloadUrl ?? SpeechModelStore.DownloadUrl);
             _settingsView.ManualImportHelp.Visibility = model.CanDownload ? Visibility.Collapsed : Visibility.Visible;
@@ -221,8 +232,8 @@ public sealed partial class MainWindow
                 .Replace("fun_asr_nano", "Fun-ASR-Nano", StringComparison.Ordinal)
                 .Replace("sensevoice", "SenseVoice-Small", StringComparison.Ordinal)
                 .Replace("paraformer", "Paraformer", StringComparison.Ordinal);
-            var fallback = _recognizer.LastUsedAccelerationFallback ? " · 已回退到可用后端" : "";
-            _settingsView.RuntimeStatus.Text = $"上次实际推理 · {runtime}{fallback}";
+            var fallback = _recognizer.LastUsedAccelerationFallback ? SettingsText("RuntimeFallback") : "";
+            _settingsView.RuntimeStatus.Text = SettingsText("LastRuntime", runtime, fallback);
         }
         var available = CanInstallModel;
         var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
@@ -230,26 +241,26 @@ public sealed partial class MainWindow
         var fileReady = _models.IsReady(model.Id, SpeechTask.File);
         var componentReady = qwen ? _models.IsAlignerReady() : paraformer && _models.IsPunctuationReady();
         _settingsView.ModelPath.Text = Path.Combine(_models.RootPath, model.DirectoryName);
-        _settingsView.ModelState.Text = fileReady ? "听写与文件字幕已就绪" :
-            modelReady ? "听写已就绪 · 文件字幕缺少时间对齐组件" :
-            modelInstalled ? "缺少标点组件" : "缺少模型文件";
+        _settingsView.ModelState.Text = fileReady ? SettingsText("ReadyForBoth") :
+            modelReady ? SettingsText("MissingAligner") :
+            modelInstalled ? SettingsText("MissingPunctuation") : SettingsText("MissingModel");
         if (_active is not null || _fileCancel is not null)
-            _settingsView.ModelState.Text += " · 当前任务结束后可安装模型";
+            _settingsView.ModelState.Text += SettingsText("WaitForCurrentTask");
         _settingsView.DownloadModel.Visibility = model.CanDownload ? Visibility.Visible : Visibility.Collapsed;
         _settingsView.DownloadModel.IsEnabled = available;
-        _settingsView.DownloadModel.Label = modelInstalled ? "重新下载" : "下载模型";
+        _settingsView.DownloadModel.Label = modelInstalled ? SettingsText("DownloadAgain") : SettingsText("DownloadModel");
         _settingsView.ImportModel.IsEnabled = available;
-        _settingsView.ImportModel.Label = modelInstalled ? "从文件夹替换" : "导入文件夹";
+        _settingsView.ImportModel.Label = modelInstalled ? SettingsText("ReplaceFromFolder") : SettingsText("ImportFolder");
         _settingsView.Dependency.Visibility = qwen || paraformer ? Visibility.Visible : Visibility.Collapsed;
         _settingsView.DependencyTitle.Text = qwen ? "Qwen3-ForcedAligner" : "CT-Transformer";
         _settingsView.DependencyPath.Text = qwen ? _models.AlignerPath : _models.PunctuationPath;
         _settingsView.DependencyState.Text = componentReady
-            ? "已安装"
-            : qwen ? "文件字幕需要安装此组件" : "Paraformer 需要安装此标点组件";
+            ? SettingsText("Installed")
+            : qwen ? SettingsText("AlignerRequired") : SettingsText("PunctuationRequired");
         _settingsView.DownloadDependency.IsEnabled = available;
-        _settingsView.DownloadDependency.Content = componentReady ? "重新下载" : "下载组件";
+        _settingsView.DownloadDependency.Content = componentReady ? SettingsText("DownloadAgain") : SettingsText("DownloadComponent");
         _settingsView.ImportDependency.IsEnabled = available;
-        _settingsView.ImportDependency.Content = componentReady ? "从文件夹替换" : "导入组件";
+        _settingsView.ImportDependency.Content = componentReady ? SettingsText("ReplaceFromFolder") : SettingsText("ImportComponent");
         _settingsView.Transfer.Visibility = _modelOperation is null ? Visibility.Collapsed : Visibility.Visible;
         _settingsView.CancelTransfer.IsEnabled = _modelOperation is { IsCancellationRequested: false };
     }
@@ -268,9 +279,9 @@ public sealed partial class MainWindow
         {
             var folder = NativeDialogs.OpenFolder(_hwnd);
             if (folder is not null)
-                await TransferModelAsync($"正在导入 {name}", (progress, token) => import(folder, progress, token));
+                await TransferModelAsync(SettingsText("Importing", name), (progress, token) => import(folder, progress, token));
         }
-        catch (Exception exception) { Inform($"无法导入模型文件。{exception.Message}", InfoBarSeverity.Error); }
+        catch (Exception exception) { Inform(SettingsText("ImportFailed", exception.Message), InfoBarSeverity.Error); }
     }
 
     private async Task TransferModelAsync(string message, Func<IProgress<double>, CancellationToken, Task> transfer)
@@ -292,15 +303,15 @@ public sealed partial class MainWindow
                 _settingsView.TransferProgress.Value = Math.Clamp(value, 0, 1);
             });
             await transfer(progress, operation.Token);
-            if (!_quitting) Inform("模型文件已安装", InfoBarSeverity.Success);
+            if (!_quitting) Inform(SettingsText("ModelInstalled"), InfoBarSeverity.Success);
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
         {
-            if (!_quitting) Inform("已取消安装");
+            if (!_quitting) Inform(SettingsText("InstallationCancelled"));
         }
         catch (Exception exception)
         {
-            if (!_quitting) Inform($"无法安装模型文件。{exception.Message}", InfoBarSeverity.Error);
+            if (!_quitting) Inform(SettingsText("InstallationFailed", exception.Message), InfoBarSeverity.Error);
         }
         finally
         {
@@ -370,8 +381,8 @@ public sealed partial class MainWindow
         var hero = new StackPanel { Spacing = 6, Children =
         {
             title,
-            EditorText($"版本 {version}", secondary: true),
-            EditorText("在此设备上识别语音，用快捷键听写，或将文件转写为 SRT 字幕")
+            EditorText(SettingsText("Version", version), secondary: true),
+            EditorText(SettingsText("AboutDescription"))
         } };
         var appSummary = new Grid { ColumnSpacing = 18 };
         appSummary.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -380,23 +391,23 @@ public sealed partial class MainWindow
         appSummary.Children.Add(hero);
         Grid.SetColumn(hero, 1);
         var licensesPath = Path.Combine(PortableResources.DirectoryPath, "Licenses");
-        var licenseTitle = EditorText("第三方许可证");
+        var licenseTitle = EditorText(SettingsText("ThirdPartyLicenses"));
         licenseTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         var licenses = new StackPanel { Spacing = 10, Children =
         {
             licenseTitle,
-            EditorText("发行包随附语音组件、FFmpeg 和其他依赖的许可证。模型权重的使用条款由模型发布方提供", secondary: true),
-            new HyperlinkButton { Content = "查看模型发布页", NavigateUri = new Uri(SpeechModelStore.DownloadUrl), Padding = new Thickness(0, 5, 0, 5) }
+            EditorText(SettingsText("LicensesDescription"), secondary: true),
+            new HyperlinkButton { Content = SettingsText("OpenModelReleases"), NavigateUri = new Uri(SpeechModelStore.DownloadUrl), Padding = new Thickness(0, 5, 0, 5) }
         } };
         if (Directory.Exists(licensesPath))
-            licenses.Children.Add(EditorAction("打开许可证目录", () => { OpenFolder(licensesPath); return Task.CompletedTask; }));
-        var diagnosticsTitle = EditorText("诊断");
+            licenses.Children.Add(EditorAction(SettingsText("OpenLicenseFolder"), () => { OpenFolder(licensesPath); return Task.CompletedTask; }));
+        var diagnosticsTitle = EditorText(SettingsText("Diagnostics"));
         diagnosticsTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         var diagnostics = new StackPanel { Spacing = 10, Children =
         {
             diagnosticsTitle,
-            EditorText("诊断日志记录操作结果和系统错误代码", secondary: true),
-            EditorAction("打开诊断日志目录", () =>
+            EditorText(SettingsText("DiagnosticsDescription"), secondary: true),
+            EditorAction(SettingsText("OpenDiagnosticFolder"), () =>
             {
                 OpenFolder(Path.Combine(PortableResources.DirectoryPath, "Config"));
                 return Task.CompletedTask;
@@ -413,6 +424,6 @@ public sealed partial class MainWindow
             Directory.CreateDirectory(path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
-        catch (Exception exception) { Inform($"无法打开目录。{exception.Message}", InfoBarSeverity.Error); }
+        catch (Exception exception) { Inform(SettingsText("OpenFolderFailed", exception.Message), InfoBarSeverity.Error); }
     }
 }
