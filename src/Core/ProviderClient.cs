@@ -18,21 +18,21 @@ public sealed class ProviderClient(HttpClient client)
             baseUri.Scheme is not ("https" or "http") || string.IsNullOrWhiteSpace(baseUri.Host) ||
             baseUri.Query.Length != 0 || baseUri.Fragment.Length != 0 || baseUri.UserInfo.Length != 0)
         {
-            throw new ArgumentException("请输入有效的 HTTP 或 HTTPS 基础地址");
+            throw new ArgumentException(L10n.Get("Core.InvalidProviderBaseUrl"));
         }
 
         string path = baseUri.AbsolutePath.TrimEnd('/');
         if (path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase) ||
             path.EndsWith("/messages", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException("请输入 API 基础地址，保留版本路径");
+            throw new ArgumentException(L10n.Get("Core.ProviderBaseUrlRequired"));
         }
 
         string resource = provider.Protocol switch
         {
             ProviderProtocol.OpenAI => "chat/completions",
             ProviderProtocol.Anthropic => "messages",
-            _ => throw new ArgumentException("模型服务的 API 类型无效")
+            _ => throw new ArgumentException(L10n.Get("Core.InvalidProviderProtocol"))
         };
         return new UriBuilder(baseUri) { Path = $"{path}/{resource}" }.Uri;
     }
@@ -41,15 +41,15 @@ public sealed class ProviderClient(HttpClient client)
         CancellationToken cancellationToken = default)
     {
         Uri endpoint = GetEndpoint(provider);
-        if (string.IsNullOrWhiteSpace(role.Model)) throw new ArgumentException("请输入模型名称");
+        if (string.IsNullOrWhiteSpace(role.Model)) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
         bool anthropic = provider.Protocol == ProviderProtocol.Anthropic;
         if (role.Temperature is double temperature &&
             (!double.IsFinite(temperature) || temperature < 0 || temperature > (anthropic ? 1 : 2)))
         {
-            throw new ArgumentException(anthropic ? "Anthropic 温度范围为 0 至 1" : "OpenAI 温度范围为 0 至 2");
+            throw new ArgumentException(anthropic ? L10n.Get("Core.AnthropicTemperature") : L10n.Get("Core.OpenAiTemperature"));
         }
 
-        if (role.MaxOutputTokens is <= 0) throw new ArgumentException("最大输出长度必须大于零");
+        if (role.MaxOutputTokens is <= 0) throw new ArgumentException(L10n.Get("Core.TokenLimitPositive"));
 
         var body = new Dictionary<string, object>
         {
@@ -71,7 +71,7 @@ public sealed class ProviderClient(HttpClient client)
         if (anthropic) request.Headers.Add("anthropic-version", "2023-06-01");
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            if (apiKey.Contains('\r') || apiKey.Contains('\n')) throw new ArgumentException("API 密钥格式无效");
+            if (apiKey.Contains('\r') || apiKey.Contains('\n')) throw new ArgumentException(L10n.Get("Core.InvalidApiKey"));
             if (anthropic)
                 request.Headers.Add("x-api-key", apiKey.Trim());
             else
@@ -83,10 +83,10 @@ public sealed class ProviderClient(HttpClient client)
         {
             string error = response.StatusCode switch
             {
-                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "模型服务拒绝访问，请检查 API 密钥",
-                HttpStatusCode.NotFound => "模型或 API 地址不存在",
-                HttpStatusCode.TooManyRequests => "模型服务请求过多，请稍后重试",
-                _ => $"模型服务返回错误（HTTP {(int)response.StatusCode}）"
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => L10n.Get("Core.ProviderAccessDenied"),
+                HttpStatusCode.NotFound => L10n.Get("Core.ProviderNotFound"),
+                HttpStatusCode.TooManyRequests => L10n.Get("Core.ProviderRateLimited"),
+                _ => L10n.Get("Core.ProviderHttpError", (int)response.StatusCode)
             };
             throw new ProviderException(error, response.StatusCode);
         }
@@ -96,13 +96,13 @@ public sealed class ProviderClient(HttpClient client)
             await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
             string? output = anthropic ? ReadAnthropic(document.RootElement) : ReadOpenAi(document.RootElement);
-            if (string.IsNullOrWhiteSpace(output)) throw new ProviderException("模型服务未返回文本");
+            if (string.IsNullOrWhiteSpace(output)) throw new ProviderException(L10n.Get("Core.ProviderEmptyOutput"));
             cancellationToken.ThrowIfCancellationRequested();
             return output;
         }
         catch (JsonException)
         {
-            throw new ProviderException("模型服务响应格式无效");
+            throw new ProviderException(L10n.Get("Core.ProviderInvalidResponse"));
         }
     }
 
@@ -114,8 +114,8 @@ public sealed class ProviderClient(HttpClient client)
         JsonElement choice = choices[0];
         if (TryGet(choice, "finish_reason", out var finish) && finish.ValueKind == JsonValueKind.String)
         {
-            if (finish.GetString() == "length") throw new ProviderException("模型输出超过长度限制");
-            if (finish.GetString() == "content_filter") throw new ProviderException("模型服务拒绝输出");
+            if (finish.GetString() == "length") throw new ProviderException(L10n.Get("Core.ProviderOutputLimit"));
+            if (finish.GetString() == "content_filter") throw new ProviderException(L10n.Get("Core.ProviderOutputRefused"));
         }
 
         if (!TryGet(choice, "message", out var message) || !TryGet(message, "content", out var content)) return null;
@@ -126,8 +126,8 @@ public sealed class ProviderClient(HttpClient client)
     {
         if (TryGet(root, "stop_reason", out var reason) && reason.ValueKind == JsonValueKind.String)
         {
-            if (reason.GetString() == "max_tokens") throw new ProviderException("模型输出超过长度限制");
-            if (reason.GetString() == "refusal") throw new ProviderException("模型服务拒绝输出");
+            if (reason.GetString() == "max_tokens") throw new ProviderException(L10n.Get("Core.ProviderOutputLimit"));
+            if (reason.GetString() == "refusal") throw new ProviderException(L10n.Get("Core.ProviderOutputRefused"));
         }
 
         return TryGet(root, "content", out var content) ? ReadTextBlocks(content) : null;

@@ -83,7 +83,7 @@ public sealed class SpeechModelStore
 
     internal static SpeechModelDefinition GetModel(string modelId) =>
         Models.FirstOrDefault(model => model.Id == modelId)
-        ?? throw new ArgumentException($"Unknown local speech model: {modelId}.", nameof(modelId));
+        ?? throw new ArgumentException(L10n.Get("Core.UnknownSpeechModel", modelId), nameof(modelId));
 
     public bool IsReady(string modelId, SpeechTask task = SpeechTask.Dictation)
     {
@@ -202,12 +202,12 @@ public sealed class SpeechModelStore
             AttributesToSkip = FileAttributes.ReparsePoint
         }).Select(directory => ResolveFiles(directory, pack)).OfType<FileInfo[]>().Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : throw new InvalidDataException(
-            $"Select a folder containing exactly one model pack ({string.Join(", ", pack.RequiredFiles)}).");
+            L10n.Get("Core.ImportModelFolder", string.Join(", ", pack.RequiredFiles)));
     }
 
     private async Task<string> DownloadPackAsync(ModelPack pack, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        var archive = pack.Archive ?? throw new InvalidOperationException("This model requires a local import.");
+        var archive = pack.Archive ?? throw new InvalidOperationException(L10n.Get("Core.LocalImportRequired"));
         Directory.CreateDirectory(RootPath);
         var staging = Directory.CreateTempSubdirectory("OpenTypeless-model-");
         try
@@ -223,7 +223,7 @@ public sealed class SpeechModelStore
                     bytes => progress?.Report(bytes * 0.7 / archive.Size), cancellationToken).ConfigureAwait(false);
                 if (digest != archive.Sha256)
                 {
-                    throw new InvalidDataException($"{archive.Name} failed SHA-256 verification.");
+                    throw new InvalidDataException(L10n.Get("Core.ModelChecksumFailed", archive.Name));
                 }
             }
 
@@ -241,7 +241,7 @@ public sealed class SpeechModelStore
                     var path = Path.GetFullPath(Path.Combine(extracted, entry.FullName));
                     if (!path.StartsWith(extracted + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new InvalidDataException("The model archive contains an invalid path.");
+                        throw new InvalidDataException(L10n.Get("Core.InvalidModelArchivePath"));
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     await using var input = entry.Open();
@@ -285,7 +285,7 @@ public sealed class SpeechModelStore
                 }
                 if (digest != await HashAsync(path, cancellationToken).ConfigureAwait(false))
                 {
-                    throw new InvalidDataException($"{source.Name} failed verification after copying.");
+                    throw new InvalidDataException(L10n.Get("Core.ModelCopyVerificationFailed", source.Name));
                 }
                 await VerifyGgufAsync(path, cancellationToken).ConfigureAwait(false);
                 manifest.Add(source.Name, digest);
@@ -338,19 +338,19 @@ public sealed class SpeechModelStore
     {
         var directory = Path.Combine(RootPath, pack.DirectoryName);
         var files = ResolveFiles(directory, pack)
-            ?? throw new FileNotFoundException($"Install the local speech model files in {directory}.", directory);
+            ?? throw new FileNotFoundException(L10n.Get("Core.MissingSpeechModel", directory), directory);
         var manifestPath = Path.Combine(directory, IntegrityManifest);
         var manifest = File.Exists(manifestPath)
             ? JsonSerializer.Deserialize<Dictionary<string, string>>(
                 await File.ReadAllTextAsync(manifestPath, cancellationToken).ConfigureAwait(false))
-                ?? throw new InvalidDataException($"Invalid model integrity manifest in {directory}.")
+                ?? throw new InvalidDataException(L10n.Get("Core.InvalidModelManifest", directory))
             : null;
         foreach (var file in files)
         {
             string? expected = null;
             if (manifest is not null && !manifest.TryGetValue(file.Name, out expected))
             {
-                throw new InvalidDataException($"The model integrity manifest is missing {file.Name}.");
+                throw new InvalidDataException(L10n.Get("Core.MissingModelManifestEntry", file.Name));
             }
             if (manifest is null && BundledFiles.TryGetValue(file.Name, out var bundled) && file.Length == bundled.Size)
             {
@@ -367,7 +367,7 @@ public sealed class SpeechModelStore
             }
             if (expected is not null && await HashAsync(file.FullName, cancellationToken).ConfigureAwait(false) != expected)
             {
-                throw new InvalidDataException($"{file.Name} failed SHA-256 verification.");
+                throw new InvalidDataException(L10n.Get("Core.ModelChecksumFailed", file.Name));
             }
             await VerifyGgufAsync(file.FullName, cancellationToken).ConfigureAwait(false);
             lock (_verifiedAssets)
@@ -389,7 +389,7 @@ public sealed class SpeechModelStore
         await input.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
         if (!header.AsSpan().SequenceEqual("GGUF"u8))
         {
-            throw new InvalidDataException($"{Path.GetFileName(path)} is not a GGUF model.");
+            throw new InvalidDataException(L10n.Get("Core.InvalidGgufModel", Path.GetFileName(path)));
         }
     }
 
@@ -405,7 +405,7 @@ public sealed class SpeechModelStore
             size += count;
             if (size > expectedSize)
             {
-                throw new InvalidDataException("The model data exceeds its expected size.");
+                throw new InvalidDataException(L10n.Get("Core.ModelDataTooLarge"));
             }
             await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
             hash.AppendData(buffer, 0, count);
@@ -417,7 +417,7 @@ public sealed class SpeechModelStore
         }
         if (size != expectedSize)
         {
-            throw new InvalidDataException("The model data is incomplete.");
+            throw new InvalidDataException(L10n.Get("Core.IncompleteModelData"));
         }
         return Convert.ToHexString(hash.GetHashAndReset());
     }

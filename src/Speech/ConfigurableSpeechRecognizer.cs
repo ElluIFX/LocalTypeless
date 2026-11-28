@@ -42,7 +42,7 @@ public sealed class ConfigurableSpeechRecognizer(
         {
             "CPU" => "CPU",
             "DML" => "DML",
-            _ => throw new ArgumentException($"Unknown ONNX execution provider: {settings.OnnxProvider}.")
+            _ => throw new ArgumentException(L10n.Get("Core.UnknownOnnxProvider", settings.OnnxProvider))
         };
         var hotwords = options.PreferredTerms?.Where(term => !string.IsNullOrWhiteSpace(term))
             .Select(term => term.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
@@ -129,7 +129,7 @@ public sealed class ConfigurableSpeechRecognizer(
                 await worker.StandardInput.WriteLineAsync(payload.AsMemory(), token).ConfigureAwait(false);
                 await worker.StandardInput.FlushAsync(token).ConfigureAwait(false);
                 response = await worker.StandardOutput.ReadLineAsync(token).ConfigureAwait(false)
-                    ?? throw new EndOfStreamException("The speech worker exited without a response.");
+                    ?? throw new EndOfStreamException(L10n.Get("Core.WorkerNoResponse"));
             }
             catch (Exception exception) when (exception is IOException or InvalidOperationException or OperationCanceledException)
             {
@@ -145,7 +145,7 @@ public sealed class ConfigurableSpeechRecognizer(
             try
             {
                 reply = JsonSerializer.Deserialize<WorkerResponse>(response, JsonSerializerOptions.Web)
-                    ?? throw new JsonException("The speech worker returned an empty response.");
+                    ?? throw new JsonException(L10n.Get("Core.WorkerEmptyResponse"));
             }
             catch (JsonException exception)
             {
@@ -156,7 +156,7 @@ public sealed class ConfigurableSpeechRecognizer(
             if (!string.IsNullOrWhiteSpace(reply.Error))
             {
                 StopWorker();
-                throw new InvalidOperationException(reply.Error);
+                throw new InvalidOperationException(L10n.Get("Core.SpeechRecognitionError", reply.Error));
             }
             RuntimeName = reply.Backend;
             LastUsedAccelerationFallback = reply.Backend is { } backend && model.Engine != "paraformer" &&
@@ -164,7 +164,7 @@ public sealed class ConfigurableSpeechRecognizer(
                     backend.Contains("(CPU", StringComparison.Ordinal) || backend.Contains("+CPU", StringComparison.Ordinal))
                 || settings.UseGpu && model.Engine is "qwen_asr" or "fun_asr_nano" &&
                     !backend.Contains("Vulkan", StringComparison.Ordinal));
-            return reply.Segments ?? throw new InvalidDataException("The speech worker returned no segment list.");
+            return reply.Segments ?? throw new InvalidDataException(L10n.Get("Core.WorkerMissingSegments"));
         }
         finally
         {
@@ -179,7 +179,7 @@ public sealed class ConfigurableSpeechRecognizer(
         if (!File.Exists(executable) || !File.Exists(workerScript))
         {
             throw new SpeechRuntimeUnavailableException(
-                new FileNotFoundException($"The speech runtime is missing from {_runtimeDirectory}."));
+                new FileNotFoundException(L10n.Get("Core.MissingSpeechRuntime", _runtimeDirectory)));
         }
 
         var startInfo = new ProcessStartInfo(executable)
@@ -223,7 +223,7 @@ public sealed class ConfigurableSpeechRecognizer(
             started = process.Start();
             if (!started)
             {
-                throw new InvalidOperationException("The speech worker failed to start.");
+                throw new InvalidOperationException(L10n.Get("Core.WorkerStartFailed"));
             }
             process.BeginErrorReadLine();
             return process;

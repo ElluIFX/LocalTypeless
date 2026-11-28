@@ -13,7 +13,7 @@ public sealed class StatisticsStore(string directory)
 
     public DictationStatistics Record(Guid sessionId, string text, TimeSpan audioDuration)
     {
-        if (sessionId == Guid.Empty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
+        if (sessionId == Guid.Empty) throw new ArgumentException(L10n.Get("Core.EmptySessionId"), nameof(sessionId));
         ArgumentOutOfRangeException.ThrowIfLessThan(audioDuration, TimeSpan.Zero);
         lock (Gate)
         {

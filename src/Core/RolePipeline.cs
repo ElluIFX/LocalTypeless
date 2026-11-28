@@ -128,18 +128,18 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
         cancellationToken.ThrowIfCancellationRequested();
         if (route.Role is not { } role) return new(route.Input, RoleOutcome.Raw);
         if (string.IsNullOrWhiteSpace(route.Input))
-            return new(route.OriginalText, RoleOutcome.Failed, "未检测到角色输入");
+            return new(route.OriginalText, RoleOutcome.Failed, L10n.Get("Core.RoleEmptyInput"));
 
         var context = route.Context;
         if (context.HasFlag(RoleContext.Selection) && selection is null)
-            return Failure(role, route, "无法读取选中的文本");
+            return Failure(role, route, L10n.Get("Core.RoleSelectionUnavailable"));
         if (context.HasFlag(RoleContext.Clipboard) && clipboard is null)
-            return Failure(role, route, "无法读取剪贴板文本");
+            return Failure(role, route, L10n.Get("Core.RoleClipboardUnavailable"));
 
         var provider = settings.Providers.Find(provider => provider.Id == role.ProviderId);
         if (provider is null || string.IsNullOrWhiteSpace(role.Model))
         {
-            return Failure(role, route, "请为角色选择模型服务和模型");
+            return Failure(role, route, L10n.Get("Core.RoleModelMissing"));
         }
 
         try
@@ -151,15 +151,15 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Failure(role, route, "模型服务请求超时");
+            return Failure(role, route, L10n.Get("Core.RoleProviderTimeout"));
         }
         catch (HttpRequestException)
         {
-            return Failure(role, route, "无法连接模型服务");
+            return Failure(role, route, L10n.Get("Core.RoleProviderUnreachable"));
         }
         catch (Exception exception) when (exception is CryptographicException or IOException or UnauthorizedAccessException)
         {
-            return Failure(role, route, "无法读取模型服务凭据或响应");
+            return Failure(role, route, L10n.Get("Core.RoleProviderReadFailed"));
         }
         catch (Exception exception) when (exception is ProviderException or ArgumentException)
         {

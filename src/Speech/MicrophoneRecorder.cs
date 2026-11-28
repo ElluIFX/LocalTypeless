@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NAudio.Wave;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Speech;
 
@@ -21,7 +22,7 @@ public sealed class MicrophoneRecorder : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_input is not null)
             {
-                throw new InvalidOperationException("Microphone capture is already active.");
+                throw new InvalidOperationException(L10n.Get("Core.MicrophoneAlreadyActive"));
             }
 
             var input = new WaveInEvent { WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 40 };

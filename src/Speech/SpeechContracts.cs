@@ -13,7 +13,7 @@ public sealed record SpeechOptions(
 public sealed record SpeechSegment(TimeSpan Start, TimeSpan End, string Text);
 
 public sealed class SpeechRuntimeUnavailableException(Exception cause)
-    : InvalidOperationException($"The local speech recognition runtime could not be loaded. {cause.Message}", cause);
+    : InvalidOperationException(L10n.Get("Core.SpeechRuntimeUnavailable", cause.Message), cause);
 
 public interface ISpeechRecognizer
 {

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using OpenTypeless.Core;
 
 namespace OpenTypeless.Speech;
 
@@ -13,7 +14,7 @@ public sealed record TranscriptionProgress(TimeSpan Processed, TimeSpan? Total)
         : null;
 }
 
-public sealed class MediaWithoutAudioException() : IOException("The media file contains no audio.");
+public sealed class MediaWithoutAudioException() : IOException(L10n.Get("Core.MediaWithoutAudio"));
 
 public sealed class FileTranscription(ISpeechRecognizer recognizer)
 {
@@ -32,11 +33,11 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
         var fullPath = Path.GetFullPath(path);
         if (!File.Exists(fullPath))
         {
-            throw new FileNotFoundException("The media file could not be found.", fullPath);
+            throw new FileNotFoundException(L10n.Get("Core.MediaNotFound"), fullPath);
         }
 
         var tools = FfmpegTools.Find(ffmpegPath)
-            ?? throw new FileNotFoundException("Select an FFmpeg executable with ffprobe.exe in the same folder.");
+            ?? throw new FileNotFoundException(L10n.Get("Core.FfmpegPairRequired"));
         var (audioOffset, duration) = await ProbeTimingAsync(tools.FfprobePath, fullPath, cancellationToken).ConfigureAwait(false);
         progress?.Report(new TranscriptionProgress(TimeSpan.Zero, duration));
 
@@ -62,7 +63,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
                 }
                 if (bytesBuffered % FrameSize != 0)
                 {
-                    throw new InvalidDataException("FFmpeg returned an incomplete audio sample.");
+                    throw new InvalidDataException(L10n.Get("Core.IncompleteAudioSample"));
                 }
 
                 var samples = MemoryMarshal.Cast<byte, float>(buffer.AsSpan(0, bytesBuffered));
@@ -94,7 +95,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             var error = await diagnostics.ConfigureAwait(false);
             if (ffmpeg.ExitCode != 0)
             {
-                throw new InvalidDataException($"FFmpeg could not decode audio. {error.Trim()}".TrimEnd());
+                throw new InvalidDataException(L10n.Get("Core.FfmpegFailed", error.Trim()).TrimEnd());
             }
             if (samplesProcessed == 0)
             {
@@ -162,7 +163,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             if (probe.ExitCode != 0)
             {
                 var error = await diagnostics.ConfigureAwait(false);
-                throw new InvalidDataException($"FFprobe could not read the media. {error.Trim()}".TrimEnd());
+                throw new InvalidDataException(L10n.Get("Core.FfprobeFailed", error.Trim()).TrimEnd());
             }
             using var info = JsonDocument.Parse(await output.ConfigureAwait(false));
             var root = info.RootElement;
