@@ -202,6 +202,7 @@ public sealed partial class MainWindow
                     _ => "采用 CPU 推理，使用 CT-Transformer 生成标点"
                 };
             _settingsView.SourceLink.NavigateUri = new Uri(model.DownloadUrl ?? SpeechModelStore.DownloadUrl);
+            _settingsView.ManualImportHelp.Visibility = model.CanDownload ? Visibility.Collapsed : Visibility.Visible;
             RefreshSettingsModelState();
         }
         finally { _refreshingSettings = false; }
@@ -212,6 +213,17 @@ public sealed partial class MainWindow
         var model = SelectedModel;
         var qwen = SelectedIsQwen;
         var paraformer = SelectedIsParaformer;
+        var runtime = _recognizer.RuntimeName;
+        _settingsView.RuntimeStatus.Visibility = string.IsNullOrWhiteSpace(runtime) ? Visibility.Collapsed : Visibility.Visible;
+        if (!string.IsNullOrWhiteSpace(runtime))
+        {
+            runtime = runtime.Replace("qwen_asr", "Qwen3-ASR", StringComparison.Ordinal)
+                .Replace("fun_asr_nano", "Fun-ASR-Nano", StringComparison.Ordinal)
+                .Replace("sensevoice", "SenseVoice-Small", StringComparison.Ordinal)
+                .Replace("paraformer", "Paraformer", StringComparison.Ordinal);
+            var fallback = _recognizer.LastUsedAccelerationFallback ? " · 已回退到可用后端" : "";
+            _settingsView.RuntimeStatus.Text = $"上次实际推理 · {runtime}{fallback}";
+        }
         var available = CanInstallModel;
         var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
         var modelInstalled = _models.IsModelReady(model.Id);
@@ -378,8 +390,20 @@ public sealed partial class MainWindow
         } };
         if (Directory.Exists(licensesPath))
             licenses.Children.Add(EditorAction("打开许可证目录", () => { OpenFolder(licensesPath); return Task.CompletedTask; }));
+        var diagnosticsTitle = EditorText("诊断");
+        diagnosticsTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        var diagnostics = new StackPanel { Spacing = 10, Children =
+        {
+            diagnosticsTitle,
+            EditorText("诊断日志记录操作结果和系统错误代码", secondary: true),
+            EditorAction("打开诊断日志目录", () =>
+            {
+                OpenFolder(Path.Combine(PortableResources.DirectoryPath, "Config"));
+                return Task.CompletedTask;
+            })
+        } };
         return EditorPage(new StackPanel { Spacing = 12, Padding = new Thickness(1, 0, 8, 16),
-            Children = { EditorCard(appSummary), EditorCard(licenses) } });
+            Children = { EditorCard(appSummary), EditorCard(licenses), EditorCard(diagnostics) } });
     }
 
     private void OpenFolder(string path)

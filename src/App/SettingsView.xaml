@@ -39,6 +39,9 @@
       <ComboBox x:Name="ProviderChoice" x:FieldModifier="internal" Grid.Column="1" Header="编码器后端" HorizontalAlignment="Stretch"/>
      </Grid>
      <ToggleSwitch x:Name="GpuChoice" x:FieldModifier="internal" Header="使用 Vulkan 加速 GGUF 推理" OnContent="开启" OffContent="关闭"/>
+     <TextBlock x:Name="RuntimeStatus" x:FieldModifier="internal" Visibility="Collapsed" TextWrapping="Wrap"
+                AutomationProperties.LiveSetting="Polite" Style="{ThemeResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
      <Expander x:Name="RecognitionOptions" x:FieldModifier="internal" Header="高级识别选项" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
       <StackPanel Spacing="10">
        <StackPanel x:Name="TemperatureOptions" x:FieldModifier="internal" Spacing="6">
@@ -82,7 +85,21 @@
        <Button x:Name="ImportDependency" x:FieldModifier="internal" Content="导入组件"/>
       </StackPanel>
      </StackPanel>
-     <HyperlinkButton x:Name="SourceLink" x:FieldModifier="internal" Content="模型下载来源" Padding="0,5"/>
+     <StackPanel Orientation="Horizontal" Spacing="6">
+      <HyperlinkButton x:Name="SourceLink" x:FieldModifier="internal" Content="模型下载来源" Padding="0,5"/>
+      <Button x:Name="ManualImportHelp" x:FieldModifier="internal" Visibility="Collapsed"
+              Style="{ThemeResource SubtleButtonStyle}" AutomationProperties.Name="手动导入说明">
+       <FontIcon Glyph="&#xE946;"/>
+       <ToolTipService.ToolTip>
+        <ToolTip><TextBlock Text="从发布页下载 models/onnx 下的两个编码器文件和 models/gguf 下的解码器文件，将三个文件放在同一文件夹后导入"
+                             TextWrapping="Wrap" MaxWidth="270"/></ToolTip>
+       </ToolTipService.ToolTip>
+       <Button.Flyout><Flyout>
+        <TextBlock Text="从发布页下载 models/onnx 下的两个编码器文件和 models/gguf 下的解码器文件，将三个文件放在同一文件夹后导入"
+                   TextWrapping="Wrap" MaxWidth="270"/>
+       </Flyout></Button.Flyout>
+      </Button>
+     </StackPanel>
      <StackPanel x:Name="Transfer" x:FieldModifier="internal" Visibility="Collapsed" Spacing="8">
       <TextBlock x:Name="TransferLabel" x:FieldModifier="internal" AutomationProperties.LiveSetting="Polite"/>
       <ProgressBar x:Name="TransferProgress" x:FieldModifier="internal" Maximum="1" AutomationProperties.Name="模型文件安装进度"/>
