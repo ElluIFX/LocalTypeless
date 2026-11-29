@@ -216,16 +216,16 @@ public sealed class TargetSnapshot
             return await PasteAsync();
         }
 
-        if (mode == TextDeliveryMode.Automatic && (_browserEditor || target.Input == TextEntrySupport.TextEditor))
+        if (mode == TextDeliveryMode.Automatic && (_browserEditor || target.Input == TextEntrySupport.TextEditor || text.Length > 24))
         {
             var paste = await PasteAsync();
             if (paste is not (TextDeliveryResult.ClipboardUnavailable or TextDeliveryResult.InputRejected)) return paste;
             target = await VerifyTargetAsync(focus, expectedSelection, cancellationToken);
             return target.Result == TextDeliveryResult.Delivered
-                ? SendUnicode(text, clipboardInputRevision, cancellationToken) : target.Result;
+                ? await SendUnicodeAsync(text, clipboardInputRevision, cancellationToken) : target.Result;
         }
 
-        var typed = SendUnicode(text, clipboardInputRevision, cancellationToken);
+        var typed = await SendUnicodeAsync(text, clipboardInputRevision, cancellationToken);
         return typed == TextDeliveryResult.InputRejected ? await PasteAsync() : typed;
 
         async Task<TextDeliveryResult> PasteAsync()
@@ -258,24 +258,42 @@ public sealed class TargetSnapshot
         }
     }
 
-    private TextDeliveryResult SendUnicode(string text, long? clipboardInputRevision, CancellationToken cancellationToken)
+    private async Task<TextDeliveryResult> SendUnicodeAsync(string text, long? clipboardInputRevision, CancellationToken cancellationToken)
     {
-        // Windows processes the input batch without interspersing other keyboard input.
-        var count = checked(text.Length * 2);
-        var input = ArrayPool<Input>.Shared.Rent(count);
+        // Send in small paced batches so target message queues and IME/Electron editors do not drop characters.
+        const int maxBatchChars = 8;
+        const int batchDelayMilliseconds = 14;
+        var buffer = ArrayPool<Input>.Shared.Rent((maxBatchChars + 1) * 2);
         try
         {
-            for (var index = 0; index < text.Length; index++)
+            var offset = 0;
+            while (offset < text.Length)
             {
-                input[index * 2] = UnicodeInput(text[index], false);
-                input[index * 2 + 1] = UnicodeInput(text[index], true);
+                cancellationToken.ThrowIfCancellationRequested();
+                var validation = ValidateInputTarget(clipboardInputRevision);
+                if (validation != TextDeliveryResult.Delivered) return validation;
+
+                var chunkLength = Math.Min(maxBatchChars, text.Length - offset);
+                if (offset + chunkLength < text.Length && char.IsHighSurrogate(text[offset + chunkLength - 1]))
+                    chunkLength++;
+
+                var count = chunkLength * 2;
+                for (var index = 0; index < chunkLength; index++)
+                {
+                    var ch = text[offset + index];
+                    buffer[index * 2] = UnicodeInput(ch, false);
+                    buffer[index * 2 + 1] = UnicodeInput(ch, true);
+                }
+
+                var result = ClassifyInputCount(NativeInput.Send(buffer, count), count);
+                if (result != TextDeliveryResult.Delivered) return result;
+                offset += chunkLength;
+                if (offset < text.Length)
+                    await Task.Delay(batchDelayMilliseconds, cancellationToken);
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            var validation = ValidateInputTarget(clipboardInputRevision);
-            if (validation != TextDeliveryResult.Delivered) return validation;
-            return ClassifyInputCount(NativeInput.Send(input, count), count);
+            return TextDeliveryResult.Delivered;
         }
-        finally { ArrayPool<Input>.Shared.Return(input, clearArray: true); }
+        finally { ArrayPool<Input>.Shared.Return(buffer, clearArray: true); }
     }
 
     private TextDeliveryResult ReplaceSelection(string text, bool multiline)

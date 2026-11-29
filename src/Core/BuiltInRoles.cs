@@ -77,7 +77,10 @@ public static class BuiltInRoles
         {
             bool useNewPrompt = IsPresetValue(role.Prompt, "LegacyPolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousPolishRolePrompt") ||
-                IsPresetValue(role.Prompt, "PreviousTaggedPolishRolePrompt");
+                IsPresetValue(role.Prompt, "PreviousTaggedPolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousV3PolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousV4PolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousV5PolishRolePrompt");
             return role with
             {
                 Name = L10n.Get("Core.PolishRoleName"),

@@ -22,7 +22,11 @@ internal sealed class SettingsPageRegistry
 
     internal ScrollViewer Render()
     {
-        var page = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 0, 16) };
+        var page = new StackPanel
+        {
+            Spacing = 20,
+            Padding = new Thickness(0, 4, 12, 24)
+        };
         foreach (var (headingKey, element) in _sections)
         {
             if (headingKey is null)
@@ -33,7 +37,7 @@ internal sealed class SettingsPageRegistry
 
             var heading = new TextBlock { Text = L10n.Get(headingKey), Style = Style("SectionHeadingText") };
             AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
-            var section = new StackPanel { Spacing = 8 };
+            var section = new StackPanel { Spacing = 12 };
             section.Children.Add(heading);
             section.Children.Add(element);
             page.Children.Add(section);
@@ -95,6 +99,7 @@ internal sealed class SettingsGroup
     internal SettingsGroup(string? expanderKey = null)
     {
         _nested = expanderKey is not null;
+        if (_nested) _items.Spacing = 2;
         Element = expanderKey is null
             ? new Border { Style = SettingsPageRegistry.Style("SettingsGroupCard"), Child = _items }
             : new Expander
@@ -102,8 +107,10 @@ internal sealed class SettingsGroup
                 Header = L10n.Get(expanderKey),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Margin = new Thickness(HorizontalInset, 8, HorizontalInset, 12),
-                Padding = new Thickness(HorizontalInset, 8, HorizontalInset, 8),
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(6),
+                Margin = new Thickness(8, 6, 8, 8),
+                Padding = new Thickness(8, 4, 8, 8),
                 Content = _items
             };
     }
@@ -156,16 +163,16 @@ internal sealed class SettingsGroup
 
         var row = new Grid
         {
-            ColumnSpacing = 12,
-            MinHeight = _nested ? 0 : 56,
-            Padding = _nested ? new Thickness(0, 4, 0, 4) : new Thickness(HorizontalInset, 10, HorizontalInset, 10)
+            ColumnSpacing = 14,
+            MinHeight = _nested ? 44 : 60,
+            Padding = _nested ? new Thickness(0, 6, 0, 6) : new Thickness(HorizontalInset, 12, HorizontalInset, 12)
         };
         var labelColumn = 0;
         if (definition.Icon is { } icon)
         {
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             icon.VerticalAlignment = VerticalAlignment.Center;
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
             row.Children.Add(icon);
             labelColumn = 1;
         }

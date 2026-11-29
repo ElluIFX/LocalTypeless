@@ -9,7 +9,7 @@ public sealed record ProviderMeasurements(double? FirstTextMilliseconds, double?
 
 public sealed partial class ProviderClient
 {
-    private static async Task ReadStreamAsync(Stream stream, ProviderReply reply, bool anthropic, CancellationToken token)
+    private static async Task ReadStreamAsync(Stream stream, ProviderReply reply, ProviderProtocol protocol, CancellationToken token)
     {
         await foreach (var item in SseParser.Create(stream).EnumerateAsync(token).ConfigureAwait(false))
         {
@@ -20,13 +20,18 @@ public sealed partial class ProviderClient
             if (item.EventType == "error" || TryGet(root, "error", out var error) && error.ValueKind == JsonValueKind.Object)
                 throw new ProviderException(L10n.Get("Core.ProviderInvalidResponse"));
 
-            if (anthropic)
+            if (protocol == ProviderProtocol.Gemini)
+            {
+                reply.ReadUsage(root, protocol);
+                ReadGeminiChunk(root, reply, measured: true);
+            }
+            else if (protocol == ProviderProtocol.Anthropic)
             {
                 if (ReadAnthropicEvent(root, reply)) return;
             }
             else
             {
-                reply.ReadUsage(root, anthropic: false);
+                reply.ReadUsage(root, protocol);
                 if (!TryGetFirstChoice(root, out var choice)) continue;
                 reply.FinishReason = GetString(choice, "finish_reason") ?? reply.FinishReason;
                 if (TryGet(choice, "delta", out var delta))
@@ -37,12 +42,30 @@ public sealed partial class ProviderClient
         if (reply.FinishReason is null) throw new ProviderException(L10n.Get("Core.ProviderInvalidResponse"));
     }
 
+    private static void ReadGeminiChunk(JsonElement root, ProviderReply reply, bool measured)
+    {
+        if (!TryGet(root, "candidates", out var candidates) || candidates.ValueKind != JsonValueKind.Array || candidates.GetArrayLength() == 0)
+            return;
+        var candidate = candidates[0];
+        reply.FinishReason = GetString(candidate, "finishReason") ?? reply.FinishReason;
+        if (!TryGet(candidate, "content", out var content) || !TryGet(content, "parts", out var parts) || parts.ValueKind != JsonValueKind.Array)
+            return;
+        foreach (var part in parts.EnumerateArray())
+        {
+            var text = GetString(part, "text");
+            if (string.IsNullOrEmpty(text)) continue;
+            var isThought = TryGet(part, "thought", out var thought) && thought.ValueKind == JsonValueKind.True;
+            if (isThought) reply.Append(null, measured: measured, reasoning: text);
+            else reply.Append(text, measured: measured);
+        }
+    }
+
     private static bool ReadAnthropicEvent(JsonElement root, ProviderReply reply)
     {
         switch (GetString(root, "type"))
         {
             case "message_start":
-                if (TryGet(root, "message", out var message)) reply.ReadUsage(message, anthropic: true, initialEvent: true);
+                if (TryGet(root, "message", out var message)) reply.ReadUsage(message, ProviderProtocol.Anthropic, initialEvent: true);
                 break;
             case "content_block_start":
                 if (TryGet(root, "content_block", out var block))
@@ -53,7 +76,7 @@ public sealed partial class ProviderClient
                     reply.Append(GetString(content, "text"), reasoning: GetString(content, "thinking"));
                 break;
             case "message_delta":
-                reply.ReadUsage(root, anthropic: true);
+                reply.ReadUsage(root, ProviderProtocol.Anthropic);
                 if (TryGet(root, "delta", out var metadata)) reply.FinishReason = GetString(metadata, "stop_reason");
                 break;
             case "message_stop":
@@ -80,8 +103,21 @@ public sealed partial class ProviderClient
             if (!string.IsNullOrWhiteSpace(text)) _firstText ??= stamp;
         }
 
-        public void ReadUsage(JsonElement container, bool anthropic, bool initialEvent = false)
+        public void ReadUsage(JsonElement container, ProviderProtocol protocol, bool initialEvent = false)
         {
+            if (protocol == ProviderProtocol.Gemini)
+            {
+                if (!TryGet(container, "usageMetadata", out var meta)) return;
+                _input = Count(meta, "promptTokenCount") ?? _input;
+                var candidates = Count(meta, "candidatesTokenCount");
+                var thoughts = Count(meta, "thoughtsTokenCount");
+                if (candidates is not null || thoughts is not null)
+                    _output = (candidates ?? 0) + (thoughts ?? 0);
+                _total = Count(meta, "totalTokenCount") ?? _total;
+                return;
+            }
+
+            bool anthropic = protocol == ProviderProtocol.Anthropic;
             if (!TryGet(container, "usage", out var usage)) return;
             _input = Count(usage, anthropic ? "input_tokens" : "prompt_tokens") ?? _input;
             if (!initialEvent)

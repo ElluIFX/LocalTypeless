@@ -4,6 +4,8 @@ using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Core;
@@ -175,9 +177,9 @@ public sealed partial class MainWindow
             SelectInputOption(_settingsView.CloseBehaviorChoice, Settings.CloseBehavior);
             SelectInputOption(_settingsView.HistoryRetentionChoice, Settings.DictationHistoryRetention);
             _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
-            _settingsView.MaterialState.Text = SettingsText("SolidFallback");
-            _settingsView.MaterialState.Visibility = Settings.Material != AppMaterial.Solid && _appliedMaterial == AppMaterial.Solid
-                ? Visibility.Visible : Visibility.Collapsed;
+            var solidFallback = Settings.Material != AppMaterial.Solid && _appliedMaterial == AppMaterial.Solid;
+            _settingsView.MaterialState.Text = SettingsText(solidFallback ? "SolidFallback" : "WindowBackgroundHelp");
+            _settingsView.MaterialState.Visibility = Visibility.Visible;
         }
         finally { _refreshingSettings = false; }
     }
@@ -237,16 +239,17 @@ public sealed partial class MainWindow
     private void RefreshSettingsModelState()
     {
         var runtime = _recognizer.LastRuntime;
-        _speechView.RuntimeStatus.Visibility = runtime is null ? Visibility.Collapsed : Visibility.Visible;
+        _speechView.RuntimeStatusCard.Visibility = runtime is null ? Visibility.Collapsed : Visibility.Visible;
         if (runtime is not null)
         {
             var backend = runtime.Backend.Replace("qwen_asr", "Qwen3-ASR", StringComparison.Ordinal)
                 .Replace("fun_asr_nano", "Fun-ASR-Nano", StringComparison.Ordinal)
                 .Replace("sensevoice", "SenseVoice-Small", StringComparison.Ordinal)
                 .Replace("paraformer", "Paraformer", StringComparison.Ordinal);
-            var fallback = runtime.UsedAccelerationFallback ? SettingsText("RuntimeFallback") : "";
             var modelName = SpeechModelStore.Models.First(model => model.Id == runtime.ModelId).DisplayName;
-            _speechView.RuntimeStatus.Text = SettingsText("LastRuntime", $"{modelName} · {backend}", fallback);
+            _speechView.RuntimeStatus.Text = SettingsText("LastRuntime", $"{modelName} · {backend}", "");
+            _speechView.RuntimeFallbackBadge.Visibility = runtime.UsedAccelerationFallback
+                ? Visibility.Visible : Visibility.Collapsed;
         }
         RefreshModelPackageCards();
     }
@@ -378,36 +381,127 @@ public sealed partial class MainWindow
             ?? assembly.GetName().Version?.ToString(3) ?? "";
         var title = EditorText("OpenTypeless");
         title.Style = (Style)Application.Current.Resources["SectionHeadingText"];
-        var hero = new StackPanel { Spacing = 6, Children =
+        title.VerticalAlignment = VerticalAlignment.Center;
+        var titleRow = new StackPanel
         {
-            title,
-            EditorText(SettingsText("Version", version), secondary: true),
-            EditorText(SettingsText("AboutDescription"))
-        } };
-        var appSummary = new Grid { ColumnSpacing = 18 };
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Children = { title, EditorBadge(SettingsText("Version", version), BadgeTone.Accent) }
+        };
+        var hero = new StackPanel
+        {
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { titleRow, EditorText(SettingsText("AboutDescription"), secondary: true) }
+        };
+        var appSummary = new Grid { ColumnSpacing = 20 };
         appSummary.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         appSummary.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        appSummary.Children.Add(new FontIcon { Glyph = "\uE720", FontSize = 30, VerticalAlignment = VerticalAlignment.Center });
+        appSummary.Children.Add(EditorBrandMark(56));
         appSummary.Children.Add(hero);
         Grid.SetColumn(hero, 1);
-        var licensesPath = Path.Combine(PortableResources.DirectoryPath, "Licenses");
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(EditorCard(appSummary));
-        if (Directory.Exists(licensesPath))
-            content.Children.Add(EditorCard(EditorRow(SettingsText("ThirdPartyLicenses"), SettingsText("LicensesDescription"),
-                EditorAction(SettingsText("OpenLicenseFolder"), () => { OpenFolder(licensesPath); return Task.CompletedTask; }))));
-        content.Children.Add(EditorCard(EditorRow(SettingsText("Diagnostics"), SettingsText("DiagnosticsDescription"),
-            EditorAction(SettingsText("OpenDiagnosticFolder"), () =>
-            {
-                OpenFolder(DataDirectory);
-                return Task.CompletedTask;
-            }))));
-        content.Children.Add(new HyperlinkButton
+
+        var heroCard = new Border
         {
-            Content = SettingsText("OpenModelReleases"), NavigateUri = new Uri(SpeechModelStore.DownloadUrl),
-            Padding = new Thickness(4, 6, 4, 6)
-        });
-        return EditorPage(content);
+            Style = (Style)Application.Current.Resources["AboutHeroCard"],
+            Child = appSummary
+        };
+
+        var cards = new List<FrameworkElement>
+        {
+            AboutActionCard(
+                "\uE77B", BadgeTone.Info,
+                SettingsText("Developer"), SettingsText("DeveloperDescription"),
+                AboutLinkButton("github.com/ElluIFX", "https://github.com/ElluIFX")),
+            AboutActionCard(
+                "\uE896", BadgeTone.Teal,
+                SettingsText("ModelFiles"), SettingsText("ModelSource"),
+                AboutLinkButton(SettingsText("OpenModelReleases"), SpeechModelStore.DownloadUrl))
+        };
+        var licensesPath = Path.Combine(PortableResources.DirectoryPath, "Licenses");
+        if (Directory.Exists(licensesPath))
+        {
+            cards.Add(AboutActionCard(
+                "\uE8F1", BadgeTone.Accent,
+                SettingsText("ThirdPartyLicenses"), SettingsText("LicensesDescription"),
+                EditorAction(SettingsText("OpenLicenseFolder"), () => { OpenFolder(licensesPath); return Task.CompletedTask; })));
+        }
+        cards.Add(AboutActionCard(
+            "\uE9D9", BadgeTone.Warm,
+            SettingsText("Diagnostics"), SettingsText("DiagnosticsDescription"),
+            EditorAction(SettingsText("OpenDiagnosticFolder"), () => { OpenFolder(DataDirectory); return Task.CompletedTask; })));
+
+        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var r = 0; r < cards.Count; r++)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var card in cards) grid.Children.Add(card);
+
+        void LayoutCards(double width)
+        {
+            var singleColumn = width < 600;
+            grid.ColumnDefinitions[1].Width = singleColumn ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            grid.ColumnSpacing = singleColumn ? 0 : 12;
+            for (var index = 0; index < cards.Count; index++)
+            {
+                Grid.SetColumn(cards[index], singleColumn ? 0 : index % 2);
+                Grid.SetRow(cards[index], singleColumn ? index : index / 2);
+            }
+        }
+        LayoutCards(800);
+        grid.SizeChanged += (_, args) => LayoutCards(args.NewSize.Width);
+
+        var page = new StackPanel { Spacing = 16, Children = { heroCard, grid } };
+        return EditorPage(page);
+    }
+
+    private static HyperlinkButton AboutLinkButton(string label, string uri)
+    {
+        var icon = new FontIcon
+        {
+            Glyph = "\uE8A7",
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        return new HyperlinkButton
+        {
+            NavigateUri = new Uri(uri),
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(-8, 0, 0, 0),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, icon }
+            }
+        };
+    }
+
+    private static Border AboutActionCard(string glyph, BadgeTone tone, string title, string description, FrameworkElement action)
+    {
+        var iconTile = EditorIconTile(glyph, tone, size: 36);
+        var heading = EditorText(title);
+        heading.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        var desc = EditorText(description, secondary: true);
+        desc.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        var headerText = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { heading, desc } };
+        var header = new Grid { ColumnSpacing = 12 };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.Children.Add(iconTile);
+        header.Children.Add(headerText);
+        Grid.SetColumn(headerText, 1);
+
+        action.HorizontalAlignment = HorizontalAlignment.Left;
+        var layout = new Grid { RowSpacing = 14 };
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.Children.Add(header);
+        layout.Children.Add(action);
+        Grid.SetRow(action, 1);
+        return EditorCard(layout);
     }
 
     private void OpenFolder(string path)

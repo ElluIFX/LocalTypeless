@@ -8,16 +8,16 @@
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Edit" xml:space="preserve"><value>编辑</value></data>
   <data name="Delete" xml:space="preserve"><value>删除</value></data>
-  <data name="AddProvider" xml:space="preserve"><value>添加模型服务</value></data>
-  <data name="EditProvider" xml:space="preserve"><value>编辑模型服务</value></data>
-  <data name="DeleteProvider" xml:space="preserve"><value>删除模型服务</value></data>
+  <data name="AddProvider" xml:space="preserve"><value>添加 LLM 服务</value></data>
+  <data name="EditProvider" xml:space="preserve"><value>编辑 LLM 服务</value></data>
+  <data name="DeleteProvider" xml:space="preserve"><value>删除 LLM 服务</value></data>
   <data name="OpenAICompatible" xml:space="preserve"><value>OpenAI 兼容</value></data>
   <data name="AnthropicCompatible" xml:space="preserve"><value>Anthropic 兼容</value></data>
   <data name="ProviderName" xml:space="preserve"><value>服务名称</value></data>
-  <data name="ApiType" xml:space="preserve"><value>API 类型</value></data>
+  <data name="ApiType" xml:space="preserve"><value>API 协议</value></data>
   <data name="BaseAddress" xml:space="preserve"><value>API 基础地址</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API 密钥</value></data>
-  <data name="ReplaceKey" xml:space="preserve"><value>已保存，输入以替换</value></data>
+  <data name="ReplaceKey" xml:space="preserve"><value>已保存，输入新密钥可替换</value></data>
   <data name="Optional" xml:space="preserve"><value>可选</value></data>
   <data name="Clear" xml:space="preserve"><value>清除</value></data>
   <data name="EnterProviderName" xml:space="preserve"><value>请填写服务名称</value></data>
@@ -25,9 +25,9 @@
   <data name="AddRole" xml:space="preserve"><value>添加角色</value></data>
   <data name="EditRole" xml:space="preserve"><value>编辑角色</value></data>
   <data name="DeleteRole" xml:space="preserve"><value>删除角色</value></data>
-  <data name="Providers" xml:space="preserve"><value>模型服务</value></data>
+  <data name="Providers" xml:space="preserve"><value>LLM 服务</value></data>
   <data name="AddService" xml:space="preserve"><value>添加服务</value></data>
-  <data name="NoProviders" xml:space="preserve"><value>添加服务后，可以为角色选择模型</value></data>
+  <data name="NoProviders" xml:space="preserve"><value>尚未配置任何 LLM 服务。添加兼容 OpenAI 或 Anthropic 协议的服务后，即可启用自动润色、翻译或自定义角色</value></data>
   <data name="DefaultDictationShortcut" xml:space="preserve"><value>默认听写快捷键</value></data>
   <data name="ModifyShortcut" xml:space="preserve"><value>修改快捷键</value></data>
   <data name="TriggerUnset" xml:space="preserve"><value>未设置触发方式</value></data>
@@ -59,19 +59,19 @@
   <data name="SpokenPrefix" xml:space="preserve"><value>句首触发词</value></data>
   <data name="TestApi" xml:space="preserve"><value>测试 API</value></data>
   <data name="RoleNameAndPrompt" xml:space="preserve"><value>请填写角色名称和提示词</value></data>
-  <data name="EnabledRoleModel" xml:space="preserve"><value>请选择已配置模型的服务</value></data>
+  <data name="EnabledRoleModel" xml:space="preserve"><value>启用角色前，请先选择已配置模型名称的 LLM 服务</value></data>
   <data name="ChooseTrigger" xml:space="preserve"><value>请设置快捷键或句首触发词</value></data>
   <data name="PositiveTokens" xml:space="preserve"><value>最大输出令牌数必须是正整数</value></data>
   <data name="Testing" xml:space="preserve"><value>正在测试 API…</value></data>
   <data name="Connected" xml:space="preserve"><value>API 测试成功</value></data>
-  <data name="Timeout" xml:space="preserve"><value>模型服务请求超时</value></data>
-  <data name="ConnectionFailed" xml:space="preserve"><value>无法连接模型服务</value></data>
-  <data name="CredentialsReadFailed" xml:space="preserve"><value>无法读取模型服务凭据</value></data>
+  <data name="Timeout" xml:space="preserve"><value>LLM 服务请求超时，请检查网络或接口响应时间</value></data>
+  <data name="ConnectionFailed" xml:space="preserve"><value>无法连接至该 LLM 服务，请核对基础地址与网络连接</value></data>
+  <data name="CredentialsReadFailed" xml:space="preserve"><value>无法读取已保存的 API 凭据</value></data>
   <data name="Terms" xml:space="preserve"><value>首选词</value></data>
   <data name="AddTerm" xml:space="preserve"><value>添加热词</value></data>
   <data name="EditTerm" xml:space="preserve"><value>编辑热词</value></data>
   <data name="DeleteTerm" xml:space="preserve"><value>删除热词</value></data>
-  <data name="VocabularyIntro" xml:space="preserve"><value>添加常用姓名、缩写或专有名词，并填写常见识别别名</value></data>
+  <data name="VocabularyIntro" xml:space="preserve"><value>首选词会提供给支持热词的本地识别引擎，并自动将识别别名纠正为正确写法</value></data>
   <data name="PreferredSpelling" xml:space="preserve"><value>正确写法</value></data>
   <data name="InteractionMode" xml:space="preserve"><value>交互模式</value></data>
   <data name="RecordKeys" xml:space="preserve"><value>录入按键</value></data>
@@ -86,25 +86,24 @@
   <data name="RegistrationFailed" xml:space="preserve"><value>无法注册 {0}。{1}</value></data>
   <data name="SpokenTrigger" xml:space="preserve"><value>触发词 · {0}</value></data>
   <data name="DeleteNamed" xml:space="preserve"><value>删除「{0}」？</value></data>
-  <data name="ProviderInUse" xml:space="preserve"><value>请先为这些角色更换或清除服务：{0}</value></data>
-  <data name="DeleteProviderAndKey" xml:space="preserve"><value>删除「{0}」及其 API 密钥？</value></data>
+  <data name="ProviderInUse" xml:space="preserve"><value>以下角色仍在使用此服务：{0}。请先为这些角色更换或取消绑定后再删除</value></data>
+  <data name="DeleteProviderAndKey" xml:space="preserve"><value>确定删除「{0}」及保存在本机的加密 API 密钥吗？</value></data>
   <data name="ListSeparator" xml:space="preserve"><value>、</value></data>
   <data name="VariablesLabel" xml:space="preserve"><value>变量</value></data>
   <data name="PrimaryMouseBindingsRestored" xml:space="preserve"><value>使用鼠标左右键的快捷键已清除</value></data>
   <data name="VocabularyAliases" xml:space="preserve"><value>常被识别为 {0}</value></data>
   <data name="VocabularyAliasInput" xml:space="preserve"><value>别名（每行一个，可留空）</value></data>
   <data name="VocabularyRules" xml:space="preserve"><value>替换规则</value></data>
-  <data name="VocabularyRulesIntro" xml:space="preserve"><value>添加规则来纠正单位、标点或其他文本</value></data>
+  <data name="VocabularyRulesIntro" xml:space="preserve"><value>替换规则会在别名纠正之后按从上到下的顺序依次生效</value></data>
   <data name="VocabularyMatchType" xml:space="preserve"><value>匹配方式</value></data>
   <data name="VocabularyLiteral" xml:space="preserve"><value>纯文本</value></data>
   <data name="VocabularyRegex" xml:space="preserve"><value>正则表达式</value></data>
   <data name="VocabularyPattern" xml:space="preserve"><value>查找内容</value></data>
   <data name="VocabularyReplacement" xml:space="preserve"><value>替换内容（留空可删除匹配）</value></data>
   <data name="VocabularyRegexHelp" xml:space="preserve"><value>用 \1 或 \g&lt;name&gt; 引用捕获组，用 \s 插入空格</value></data>
-  <data name="VocabularyRuleSummary" xml:space="preserve"><value>{0} · 替换为 {1}</value></data>
-  <data name="VocabularyDeleteMatch" xml:space="preserve"><value>{0} · 删除匹配</value></data>
-  <data name="VocabularyMoveUp" xml:space="preserve"><value>提前执行</value></data>
-  <data name="VocabularyMoveDown" xml:space="preserve"><value>推后执行</value></data>
+  <data name="VocabularyDeleteMatchLabel" xml:space="preserve"><value>删除匹配</value></data>
+  <data name="VocabularyMoveUp" xml:space="preserve"><value>上移</value></data>
+  <data name="VocabularyMoveDown" xml:space="preserve"><value>下移</value></data>
   <data name="VocabularyEntryActions" xml:space="preserve"><value>更多操作</value></data>
   <data name="AddVocabularyRule" xml:space="preserve"><value>添加规则</value></data>
   <data name="EditVocabularyRule" xml:space="preserve"><value>编辑规则</value></data>
@@ -115,10 +114,35 @@
   <data name="ProviderMilliseconds" xml:space="preserve"><value>{0:N0} ms</value></data>
   <data name="ProviderTokensPerSecond" xml:space="preserve"><value>{0:N1} token/s</value></data>
   <data name="ProviderTokens" xml:space="preserve"><value>{0:N0}</value></data>
-  <data name="ProviderUsageHelp" xml:space="preserve"><value>首字延迟和输出速度来自最近一次流式响应。总消耗按服务返回的用量累计。</value></data>
   <data name="VariableInputHelp" xml:space="preserve"><value>本次语音转写正文</value></data>
   <data name="VariableSelectionHelp" xml:space="preserve"><value>原输入目标的选中文本，未选中时为空</value></data>
   <data name="VariableClipboardHelp" xml:space="preserve"><value>剪贴板文本，不可用时为空</value></data>
   <data name="VariableHotwordHelp" xml:space="preserve"><value>热词本的首选写法，作为 JSON 字符串数组供模型参考</value></data>
   <data name="ClearShortcut" xml:space="preserve"><value>清空快捷键</value></data>
+  <data name="BuiltInRoleTag" xml:space="preserve"><value>内置默认</value></data>
+  <data name="CustomRoleTag" xml:space="preserve"><value>自定义</value></data>
+  <data name="BuiltInNameReadOnlyHelp" xml:space="preserve"><value>内置角色，不可更改</value></data>
+  <data name="RoleSectionBuiltIn" xml:space="preserve"><value>自动后处理</value></data>
+  <data name="RoleSectionCustom" xml:space="preserve"><value>自定义角色</value></data>
+  <data name="NoCustomRoles" xml:space="preserve"><value>暂无自定义角色。点击右上角「添加角色」可创建翻译、摘要、改写等专用指令</value></data>
+  <data name="SpokenPrefixPlaceholder" xml:space="preserve"><value>例如：翻译、总结、改写</value></data>
+  <data name="GeminiCompatible" xml:space="preserve"><value>Google Gemini 兼容</value></data>
+  <data name="BaseAddressHintOpenAI" xml:space="preserve"><value>填写包含版本前缀的基础地址，请求时自动拼接 /chat/completions 并使用 Bearer 鉴权</value></data>
+  <data name="BaseAddressHintAnthropic" xml:space="preserve"><value>填写包含版本前缀的基础地址，请求时自动拼接 /messages 并附带 x-api-key 与 anthropic-version 请求头</value></data>
+  <data name="BaseAddressHintGemini" xml:space="preserve"><value>填写包含版本前缀的基础地址，请求时自动拼接 /models/{model}:generateContent 并使用 x-goog-api-key 请求头</value></data>
+  <data name="ModelNamePlaceholderOpenAI" xml:space="preserve"><value>例如：gpt-4.1-mini</value></data>
+  <data name="ModelNamePlaceholderAnthropic" xml:space="preserve"><value>例如：claude-sonnet-4-5</value></data>
+  <data name="ModelNamePlaceholderGemini" xml:space="preserve"><value>例如：gemini-2.5-flash</value></data>
+  <data name="ProviderParamsHint" xml:space="preserve"><value>留空表示沿用服务端默认参数（温度 0–2，Top P 0–1）</value></data>
+  <data name="ProviderParamsHintAnthropic" xml:space="preserve"><value>温度范围 0–1，最大输出留空时默认 2048；建议仅设置温度或 Top P 其中一项</value></data>
+  <data name="VocabularyTermsEmpty" xml:space="preserve"><value>暂未添加任何首选词</value></data>
+  <data name="VocabularyRulesEmpty" xml:space="preserve"><value>暂未添加任何替换规则</value></data>
+  <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>首选词（如 OpenTypeless）</value></data>
+  <data name="VocabularyAliasesPlaceholder" xml:space="preserve"><value>误识别别名，逗号分隔（可选）</value></data>
+  <data name="VocabularyPatternPlaceholder" xml:space="preserve"><value>查找内容或正则</value></data>
+  <data name="VocabularyReplacementPlaceholder" xml:space="preserve"><value>替换为（留空即删除）</value></data>
+  <data name="SectionIdentity" xml:space="preserve"><value>基本信息与服务</value></data>
+  <data name="SectionConnection" xml:space="preserve"><value>服务与接入配置</value></data>
+  <data name="SectionGeneration" xml:space="preserve"><value>生成参数</value></data>
+  <data name="SectionPrompt" xml:space="preserve"><value>提示词模板</value></data>
 </root>

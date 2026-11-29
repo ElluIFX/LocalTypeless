@@ -24,7 +24,7 @@
   <data name="FunSimilarityHelp" xml:space="preserve"><value>降低阈值可匹配更多发音相近的热词，也可能引入无关热词。</value></data>
   <data name="FunTokenLimit" xml:space="preserve"><value>最大输出词元数</value></data>
   <data name="FunTokenLimitHelp" xml:space="preserve"><value>限制 Fun-ASR-Nano 解码器每段音频能生成的词元数。</value></data>
-  <data name="HelpLabel" xml:space="preserve"><value>{0}的帮助</value></data>
+  <data name="HelpLabel" xml:space="preserve"><value>{0}说明</value></data>
   <data name="MatchRecognition" xml:space="preserve"><value>跟随识别设置</value></data>
   <data name="OptionalAligner" xml:space="preserve"><value>字幕时间对齐的可选组件</value></data>
   <data name="OutOfRange" xml:space="preserve"><value>{0}的取值必须介于 {1} 和 {2} 之间</value></data>

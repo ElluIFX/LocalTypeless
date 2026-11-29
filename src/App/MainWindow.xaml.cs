@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<int, (Hotkey Key, Guid? Role)> _registered = [];
     private readonly Dictionary<Guid, int> _roleIds = [];
     private int _nextRoleId = 100;
-    private bool _capturingKey, _quitting, _allowClose, _shortcutsPaused;
+    private bool _capturingKey, _quitting, _allowClose, _shortcutsPaused, _persistentGlobalWarning;
     private ShortcutField? _captureField;
     private AppSettings Settings { get; set; }
     private XamlRoot DialogRoot => Layout.XamlRoot;
@@ -73,6 +73,8 @@ public sealed partial class MainWindow : Window
         _hotkeys = new(_hwnd);
         _tray = new(_hwnd, DispatcherQueue);
         _overlay = new(DispatcherQueue);
+        _overlay.CancelRequested += CancelSession;
+        _overlay.CopyRequested += CopyLatestFromOverlay;
         _meterTimer = DispatcherQueue.CreateTimer();
         _speechReleaseTimer = DispatcherQueue.CreateTimer();
         _speechReleaseTimer.IsRepeating = false;
@@ -106,9 +108,12 @@ public sealed partial class MainWindow : Window
         {
             if (_listening) CancelSession();
         };
-        _hotkeys.AvailabilityChanged += available => Inform(
-            available ? L10n.Get("Editor.ShortcutsRecovered") : L10n.Get("Editor.ShortcutsUnavailable"),
-            available ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        _hotkeys.AvailabilityChanged += available =>
+        {
+            _persistentGlobalWarning = !available;
+            Inform(available ? L10n.Get("Editor.ShortcutsRecovered") : L10n.Get("Editor.ShortcutsUnavailable"),
+                available ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        };
         _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureEdge(key, down);
         _hotkeys.CaptureKeyboardEdge += (key, down) => _captureField?.CaptureEdge(key, down);
         _tray.Invoked += command => DispatcherQueue.TryEnqueue(() => ExecuteTrayCommand(command));
@@ -141,15 +146,46 @@ public sealed partial class MainWindow : Window
 
     private void NavigationModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
     {
-        if (PageTitle is not null)
-            PageTitle.Margin = args.DisplayMode == NavigationViewDisplayMode.Minimal
-                ? new Thickness(32, 0, 0, 0) : new Thickness();
+        if (PageHeadingArea is not null)
+            PageHeadingArea.Margin = args.DisplayMode == NavigationViewDisplayMode.Minimal
+                ? new Thickness(36, 0, 0, 0) : new Thickness();
     }
 
-    private void Inform(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    private void OnPageStatusClosed(InfoBar sender, InfoBarClosedEventArgs args)
     {
-        PageStatus.Text = message;
-        PageStatus.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        sender.Visibility = Visibility.Collapsed;
+        _persistentGlobalWarning = false;
+    }
+
+    private void Inform(string message, InfoBarSeverity severity = InfoBarSeverity.Informational,
+        string? actionLabel = null, Action? action = null)
+    {
+        if (message.Length == 0)
+        {
+            PageStatus.IsOpen = false;
+            PageStatus.Visibility = Visibility.Collapsed;
+            PageStatus.ActionButton = null;
+            _persistentGlobalWarning = false;
+            return;
+        }
+        PageStatus.Severity = severity;
+        PageStatus.Message = message;
+        if (actionLabel is { Length: > 0 } && action is not null)
+        {
+            var button = new Button { Content = actionLabel };
+            button.Click += (_, _) =>
+            {
+                Inform("");
+                action();
+            };
+            PageStatus.ActionButton = button;
+        }
+        else
+        {
+            PageStatus.ActionButton = null;
+        }
+        PageStatus.Visibility = Visibility.Visible;
+        PageStatus.IsOpen = true;
     }
 
     private async Task<bool> ConfirmAsync(string title, string message, string verb)

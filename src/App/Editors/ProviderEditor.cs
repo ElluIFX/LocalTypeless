@@ -1,3 +1,4 @@
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -10,24 +11,36 @@ public sealed partial class MainWindow
 {
     private const string OpenAiExample = "https://api.openai.com/v1";
     private const string AnthropicExample = "https://api.anthropic.com/v1";
+    private const string GeminiExample = "https://generativelanguage.googleapis.com/v1beta";
     private readonly ProviderUsageStore _providerUsage = new(DataDirectory);
     private readonly Dictionary<(Guid ServiceId, string Model), ProviderUsageFields> _providerUsageFields = [];
 
     private sealed class ProviderUsageFields
     {
-        public TextBlock FirstText { get; } = EditorText("—");
-        public TextBlock Speed { get; } = EditorText("—");
-        public TextBlock Total { get; } = EditorText("—");
+        public TextBlock FirstText { get; } = CreateMetricValue();
+        public TextBlock Speed { get; } = CreateMetricValue();
+        public TextBlock Total { get; } = CreateMetricValue();
         public DateTimeOffset UpdatedAt { get; set; }
+
+        private static TextBlock CreateMetricValue() => new()
+        {
+            Text = "—",
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap
+        };
     }
 
     private UIElement BuildProviders()
     {
         _providerUsageFields.Clear();
-        var content = new StackPanel { Spacing = 8 };
+        var content = new StackPanel { Spacing = 12 };
         if (Settings.Providers.Count == 0)
         {
-            content.Children.Add(EditorCard(EditorText(L10n.Get("Editor.NoProviders"), secondary: true)));
+            content.Children.Add(EditorEmptyCard(
+                "\uE909",
+                L10n.Get("Editor.Providers"),
+                L10n.Get("Editor.NoProviders"),
+                EditorAction(L10n.Get("Editor.AddService"), () => EditProviderAsync(null), accent: true)));
             return EditorPage(content);
         }
         foreach (var provider in Settings.Providers) content.Children.Add(ProviderRow(provider));
@@ -36,27 +49,93 @@ public sealed partial class MainWindow
         return EditorPage(content);
     }
 
+    private static BadgeTone ProtocolTone(ProviderProtocol protocol) => protocol switch
+    {
+        ProviderProtocol.Anthropic => BadgeTone.Warm,
+        ProviderProtocol.Gemini => BadgeTone.Info,
+        _ => BadgeTone.Teal
+    };
+
     private FrameworkElement ProviderRow(ProviderSettings provider)
     {
-        var heading = EditorRow(provider.Name,
-            string.Join(" · ", new[] { ProtocolLabel(provider.Protocol), provider.Model, provider.BaseUrl }.Where(value => !string.IsNullOrWhiteSpace(value))),
-            EditorAction(L10n.Get("Editor.Edit"), () => EditProviderAsync(provider), glyph: "\uE713"),
-            EditorAction(L10n.Get("Editor.Delete"), () => DeleteProviderAsync(provider), glyph: "\uE74D"));
+        var protocolTone = ProtocolTone(provider.Protocol);
+        var iconTile = EditorIconTile("\uE909", protocolTone);
+
+        var name = EditorText(provider.Name);
+        name.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        titleRow.Children.Add(name);
+        titleRow.Children.Add(EditorBadge(ProtocolLabel(provider.Protocol), protocolTone));
+
+        var metaRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        if (!string.IsNullOrWhiteSpace(provider.Model))
+            metaRow.Children.Add(EditorMetaItem("\uE950", provider.Model, ellipsis: true, tooltip: provider.Model));
+        if (!string.IsNullOrWhiteSpace(provider.BaseUrl))
+            metaRow.Children.Add(EditorMetaItem("\uE774", provider.BaseUrl, ellipsis: true, tooltip: provider.BaseUrl));
+
+        var infoStack = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { titleRow } };
+        if (metaRow.Children.Count > 0) infoStack.Children.Add(metaRow);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children =
+            {
+                EditorAction(L10n.Get("Editor.Edit"), () => EditProviderAsync(provider), glyph: "\uE713"),
+                EditorAction(L10n.Get("Editor.Delete"), () => DeleteProviderAsync(provider), glyph: "\uE74D")
+            }
+        };
+        var heading = new Grid { ColumnSpacing = 12 };
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        heading.Children.Add(iconTile);
+        heading.Children.Add(infoStack);
+        heading.Children.Add(buttons);
+        Grid.SetColumn(infoStack, 1);
+        Grid.SetColumn(buttons, 2);
+        heading.SizeChanged += (_, args) =>
+            metaRow.Orientation = args.NewSize.Width < 580 ? Orientation.Vertical : Orientation.Horizontal;
+
         var fields = new ProviderUsageFields();
         _providerUsageFields[(provider.Id, provider.Model.Trim())] = fields;
         var metrics = ProviderFieldRow(
-            ProviderUsageField("Editor.ProviderFirstText", fields.FirstText),
-            ProviderUsageField("Editor.ProviderOutputSpeed", fields.Speed),
-            ProviderUsageField("Editor.ProviderTokenTotal", fields.Total));
-        ToolTipService.SetToolTip(metrics, EditorText(L10n.Get("Editor.ProviderUsageHelp")));
-        return EditorCard(new StackPanel { Spacing = 12, Children = { heading, metrics } });
+            ProviderUsageField("Editor.ProviderFirstText", "\uE916", fields.FirstText),
+            ProviderUsageField("Editor.ProviderOutputSpeed", "\uEC4A", fields.Speed),
+            ProviderUsageField("Editor.ProviderTokenTotal", "\uE9D2", fields.Total));
+        return EditorCard(new StackPanel { Spacing = 16, Children = { heading, metrics } });
     }
 
-    private static StackPanel ProviderUsageField(string label, TextBlock value) => new()
+    private static Border ProviderUsageField(string label, string glyph, TextBlock value)
     {
-        Spacing = 3,
-        Children = { EditorText(L10n.Get(label), secondary: true), value }
-    };
+        var header = new Grid { ColumnSpacing = 8 };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var caption = EditorText(L10n.Get(label), secondary: true);
+        caption.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        var icon = new FontIcon
+        {
+            Glyph = glyph,
+            FontSize = 14,
+            Style = (Style)Application.Current.Resources["SignalIconStyle"],
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        header.Children.Add(caption);
+        header.Children.Add(icon);
+        Grid.SetColumn(icon, 1);
+        return new Border
+        {
+            Style = (Style)Application.Current.Resources["SubtleTile"],
+            Padding = new Thickness(12, 12, 12, 12),
+            Child = new StackPanel { Spacing = 6, Children = { header, value } }
+        };
+    }
 
     private void RecordProviderUsage(ProviderSettings provider, ProviderMeasurements measurements)
     {
@@ -80,7 +159,12 @@ public sealed partial class MainWindow
         fields.Total.Text = usage.TotalTokens is long total ? L10n.Get("Editor.ProviderTokens", total) : "—";
     }
 
-    private static string ProtocolLabel(ProviderProtocol protocol) => protocol == ProviderProtocol.Anthropic ? L10n.Get("Editor.AnthropicCompatible") : L10n.Get("Editor.OpenAICompatible");
+    private static string ProtocolLabel(ProviderProtocol protocol) => protocol switch
+    {
+        ProviderProtocol.Anthropic => L10n.Get("Editor.AnthropicCompatible"),
+        ProviderProtocol.Gemini => L10n.Get("Editor.GeminiCompatible"),
+        _ => L10n.Get("Editor.OpenAICompatible")
+    };
 
     private async Task EditProviderAsync(ProviderSettings? existing)
     {
@@ -90,9 +174,27 @@ public sealed partial class MainWindow
         var protocol = new ComboBox { Header = L10n.Get("Editor.ApiType"), HorizontalAlignment = HorizontalAlignment.Stretch };
         protocol.Items.Add(ProtocolLabel(ProviderProtocol.OpenAI));
         protocol.Items.Add(ProtocolLabel(ProviderProtocol.Anthropic));
-        protocol.SelectedIndex = current.Protocol == ProviderProtocol.Anthropic ? 1 : 0;
-        var baseUrl = new TextBox { Header = L10n.Get("Editor.BaseAddress"), Text = current.BaseUrl, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
-        var model = new TextBox { Header = L10n.Get("Editor.ModelName"), Text = current.Model };
+        protocol.Items.Add(ProtocolLabel(ProviderProtocol.Gemini));
+        protocol.SelectedIndex = current.Protocol switch
+        {
+            ProviderProtocol.Anthropic => 1,
+            ProviderProtocol.Gemini => 2,
+            _ => 0
+        };
+        var baseUrl = new TextBox
+        {
+            Header = L10n.Get("Editor.BaseAddress"),
+            Text = current.BaseUrl,
+            InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } }
+        };
+        var baseUrlHint = EditorText("", secondary: true);
+        baseUrlHint.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        var baseUrlGroup = new StackPanel { Spacing = 4, Children = { baseUrl, baseUrlHint } };
+        var model = new TextBox
+        {
+            Header = L10n.Get("Editor.ModelName"),
+            Text = current.Model
+        };
         var temperature = ProviderNumber("Editor.Temperature", current.Temperature, 0, current.Protocol == ProviderProtocol.Anthropic ? 1 : 2, 0.1);
         var topP = ProviderNumber("Editor.TopP", current.TopP, 0, 1, 0.05);
         var tokens = ProviderNumber("Editor.MaxTokens", current.MaxOutputTokens, 1, int.MaxValue, 128);
@@ -127,17 +229,59 @@ public sealed partial class MainWindow
             RefreshKeyField();
         };
         RefreshKeyField();
-        protocol.SelectionChanged += (_, _) =>
-        {
-            if (baseUrl.Text.Trim() is "" or OpenAiExample or AnthropicExample)
-                baseUrl.Text = protocol.SelectedIndex == 1 ? AnthropicExample : OpenAiExample;
-            temperature.Maximum = protocol.SelectedIndex == 1 ? 1 : 2;
-        };
 
         var identity = ProviderFieldRow(name, protocol);
         var parameters = ProviderFieldRow(temperature, topP, tokens);
-        var form = new StackPanel { Spacing = 12, Children = { notice, identity, baseUrl, keyField, model, parameters } };
-        var dialog = EditorDialog(L10n.Get(existing is null ? "Editor.AddProvider" : "Editor.EditProvider"), form, width: 680);
+        var paramsHint = EditorText("", secondary: true);
+        paramsHint.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        var paramsGroup = new StackPanel { Spacing = 6, Children = { parameters, paramsHint } };
+
+        ProviderProtocol SelectedProtocol() => protocol.SelectedIndex switch
+        {
+            1 => ProviderProtocol.Anthropic,
+            2 => ProviderProtocol.Gemini,
+            _ => ProviderProtocol.OpenAI
+        };
+
+        void ApplyProtocolDefaults(ProviderProtocol selected, bool updateBaseUrl)
+        {
+            var example = selected switch
+            {
+                ProviderProtocol.Anthropic => AnthropicExample,
+                ProviderProtocol.Gemini => GeminiExample,
+                _ => OpenAiExample
+            };
+            baseUrl.PlaceholderText = example;
+            if (updateBaseUrl && baseUrl.Text.Trim() is "" or OpenAiExample or AnthropicExample or GeminiExample)
+                baseUrl.Text = example;
+            baseUrlHint.Text = L10n.Get(selected switch
+            {
+                ProviderProtocol.Anthropic => "Editor.BaseAddressHintAnthropic",
+                ProviderProtocol.Gemini => "Editor.BaseAddressHintGemini",
+                _ => "Editor.BaseAddressHintOpenAI"
+            });
+            model.PlaceholderText = L10n.Get(selected switch
+            {
+                ProviderProtocol.Anthropic => "Editor.ModelNamePlaceholderAnthropic",
+                ProviderProtocol.Gemini => "Editor.ModelNamePlaceholderGemini",
+                _ => "Editor.ModelNamePlaceholderOpenAI"
+            });
+            temperature.Maximum = selected == ProviderProtocol.Anthropic ? 1 : 2;
+            tokens.PlaceholderText = selected == ProviderProtocol.Anthropic ? "2048" : L10n.Get("Editor.ProviderDefault");
+            paramsHint.Text = L10n.Get(selected == ProviderProtocol.Anthropic
+                ? "Editor.ProviderParamsHintAnthropic" : "Editor.ProviderParamsHint");
+        }
+        ApplyProtocolDefaults(current.Protocol, updateBaseUrl: false);
+        protocol.SelectionChanged += (_, _) => ApplyProtocolDefaults(SelectedProtocol(), updateBaseUrl: true);
+
+        var connectionSection = EditorDialogSection(
+            "\uE909", BadgeTone.Teal, L10n.Get("Editor.SectionConnection"),
+            identity, baseUrlGroup, model, keyField);
+        var generationSection = EditorDialogSection(
+            "\uE9E9", BadgeTone.Info, L10n.Get("Editor.SectionGeneration"),
+            paramsGroup);
+        var form = new StackPanel { Spacing = 14, Children = { notice, connectionSection, generationSection } };
+        var dialog = EditorDialog(L10n.Get(existing is null ? "Editor.AddProvider" : "Editor.EditProvider"), form, width: 700);
         using var lifetime = new CancellationTokenSource();
         dialog.Closed += (_, _) => lifetime.Cancel();
         dialog.SecondaryButtonText = L10n.Get("Editor.TestApi");
@@ -198,7 +342,7 @@ public sealed partial class MainWindow
                 throw new ArgumentException(L10n.Get("Editor.PositiveTokens"));
             var candidate = current with
             {
-                Name = name.Text.Trim(), Protocol = protocol.SelectedIndex == 1 ? ProviderProtocol.Anthropic : ProviderProtocol.OpenAI,
+                Name = name.Text.Trim(), Protocol = SelectedProtocol(),
                 BaseUrl = baseUrl.Text.Trim().TrimEnd('/'), Model = model.Text.Trim(),
                 Temperature = double.IsNaN(temperature.Value) ? null : temperature.Value,
                 TopP = double.IsNaN(topP.Value) ? null : topP.Value,

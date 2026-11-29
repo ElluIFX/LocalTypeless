@@ -8,7 +8,7 @@ public sealed record AppSettings
 
     public string InterfaceLanguage { get; init; } = "system";
     [JsonPropertyName("Shortcut")]
-    public Hotkey? DefaultShortcut { get; init; } = new(0, [0x14], TriggerMode.Hold);
+    public Hotkey? DefaultShortcut { get; init; } = new(0, [0xA5], TriggerMode.Hybrid);
     public List<RoleSettings> Roles { get; init; } = BuiltInRoles.Create();
     public List<ProviderSettings> Providers { get; init; } = [];
     public List<VocabularyEntry> Vocabulary { get; init; } = [];
@@ -218,7 +218,7 @@ public sealed record RoleSettings
     public Guid? ProviderId { get; init; }
 }
 
-public enum ProviderProtocol { OpenAI, Anthropic }
+public enum ProviderProtocol { OpenAI, Anthropic, Gemini }
 
 public sealed record ProviderSettings
 {

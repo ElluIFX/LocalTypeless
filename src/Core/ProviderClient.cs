@@ -13,7 +13,9 @@ public sealed class ProviderException(string message, HttpStatusCode? statusCode
 
 public sealed partial class ProviderClient(HttpClient client, Action<ProviderSettings, ProviderMeasurements>? recordMeasurements = null)
 {
-    public static Uri GetEndpoint(ProviderSettings provider)
+    public static Uri GetEndpoint(ProviderSettings provider) => GetEndpoint(provider, streaming: false);
+
+    private static Uri GetEndpoint(ProviderSettings provider, bool streaming)
     {
         if (!Uri.TryCreate(provider.BaseUrl.Trim(), UriKind.Absolute, out Uri? baseUri) ||
             baseUri.Scheme is not ("https" or "http") || string.IsNullOrWhiteSpace(baseUri.Host) ||
@@ -24,9 +26,23 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
 
         string path = baseUri.AbsolutePath.TrimEnd('/');
         if (path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith("/messages", StringComparison.OrdinalIgnoreCase))
+            path.EndsWith("/messages", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(":generateContent", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(":streamGenerateContent", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException(L10n.Get("Core.ProviderBaseUrlRequired"));
+        }
+
+        if (provider.Protocol == ProviderProtocol.Gemini)
+        {
+            var model = NormalizeGeminiModel(provider.Model);
+            var action = streaming ? "streamGenerateContent" : "generateContent";
+            var builder = new UriBuilder(baseUri)
+            {
+                Path = $"{path}/models/{Uri.EscapeDataString(model)}:{action}",
+                Query = streaming ? "alt=sse" : ""
+            };
+            return builder.Uri;
         }
 
         string resource = provider.Protocol switch
@@ -36,6 +52,15 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
             _ => throw new ArgumentException(L10n.Get("Core.InvalidProviderProtocol"))
         };
         return new UriBuilder(baseUri) { Path = $"{path}/{resource}" }.Uri;
+    }
+
+    private static string NormalizeGeminiModel(string model)
+    {
+        var trimmed = model.Trim();
+        if (trimmed.StartsWith("models/", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed["models/".Length..];
+        if (trimmed.Length == 0) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
+        return trimmed;
     }
 
     public Task<string> CompleteAsync(ProviderSettings provider, string prompt, string? apiKey,
@@ -52,7 +77,12 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         if (provider.Temperature is double temperature &&
             (!double.IsFinite(temperature) || temperature < 0 || temperature > (anthropic ? 1 : 2)))
         {
-            throw new ArgumentException(anthropic ? L10n.Get("Core.AnthropicTemperature") : L10n.Get("Core.OpenAiTemperature"));
+            throw new ArgumentException(provider.Protocol switch
+            {
+                ProviderProtocol.Anthropic => L10n.Get("Core.AnthropicTemperature"),
+                ProviderProtocol.Gemini => L10n.Get("Core.GeminiTemperature"),
+                _ => L10n.Get("Core.OpenAiTemperature")
+            });
         }
 
         if (provider.TopP is double topP && (!double.IsFinite(topP) || topP is < 0 or > 1))
@@ -63,11 +93,88 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
     private async Task<string> CompleteCoreAsync(ProviderSettings provider, string? instructions,
         string data, string? apiKey, CancellationToken cancellationToken)
     {
-        Uri endpoint = GetEndpoint(provider);
         if (string.IsNullOrWhiteSpace(provider.Model)) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
         ValidateGenerationOptions(provider);
-        bool anthropic = provider.Protocol == ProviderProtocol.Anthropic;
+        var protocol = provider.Protocol;
+        GetEndpoint(provider, streaming: false);
 
+        var body = BuildRequestBody(provider, protocol, instructions, data);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(client.Timeout);
+        var token = deadline.Token;
+        var measured = instructions is not null && recordMeasurements is not null;
+        var mode = !measured ? RequestMode.Buffered
+            : protocol == ProviderProtocol.OpenAI ? RequestMode.StreamedWithUsage : RequestMode.Streamed;
+        var started = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            var streaming = mode != RequestMode.Buffered;
+            if (protocol != ProviderProtocol.Gemini)
+            {
+                if (!streaming) body.Remove("stream");
+                else body["stream"] = true;
+                if (mode == RequestMode.StreamedWithUsage) body["stream_options"] = new { include_usage = true };
+                else body.Remove("stream_options");
+            }
+
+            var endpoint = GetEndpoint(provider, streaming: protocol == ProviderProtocol.Gemini && streaming);
+            using var request = CreateRequest(endpoint, body, protocol, apiKey, mode);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var fallback = await StreamingFallbackAsync(response, mode, protocol, token).ConfigureAwait(false);
+                if (fallback == mode) throw ResponseError(response.StatusCode);
+                mode = fallback;
+                continue;
+            }
+
+            try
+            {
+                await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+                var reply = new ProviderReply(started);
+                if (string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
+                    await ReadStreamAsync(stream, reply, protocol, token).ConfigureAwait(false);
+                else
+                {
+                    using var document = await JsonDocument.ParseAsync(stream, cancellationToken: token).ConfigureAwait(false);
+                    ReadBuffered(document.RootElement, reply, protocol);
+                }
+
+                if (measured) recordMeasurements!(provider, reply.Measure());
+                ValidateFinishReason(reply.FinishReason);
+                var output = reply.Text;
+                if (string.IsNullOrWhiteSpace(output)) throw new ProviderException(L10n.Get("Core.ProviderEmptyOutput"));
+                token.ThrowIfCancellationRequested();
+                return output;
+            }
+            catch (JsonException)
+            {
+                throw new ProviderException(L10n.Get("Core.ProviderInvalidResponse"));
+            }
+        }
+    }
+
+    private static Dictionary<string, object> BuildRequestBody(ProviderSettings provider, ProviderProtocol protocol,
+        string? instructions, string data)
+    {
+        if (protocol == ProviderProtocol.Gemini)
+        {
+            var geminiBody = new Dictionary<string, object>
+            {
+                ["contents"] = new object[] { new { role = "user", parts = new object[] { new { text = data } } } }
+            };
+            if (instructions is not null)
+                geminiBody["systemInstruction"] = new { parts = new object[] { new { text = instructions } } };
+            var config = new Dictionary<string, object>();
+            if (provider.Temperature is double gTemp) config["temperature"] = gTemp;
+            if (provider.TopP is double gTopP) config["topP"] = gTopP;
+            if (provider.MaxOutputTokens is int gMax) config["maxOutputTokens"] = gMax;
+            if (config.Count > 0) geminiBody["generationConfig"] = config;
+            return geminiBody;
+        }
+
+        bool anthropic = protocol == ProviderProtocol.Anthropic;
         var messages = new List<object>();
         if (!anthropic && instructions is not null) messages.Add(new { role = "system", content = instructions });
         messages.Add(new { role = "user", content = data });
@@ -88,69 +195,24 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         {
             body["max_completion_tokens"] = limit;
         }
-
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(client.Timeout);
-        var token = deadline.Token;
-        var measured = instructions is not null && recordMeasurements is not null;
-        var mode = !measured ? RequestMode.Buffered : anthropic ? RequestMode.Streamed : RequestMode.StreamedWithUsage;
-        var started = Stopwatch.GetTimestamp();
-        while (true)
-        {
-            if (mode == RequestMode.Buffered) body.Remove("stream");
-            else body["stream"] = true;
-            if (mode == RequestMode.StreamedWithUsage) body["stream_options"] = new { include_usage = true };
-            else body.Remove("stream_options");
-
-            using var request = CreateRequest(endpoint, body, anthropic, apiKey, mode);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                var fallback = await StreamingFallbackAsync(response, mode, token).ConfigureAwait(false);
-                if (fallback == mode) throw ResponseError(response.StatusCode);
-                mode = fallback;
-                continue;
-            }
-
-            try
-            {
-                await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-                var reply = new ProviderReply(started);
-                if (string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
-                    await ReadStreamAsync(stream, reply, anthropic, token).ConfigureAwait(false);
-                else
-                {
-                    using var document = await JsonDocument.ParseAsync(stream, cancellationToken: token).ConfigureAwait(false);
-                    ReadBuffered(document.RootElement, reply, anthropic);
-                }
-
-                if (measured) recordMeasurements!(provider, reply.Measure());
-                ValidateFinishReason(reply.FinishReason);
-                var output = reply.Text;
-                if (string.IsNullOrWhiteSpace(output)) throw new ProviderException(L10n.Get("Core.ProviderEmptyOutput"));
-                token.ThrowIfCancellationRequested();
-                return output;
-            }
-            catch (JsonException)
-            {
-                throw new ProviderException(L10n.Get("Core.ProviderInvalidResponse"));
-            }
-        }
+        return body;
     }
 
-    private static HttpRequestMessage CreateRequest(Uri endpoint, Dictionary<string, object> body, bool anthropic, string? apiKey,
-        RequestMode mode)
+    private static HttpRequestMessage CreateRequest(Uri endpoint, Dictionary<string, object> body, ProviderProtocol protocol,
+        string? apiKey, RequestMode mode)
     {
         if (apiKey?.Contains('\r') == true || apiKey?.Contains('\n') == true)
             throw new ArgumentException(L10n.Get("Core.InvalidApiKey"));
         var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = JsonContent.Create(body) };
         if (mode != RequestMode.Buffered) request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (anthropic) request.Headers.Add("anthropic-version", "2023-06-01");
+        if (protocol == ProviderProtocol.Anthropic) request.Headers.Add("anthropic-version", "2023-06-01");
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            if (anthropic) request.Headers.Add("x-api-key", apiKey.Trim());
-            else request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+            var trimmedKey = apiKey.Trim();
+            if (protocol == ProviderProtocol.Anthropic) request.Headers.Add("x-api-key", trimmedKey);
+            else if (protocol == ProviderProtocol.Gemini) request.Headers.Add("x-goog-api-key", trimmedKey);
+            else request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", trimmedKey);
         }
         return request;
     }
@@ -163,9 +225,13 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         _ => L10n.Get("Core.ProviderHttpError", (int)status)
     }, status);
 
-    private static async Task<RequestMode> StreamingFallbackAsync(HttpResponseMessage response, RequestMode mode, CancellationToken token)
+    private static async Task<RequestMode> StreamingFallbackAsync(HttpResponseMessage response, RequestMode mode,
+        ProviderProtocol protocol, CancellationToken token)
     {
-        if (mode == RequestMode.Buffered || response.StatusCode is not (HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity))
+        if (mode == RequestMode.Buffered) return mode;
+        if (protocol == ProviderProtocol.Gemini && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+            return RequestMode.Buffered;
+        if (response.StatusCode is not (HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity))
             return mode;
         var error = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
         if (mode == RequestMode.StreamedWithUsage && (error.Contains("stream_options", StringComparison.OrdinalIgnoreCase) ||
@@ -178,10 +244,14 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         return mode;
     }
 
-    private static void ReadBuffered(JsonElement root, ProviderReply reply, bool anthropic)
+    private static void ReadBuffered(JsonElement root, ProviderReply reply, ProviderProtocol protocol)
     {
-        reply.ReadUsage(root, anthropic);
-        if (anthropic)
+        reply.ReadUsage(root, protocol);
+        if (protocol == ProviderProtocol.Gemini)
+        {
+            ReadGeminiChunk(root, reply, measured: false);
+        }
+        else if (protocol == ProviderProtocol.Anthropic)
         {
             reply.FinishReason = GetString(root, "stop_reason");
             if (TryGet(root, "content", out var blocks)) reply.Append(ReadTextBlocks(blocks), measured: false);
@@ -195,8 +265,10 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
 
     private static void ValidateFinishReason(string? reason)
     {
-        if (reason is "length" or "max_tokens") throw new ProviderException(L10n.Get("Core.ProviderOutputLimit"));
-        if (reason is "content_filter" or "refusal") throw new ProviderException(L10n.Get("Core.ProviderOutputRefused"));
+        if (reason is "length" or "max_tokens" or "MAX_TOKENS")
+            throw new ProviderException(L10n.Get("Core.ProviderOutputLimit"));
+        if (reason is "content_filter" or "refusal" or "SAFETY" or "RECITATION" or "PROHIBITED_CONTENT" or "BLOCKLIST" or "SPII")
+            throw new ProviderException(L10n.Get("Core.ProviderOutputRefused"));
     }
 
     private static bool TryGetFirstChoice(JsonElement root, out JsonElement choice)

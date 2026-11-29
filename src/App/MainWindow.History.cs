@@ -30,8 +30,19 @@ public sealed partial class MainWindow
         };
         _home.PreviousHistoryDate.Click += (_, _) => MoveHistoryDate(-1);
         _home.NextHistoryDate.Click += (_, _) => MoveHistoryDate(1);
-        _home.AllHistoryDates.Click += (_, _) => _home.HistoryDate.Date = null;
-        _home.TodayHistoryDate.Click += (_, _) => _home.HistoryDate.Date = new DateTimeOffset(DateTime.Today);
+        _home.AllHistoryDates.Click += (_, _) =>
+        {
+            if (_home.HistoryDate.Date is not null) _home.HistoryDate.Date = null;
+            else _home.AllHistoryDates.IsChecked = true;
+        };
+        _home.TodayHistoryDate.Click += (_, _) =>
+        {
+            var today = DateTime.Today;
+            if (_home.HistoryDate.Date?.Date != today) _home.HistoryDate.Date = new DateTimeOffset(today);
+            else _home.TodayHistoryDate.IsChecked = true;
+        };
+        _home.HistoryClearSearch.Click += (_, _) => _home.HistorySearch.Text = "";
+        _home.HistoryShowAllDates.Click += (_, _) => _home.HistoryDate.Date = null;
         _home.HistorySearch.TextChanged += (_, _) =>
         {
             _historyPage = 0;
@@ -130,8 +141,11 @@ public sealed partial class MainWindow
         var picker = _home.HistoryDate;
         _home.PreviousHistoryDate.IsEnabled = picker.Date is { } date && date.Date > picker.MinDate.Date;
         _home.NextHistoryDate.IsEnabled = picker.Date is { } selected && selected.Date < picker.MaxDate.Date;
-        _home.AllHistoryDates.Visibility = picker.Date is null ? Visibility.Collapsed : Visibility.Visible;
-        _home.TodayHistoryDate.IsEnabled = picker.Date?.Date != DateTime.Today;
+        _home.AllHistoryDates.IsChecked = picker.Date is null;
+        _home.TodayHistoryDate.IsChecked = picker.Date?.Date == DateTime.Today;
+        _home.HistoryScopeLabel.Text = picker.Date is { } current
+            ? L10n.Get("Settings.HistoryShowingDate", current.LocalDateTime.ToString("d", CultureInfo.CurrentCulture))
+            : L10n.Get("Settings.HistoryShowingAll");
     }
 
     private void MoveHistoryDate(int days)
@@ -158,14 +172,16 @@ public sealed partial class MainWindow
             var entries = await Task.Run(() => _history.Query(date, search, page * HistoryPageSize, HistoryPageSize + 1, token), token);
             token.ThrowIfCancellationRequested();
             var more = entries.Count > HistoryPageSize;
-            _home.HistoryItems.ItemsSource = entries.Take(HistoryPageSize).Select(entry =>
-                new HistoryRow(entry.RecordedAt.LocalDateTime.ToString(date is null ? "g" : "t", CultureInfo.CurrentCulture), entry.Text)).ToArray();
+            _home.HistoryItems.ItemsSource = entries.Take(HistoryPageSize).Select((entry, index) =>
+                new HistoryRow(entry.RecordedAt.LocalDateTime.ToString(date is null ? "g" : "t", CultureInfo.CurrentCulture),
+                    entry.Text, ShowDivider: index > 0)).ToArray();
             _home.HistoryScroll.ChangeView(null, 0, null, disableAnimation: true);
             _home.HistoryPager.Visibility = page > 0 || more ? Visibility.Visible : Visibility.Collapsed;
             _home.PreviousHistoryPage.IsEnabled = page > 0;
             _home.NextHistoryPage.IsEnabled = more;
             SetHistoryStatus(entries.Count == 0
-                ? L10n.Get(search.Length == 0 ? "Settings.EmptyHistory" : "Settings.NoHistoryMatches") : "");
+                ? L10n.Get(search.Length == 0 ? "Settings.EmptyHistory" : "Settings.NoHistoryMatches") : "",
+                canClearSearch: search.Length > 0, canShowAllDates: date is not null);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception exception)
@@ -197,9 +213,13 @@ public sealed partial class MainWindow
         _ = LoadHistoryAsync();
     }
 
-    private void SetHistoryStatus(string message)
+    private void SetHistoryStatus(string message, bool canClearSearch = false, bool canShowAllDates = false)
     {
+        var empty = message.Length != 0;
         _home.HistoryStatus.Text = message;
-        _home.HistoryStatus.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _home.HistoryEmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        _home.HistoryScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        _home.HistoryClearSearch.Visibility = empty && canClearSearch ? Visibility.Visible : Visibility.Collapsed;
+        _home.HistoryShowAllDates.Visibility = empty && canShowAllDates ? Visibility.Visible : Visibility.Collapsed;
     }
 }

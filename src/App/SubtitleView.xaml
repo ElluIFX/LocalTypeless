@@ -4,33 +4,32 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:OpenTypeless"
     AllowDrop="True">
-    <Grid Background="Transparent" SizeChanged="OnWorkspaceSizeChanged">
-        <Border x:Name="EmptyFiles" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1" CornerRadius="16" MinHeight="248" Padding="24" VerticalAlignment="Top">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Spacing="10">
-                <FontIcon Glyph="&#xE8B2;" FontSize="36" Foreground="{ThemeResource SignalBrush}"
+    <Grid Background="Transparent" Margin="0,4,12,20" SizeChanged="OnWorkspaceSizeChanged">
+        <Border x:Name="EmptyFiles" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource HeroCardBorderBrush}"
+                BorderThickness="1" CornerRadius="12" MinHeight="272" Padding="24" VerticalAlignment="Top">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="540" Spacing="12">
+                <FontIcon Glyph="&#xE8B2;" FontSize="36" Style="{StaticResource SignalIconStyle}"
                           AutomationProperties.AccessibilityView="Raw" Margin="0,0,0,4"/>
                 <TextBlock Text="{local:Loc Key=Settings.ChooseMedia}" TextAlignment="Center" TextWrapping="Wrap"
                            Style="{StaticResource SectionHeadingText}" AutomationProperties.HeadingLevel="Level2"/>
-                <TextBlock x:Name="DropHint" Text="{local:Loc Key=Settings.SubtitleDropHint}" TextAlignment="Center"
+                <TextBlock Text="{local:Loc Key=Settings.SubtitleDescription}" TextAlignment="Center"
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                <StackPanel x:Name="EmptyActions" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                <StackPanel x:Name="EmptyActions" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
                     <Button x:Name="AddFilesEmpty" x:FieldModifier="internal" Content="{local:Loc Key=Settings.AddMedia}"
-                            Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Stretch"/>
+                            Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="Subtitles.AddFilesEmpty"/>
                     <Button x:Name="OpenSavedEmpty" x:FieldModifier="internal" Content="{local:Loc Key=Settings.OpenSavedTranscript}"
-                            HorizontalAlignment="Stretch"/>
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="Subtitles.OpenSavedEmpty"/>
                 </StackPanel>
+                <TextBlock x:Name="DropHint" Text="{local:Loc Key=Settings.SubtitleDropHint}" TextAlignment="Center"
+                           TextWrapping="Wrap" Style="{StaticResource SettingsDescriptionText}"/>
             </StackPanel>
         </Border>
 
-        <Grid x:Name="Workspace" Visibility="Collapsed" ColumnSpacing="14">
-            <Grid.Transitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="8"/>
-                </TransitionCollection>
-            </Grid.Transitions>
+        <Grid x:Name="Workspace" Visibility="Collapsed" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="QueueColumn" Width="312"/>
+                <ColumnDefinition x:Name="QueueColumn" Width="320"/>
                 <ColumnDefinition x:Name="TranscriptColumn"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
@@ -38,11 +37,12 @@
                 <RowDefinition x:Name="TranscriptRow" Height="0"/>
             </Grid.RowDefinitions>
             <Border x:Name="QueueCard" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
-                <Grid RowSpacing="8">
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+                <Grid RowSpacing="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -72,19 +72,57 @@
                             </Button>
                         </StackPanel>
                     </Grid>
-                    <ListView x:Name="MediaQueue" x:FieldModifier="internal" Grid.Row="1" SelectionMode="Single"
-                              AutomationProperties.Name="{local:Loc Key=Settings.MediaQueue}"/>
+                    <ScrollViewer x:Name="MediaQueueScroll" x:FieldModifier="internal" Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="MediaQueueList" x:FieldModifier="internal" Spacing="8" Padding="0,0,4,0"/>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <Rectangle Style="{StaticResource SettingsGroupDivider}"/>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="Convert" x:FieldModifier="internal" Content="{local:Loc Key=Settings.TranscribeQueue}"
+                                    Style="{ThemeResource AccentButtonStyle}" IsEnabled="False" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="Subtitles.Convert"/>
+                            <Button x:Name="Stop" x:FieldModifier="internal" Content="{local:Loc Key=Settings.Cancel}"
+                                    Visibility="Collapsed" HorizontalAlignment="Stretch"/>
+                            <Button x:Name="ClearQueue" x:FieldModifier="internal" Grid.Column="1" Content="{local:Loc Key=Settings.ClearQueue}"
+                                    AutomationProperties.AutomationId="Subtitles.ClearQueue"/>
+                        </Grid>
+                        <DropDownButton x:Name="SaveAll" x:FieldModifier="internal" Content="{local:Loc Key=Settings.SaveAllSubtitles}"
+                                        HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="Subtitles.SaveAll">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Name="SaveAllSrt" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportSrt}">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B2;"/></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="SaveAllText" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportText}">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A5;"/></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="SaveAllMerged" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportMerged}">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C1;"/></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="SaveAllTimeline" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportTimeline}">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE917;"/></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <Grid x:Name="TranscriptPane" Grid.Column="1" RowSpacing="14">
+            <Grid x:Name="TranscriptPane" Grid.Column="1" RowSpacing="16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <Border x:Name="ActivityPanel" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1" CornerRadius="16" Padding="16">
-                    <Grid ColumnSpacing="14" RowSpacing="10">
+                <Border x:Name="ActivityPanel" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource HeroCardBorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="20,16">
+                    <Grid ColumnSpacing="16" RowSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition/>
@@ -94,7 +132,7 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid Width="64" Height="64" VerticalAlignment="Center">
-                            <FontIcon x:Name="ActivityGlyph" Glyph="&#xE8B2;" FontSize="26" Foreground="{ThemeResource SignalBrush}"
+                            <FontIcon x:Name="ActivityGlyph" Glyph="&#xE8B2;" FontSize="26" Style="{StaticResource SignalIconStyle}"
                                       AutomationProperties.AccessibilityView="Raw"/>
                             <ProgressRing x:Name="Progress" Width="64" Height="64" IsActive="False" Visibility="Collapsed"
                                           Minimum="0" Maximum="1" Foreground="{ThemeResource SignalBrush}"
@@ -111,10 +149,6 @@
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
                         </StackPanel>
                         <StackPanel x:Name="TaskButtons" Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="Convert" x:FieldModifier="internal" Content="{local:Loc Key=Settings.TranscribeQueue}"
-                                    Style="{ThemeResource AccentButtonStyle}" IsEnabled="False" HorizontalAlignment="Stretch"/>
-                            <Button x:Name="Stop" x:FieldModifier="internal" Content="{local:Loc Key=Settings.Cancel}"
-                                    Visibility="Collapsed" HorizontalAlignment="Stretch"/>
                             <Button x:Name="ManageModel" x:FieldModifier="internal" Content="{local:Loc Key=Settings.ManageModel}"
                                     Visibility="Collapsed" HorizontalAlignment="Stretch"/>
                         </StackPanel>
@@ -122,8 +156,8 @@
                 </Border>
 
                 <Border x:Name="PreviewCard" Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="12" Padding="16">
-                    <Grid RowSpacing="8">
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20,16">
+                    <Grid RowSpacing="12">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -135,21 +169,26 @@
                                 <ColumnDefinition/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="3">
+                            <StackPanel Spacing="4">
                                 <TextBlock Text="{local:Loc Key=Settings.SubtitlePreview}" Style="{StaticResource SectionHeadingText}"
                                            AutomationProperties.HeadingLevel="Level2"/>
                                 <TextBlock x:Name="FileDetail" x:FieldModifier="internal" TextTrimming="CharacterEllipsis"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
                             </StackPanel>
                             <SplitButton x:Name="Export" x:FieldModifier="internal" Grid.Column="1" VerticalAlignment="Center"
-                                         Content="{local:Loc Key=Settings.ExportSrt}" Visibility="Collapsed">
+                                         Content="{local:Loc Key=Settings.ExportSrt}" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Subtitles.Export">
                                 <SplitButton.Flyout>
                                     <MenuFlyout>
-                                        <MenuFlyoutItem x:Name="ExportText" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportText}"/>
-                                        <MenuFlyoutItem x:Name="ExportTimeline" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportTimeline}"/>
-                                        <MenuFlyoutItem x:Name="ExportMerged" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportMerged}"/>
-                                        <MenuFlyoutItem x:Name="ExportAll" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportCompletedFiles}"/>
-                                        <MenuFlyoutItem x:Name="ExportBesideMedia" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportBesideMedia}"/>
+                                        <MenuFlyoutItem x:Name="ExportText" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportText}">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A5;"/></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="ExportMerged" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportMerged}">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C1;"/></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem x:Name="ExportTimeline" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportTimeline}">
+                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE917;"/></MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
                                     </MenuFlyout>
                                 </SplitButton.Flyout>
                             </SplitButton>
@@ -157,9 +196,13 @@
                         <CheckBox x:Name="FollowLatest" Grid.Row="1" Content="{local:Loc Key=Settings.SubtitleFollowLatest}"
                                   IsChecked="True" Visibility="Collapsed" Checked="OnFollowLatestChecked"/>
                         <Grid Grid.Row="2">
-                            <TextBlock x:Name="PreviewPlaceholder" x:FieldModifier="internal" Text="{local:Loc Key=Settings.EmptySubtitles}"
-                                       TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       MaxWidth="320" Margin="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <StackPanel x:Name="PreviewEmptyPanel" x:FieldModifier="internal" Spacing="8" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center" MaxWidth="360" Margin="12">
+                                <FontIcon Glyph="&#xE8BD;" FontSize="26" Style="{StaticResource SignalIconStyle}" HorizontalAlignment="Center"
+                                          AutomationProperties.AccessibilityView="Raw"/>
+                                <TextBlock x:Name="PreviewPlaceholder" x:FieldModifier="internal" Text="{local:Loc Key=Settings.EmptySubtitles}"
+                                           TextWrapping="Wrap" TextAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                            </StackPanel>
                             <ListView x:Name="Cues" SelectionMode="None" IsItemClickEnabled="False"
                                       AutomationProperties.Name="{local:Loc Key=Settings.SubtitleCues}">
                                 <ListView.ItemContainerTransitions>
@@ -169,15 +212,15 @@
                                 </ListView.ItemContainerTransitions>
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="local:CueRow">
-                                        <Grid Padding="4,9" ColumnSpacing="14">
+                                        <Grid Padding="4,10" ColumnSpacing="14">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{x:Bind Stamp, Mode=OneTime}" FontFamily="Consolas"
+                                            <TextBlock Text="{x:Bind Stamp, Mode=OneTime}" FontFamily="Consolas" VerticalAlignment="Top" Margin="0,2,0,0"
                                                        Foreground="{ThemeResource SignalBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
                                             <TextBlock Grid.Column="1" Text="{x:Bind Text, Mode=OneTime}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                                       VerticalAlignment="Center"/>
+                                                       VerticalAlignment="Top"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
@@ -188,8 +231,11 @@
                                 </ListView.ItemContainerStyle>
                             </ListView>
                         </Grid>
-                        <TextBlock x:Name="Status" x:FieldModifier="internal" Grid.Row="3" TextWrapping="Wrap" Visibility="Collapsed"
-                                   Style="{ThemeResource CaptionTextBlockStyle}" AutomationProperties.LiveSetting="Polite"/>
+                        <Border x:Name="StatusBanner" x:FieldModifier="internal" Grid.Row="3" Style="{StaticResource BadgeNeutralBorder}"
+                                Padding="12,8" CornerRadius="8" HorizontalAlignment="Stretch" Visibility="Collapsed">
+                            <TextBlock x:Name="Status" x:FieldModifier="internal" TextWrapping="Wrap" Style="{StaticResource BadgeNeutralText}"
+                                       FontWeight="Normal" AutomationProperties.LiveSetting="Polite"/>
+                        </Border>
                     </Grid>
                 </Border>
             </Grid>

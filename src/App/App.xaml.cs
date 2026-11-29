@@ -40,6 +40,7 @@ public partial class App : Application
         Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
         // Native dialogs use the thread's preferred MUI language when installed.
         SetThreadPreferredUILanguages(0x8, language + "\0\0", out _);
+        UnhandledException += (_, e) => Desktop.DiagnosticLog.Failure("app.unhandled", e.Exception);
         InitializeComponent();
     }
 

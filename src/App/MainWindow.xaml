@@ -14,16 +14,27 @@
   <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" OpenPaneLength="232" CompactModeThresholdWidth="520"
                   IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
                   IsPaneToggleButtonVisible="True" SelectionChanged="Navigate" DisplayModeChanged="NavigationModeChanged">
-   <Grid Padding="24,16,24,20" MaxWidth="1040">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid ColumnSpacing="12" MinHeight="40" Margin="0,0,0,16">
+   <Grid Padding="28,16,16,0" MaxWidth="1068">
+    <Grid.RowDefinitions>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <Grid ColumnSpacing="16" MinHeight="44" Margin="0,0,12,16">
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <TextBlock x:Name="PageTitle" Style="{StaticResource PageHeadingText}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1"/>
+     <StackPanel x:Name="PageHeadingArea" Spacing="4" VerticalAlignment="Center">
+      <TextBlock x:Name="PageTitle" Style="{StaticResource PageHeadingText}" AutomationProperties.HeadingLevel="Level1"/>
+      <TextBlock x:Name="PageSubtitle" Style="{StaticResource PageSubtitleText}" Visibility="Collapsed"/>
+     </StackPanel>
      <ContentControl x:Name="PageAction" Grid.Column="1" VerticalAlignment="Center" Visibility="Collapsed"/>
     </Grid>
-    <ContentControl x:Name="Surface" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-    <TextBlock x:Name="PageStatus" Grid.Row="2" Visibility="Collapsed" Margin="0,8,0,0" TextWrapping="Wrap"
-               Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
+    <InfoBar x:Name="PageStatus" Grid.Row="1" IsOpen="False" IsClosable="True" Visibility="Collapsed" Margin="0,0,12,12"
+             Closed="OnPageStatusClosed" AutomationProperties.LiveSetting="Polite"/>
+    <ContentControl x:Name="Surface" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+     <ContentControl.RenderTransform>
+      <TranslateTransform x:Name="SurfaceTransform"/>
+     </ContentControl.RenderTransform>
+    </ContentControl>
    </Grid>
   </NavigationView>
  </Grid>

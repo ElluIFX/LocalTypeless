@@ -88,13 +88,13 @@
     <value>编码器后端</value>
   </data>
   <data name="ExportSrt" xml:space="preserve">
-    <value>导出 SRT</value>
+    <value>导出 SRT（.srt）</value>
   </data>
   <data name="FollowSystem" xml:space="preserve">
     <value>跟随系统</value>
   </data>
   <data name="FunAsrDescription" xml:space="preserve">
-    <value>多语言识别，采用 ONNX 编码器与 GGUF 解码器</value>
+    <value>轻量级多语言模型，内置 CTC 热词匹配与时间戳，资源占用更低</value>
   </data>
   <data name="HoldThreshold" xml:space="preserve">
     <value>长按判定时间（毫秒）</value>
@@ -220,15 +220,15 @@
     <value>越南语</value>
   </data>
   <data name="LastRuntime" xml:space="preserve">
-    <value>上次实际推理 · {0}{1}</value>
+    <value>最近推理后端：{0}{1}</value>
   </data>
   <data name="LatestDictation" xml:space="preserve">
     <value>最近一次听写详情</value>
   </data>
-  <data name="OriginalTranscript" xml:space="preserve"><value>原始转写结果</value></data>
-  <data name="SelectedText" xml:space="preserve"><value>选区内容</value></data>
-  <data name="LlmResult" xml:space="preserve"><value>LLM 处理结果</value></data>
-  <data name="DeliveredText" xml:space="preserve"><value>待输入文本</value></data>
+  <data name="OriginalTranscript" xml:space="preserve"><value>原始转写</value></data>
+  <data name="SelectedText" xml:space="preserve"><value>原选区内容</value></data>
+  <data name="LlmResult" xml:space="preserve"><value>角色处理结果</value></data>
+  <data name="DeliveredText" xml:space="preserve"><value>最终文本</value></data>
   <data name="DictationStatistics" xml:space="preserve"><value>听写统计</value></data>
   <data name="AverageDictationDuration" xml:space="preserve"><value>平均录音时长</value></data>
   <data name="LicensesDescription" xml:space="preserve">
@@ -256,7 +256,7 @@
     <value>云母</value>
   </data>
   <data name="MissingAligner" xml:space="preserve">
-    <value>听写已就绪 · 文件字幕缺少时间对齐组件</value>
+    <value>听写已就绪 · 文件字幕需安装 Qwen3-ForcedAligner</value>
   </data>
   <data name="MissingModel" xml:space="preserve">
     <value>缺少模型文件</value>
@@ -320,13 +320,13 @@
     <value>查看模型发布页</value>
   </data>
   <data name="ParaformerDescription" xml:space="preserve">
-    <value>采用 CPU 推理，使用 CT-Transformer 生成标点</value>
+    <value>轻量级中英双语 CPU 识别引擎，配合 CT-Transformer 恢复标点</value>
   </data>
   <data name="PunctuationRequired" xml:space="preserve">
     <value>Paraformer 需要安装此标点组件</value>
   </data>
   <data name="QwenDescription" xml:space="preserve">
-    <value>多语言识别。文件字幕使用 Qwen3-ForcedAligner 生成时间戳</value>
+    <value>高精度多语言识别（ONNX 编码与 GGUF 解码），文件字幕通过 Qwen3-ForcedAligner 生成时间戳</value>
   </data>
   <data name="ReadyForBoth" xml:space="preserve">
     <value>听写与文件字幕已就绪</value>
@@ -353,10 +353,10 @@
     <value>重试角色</value>
   </data>
   <data name="RuntimeFallback" xml:space="preserve">
-    <value> · 已回退到可用后端</value>
+    <value>（已自动回退）</value>
   </data>
   <data name="SenseVoiceDescription" xml:space="preserve">
-    <value>多语言识别，支持指定识别语言</value>
+    <value>高速 ONNX + CTC 识别，支持指定语种、数字规范化与热词匹配</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>无法保存设置。{0}</value>
@@ -377,7 +377,7 @@
     <value>字幕片段</value>
   </data>
   <data name="SubtitleDescription" xml:space="preserve">
-    <value>添加音频或视频，在本地生成字幕与文稿</value>
+    <value>添加或拖放音频与视频文件，离线生成带时间戳的字幕与文稿，支持批量导出与 LLM 润色</value>
   </data>
   <data name="SubtitlePreview" xml:space="preserve">
     <value>字幕预览</value>
@@ -401,7 +401,7 @@
     <value>版本 {0}</value>
   </data>
   <data name="WaitForCurrentTask" xml:space="preserve">
-    <value> · 当前任务结束后可安装模型</value>
+    <value>当前任务结束后才可变更模型文件</value>
   </data>
   <data name="WindowBackground" xml:space="preserve">
     <value>窗口背景</value>
@@ -445,18 +445,18 @@
   <data name="AddMedia" xml:space="preserve"><value>添加文件</value></data>
   <data name="RemoveSelectedFile" xml:space="preserve"><value>移除所选文件</value></data>
   <data name="MediaQueue" xml:space="preserve"><value>文件队列</value></data>
-  <data name="ExportText" xml:space="preserve"><value>导出 TXT 文稿</value></data>
-  <data name="ExportCompletedFiles" xml:space="preserve"><value>导出已完成文件</value></data>
+  <data name="ExportText" xml:space="preserve"><value>导出分段文本（.txt）</value></data>
+  <data name="ExportCompletedFiles" xml:space="preserve"><value>批量导出到指定文件夹…</value></data>
   <data name="TranscribeSelectedAgain" xml:space="preserve"><value>重新转写所选文件</value></data>
-  <data name="SubtitleDropHint" xml:space="preserve"><value>也可从以管理员身份运行的应用拖放音视频文件</value></data>
+  <data name="SubtitleDropHint" xml:space="preserve"><value>提示：也支持从以管理员身份运行的应用中直接拖放文件</value></data>
   <data name="SubtitleDropReady" xml:space="preserve"><value>松开鼠标添加文件</value></data>
-  <data name="PolishFileSubtitles" xml:space="preserve"><value>LLM润色</value></data>
-  <data name="SubtitlePolishSetup" xml:space="preserve"><value>为「自动润色」选择 LLM 服务后即可使用</value></data>
+  <data name="PolishFileSubtitles" xml:space="preserve"><value>LLM 润色</value></data>
+  <data name="SubtitlePolishSetup" xml:space="preserve"><value>请先在「后处理角色」中为「自动润色」指定可用的 LLM 服务</value></data>
   <data name="SubtitleFollowLatest" xml:space="preserve"><value>跟随新字幕</value></data>
   <data name="OpenSavedTranscript" xml:space="preserve"><value>打开已保存的转写</value></data>
-  <data name="ExportTimeline" xml:space="preserve"><value>导出词元时间轴（JSON）</value></data>
-  <data name="ExportMerged" xml:space="preserve"><value>导出合并文本（TXT）</value></data>
-  <data name="ExportBesideMedia" xml:space="preserve"><value>导出到源文件所在目录</value></data>
+  <data name="ExportTimeline" xml:space="preserve"><value>导出词元时间轴（.json）</value></data>
+  <data name="ExportMerged" xml:space="preserve"><value>导出连续全文（.merge.txt）</value></data>
+  <data name="ExportBesideMedia" xml:space="preserve"><value>批量导出到各源文件所在目录</value></data>
   <data name="ReleaseModel" xml:space="preserve"><value>释放识别模型</value></data>
   <data name="ReleaseModelHelp" xml:space="preserve"><value>设置任务结束后在内存中保留模型的时间</value></data>
   <data name="ReleaseModelNever" xml:space="preserve"><value>不释放</value></data>
@@ -483,7 +483,7 @@
   <data name="PreviousHistoryPage" xml:space="preserve"><value>上一页</value></data>
   <data name="NextHistoryPage" xml:space="preserve"><value>下一页</value></data>
   <data name="CopyHistoryEntry" xml:space="preserve"><value>复制听写内容</value></data>
-  <data name="EmptyHistory" xml:space="preserve"><value>所选日期范围内无听写记录</value></data>
+  <data name="EmptyHistory" xml:space="preserve"><value>所选日期范围内暂无听写记录</value></data>
   <data name="NoHistoryMatches" xml:space="preserve"><value>未找到匹配的听写记录</value></data>
   <data name="HistoryReadFailed" xml:space="preserve"><value>无法读取听写历史</value></data>
   <data name="HistorySaveFailed" xml:space="preserve"><value>本次结果无法保存到听写历史</value></data>
@@ -492,4 +492,40 @@
   <data name="StartFileTranscription" xml:space="preserve"><value>开始转写</value></data>
   <data name="RetranscribeFile" xml:space="preserve"><value>重新转写</value></data>
   <data name="TranscribeQueue" xml:space="preserve"><value>转写队列</value></data>
+  <data name="AppThemeHelp" xml:space="preserve"><value>选择浅色、深色或跟随 Windows 系统外观</value></data>
+  <data name="WindowBackgroundHelp" xml:space="preserve"><value>选择主窗口背景材质，系统不支持时自动使用纯色</value></data>
+  <data name="EncoderBackendHelp" xml:space="preserve"><value>设置音频特征编码的计算设备，加速不可用时自动回退至 CPU</value></data>
+  <data name="UseVulkanHelp" xml:space="preserve"><value>使用 GPU Vulkan 加速 GGUF 解码器推理（适用于 Qwen3 与 Fun-ASR）</value></data>
+  <data name="DictationShortcutHint" xml:space="preserve"><value>在任意输入框按下快捷键即可开始听写，按 Esc 可随时取消</value></data>
+  <data name="DictationShortcutUnsetHint" xml:space="preserve"><value>未设置默认听写快捷键。可点击上方录制组合键，或直接使用各角色专用快捷键</value></data>
+  <data name="OpenSpeechSettings" xml:space="preserve"><value>前往语音识别</value></data>
+  <data name="ResumeShortcutsAction" xml:space="preserve"><value>恢复快捷键</value></data>
+  <data name="GoToServicesAction" xml:space="preserve"><value>配置 LLM 服务</value></data>
+  <data name="DictationCopyOriginal" xml:space="preserve"><value>复制原始转写</value></data>
+  <data name="DictationCopySelection" xml:space="preserve"><value>复制原选区内容</value></data>
+  <data name="DictationCopyResult" xml:space="preserve"><value>复制处理结果</value></data>
+  <data name="EmptyHistoryActionAll" xml:space="preserve"><value>查看所有日期</value></data>
+  <data name="EmptyHistoryActionClear" xml:space="preserve"><value>清空搜索</value></data>
+  <data name="HistoryShowingAll" xml:space="preserve"><value>正在查看全部日期</value></data>
+  <data name="HistoryShowingDate" xml:space="preserve"><value>已筛选 · {0}</value></data>
+  <data name="ModelStatusInstalled" xml:space="preserve"><value>已安装</value></data>
+  <data name="ModelStatusMissing" xml:space="preserve"><value>未安装</value></data>
+  <data name="ModelStatusIncomplete" xml:space="preserve"><value>缺少组件</value></data>
+  <data name="ModelStatusInUse" xml:space="preserve"><value>使用中</value></data>
+  <data name="ModelStatusTransferring" xml:space="preserve"><value>正在安装</value></data>
+  <data name="CopyModelPath" xml:space="preserve"><value>复制路径</value></data>
+  <data name="ModelPathCopied" xml:space="preserve"><value>已复制目录路径</value></data>
+  <data name="SubtitleAlignmentHint" xml:space="preserve"><value>用于为 Qwen3-ASR 或未启用 CTC 时间戳的 Fun-ASR-Nano 生成文件字幕时间轴</value></data>
+  <data name="PageSubtitleDictation" xml:space="preserve"><value>全局听写快捷键设置、状态监测、最近转写详情与本地历史记录</value></data>
+  <data name="PageSubtitleSpeech" xml:space="preserve"><value>选择本地语音识别引擎、硬件加速、内存释放策略与模型文件包</value></data>
+  <data name="PageSubtitleRoles" xml:space="preserve"><value>配置内置自动润色和自定义后处理角色，支持独立快捷键、句首触发词与上下文变量</value></data>
+  <data name="PageSubtitleProviders" xml:space="preserve"><value>管理兼容 OpenAI、Anthropic 与 Google Gemini 协议的模型服务、加密凭据及调用统计</value></data>
+  <data name="PageSubtitleVocabulary" xml:space="preserve"><value>添加提升本地识别准确率的专有首选词，以及按从上到下顺序生效的文本替换规则</value></data>
+  <data name="PageSubtitleSubtitles" xml:space="preserve"><value>在本地离线将音视频转写为带时间戳的字幕与文稿，支持批量导出及可选 LLM 润色</value></data>
+  <data name="PageSubtitleSettings" xml:space="preserve"><value>调整窗口外观、界面语言、麦克风、文本输入方式与托盘生命周期偏好</value></data>
+  <data name="PageSubtitleAbout" xml:space="preserve"><value>查看应用版本、开发者信息、随附第三方开源组件许可证及本地诊断日志目录</value></data>
+  <data name="Developer" xml:space="preserve"><value>开发者</value></data>
+  <data name="DeveloperDescription" xml:space="preserve"><value>由 ElluIFX 开发与维护</value></data>
+  <data name="ClearQueue" xml:space="preserve"><value>清空队列</value></data>
+  <data name="SaveAllSubtitles" xml:space="preserve"><value>批量保存到源文件目录</value></data>
 </root>

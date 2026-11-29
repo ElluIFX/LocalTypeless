@@ -8,26 +8,26 @@
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Delete" xml:space="preserve"><value>Delete</value></data>
-  <data name="AddProvider" xml:space="preserve"><value>Add provider</value></data>
-  <data name="EditProvider" xml:space="preserve"><value>Edit provider</value></data>
-  <data name="DeleteProvider" xml:space="preserve"><value>Delete provider</value></data>
+  <data name="AddProvider" xml:space="preserve"><value>Add LLM service</value></data>
+  <data name="EditProvider" xml:space="preserve"><value>Edit LLM service</value></data>
+  <data name="DeleteProvider" xml:space="preserve"><value>Delete LLM service</value></data>
   <data name="OpenAICompatible" xml:space="preserve"><value>OpenAI compatible</value></data>
   <data name="AnthropicCompatible" xml:space="preserve"><value>Anthropic compatible</value></data>
-  <data name="ProviderName" xml:space="preserve"><value>Provider name</value></data>
-  <data name="ApiType" xml:space="preserve"><value>API type</value></data>
+  <data name="ProviderName" xml:space="preserve"><value>Service name</value></data>
+  <data name="ApiType" xml:space="preserve"><value>API protocol</value></data>
   <data name="BaseAddress" xml:space="preserve"><value>Base URL</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API key</value></data>
   <data name="ReplaceKey" xml:space="preserve"><value>Saved · enter a new key to replace it</value></data>
   <data name="Optional" xml:space="preserve"><value>Optional</value></data>
   <data name="Clear" xml:space="preserve"><value>Clear</value></data>
-  <data name="EnterProviderName" xml:space="preserve"><value>Enter a provider name</value></data>
+  <data name="EnterProviderName" xml:space="preserve"><value>Enter a name for this LLM service</value></data>
   <data name="Roles" xml:space="preserve"><value>Roles</value></data>
   <data name="AddRole" xml:space="preserve"><value>Add role</value></data>
   <data name="EditRole" xml:space="preserve"><value>Edit role</value></data>
   <data name="DeleteRole" xml:space="preserve"><value>Delete role</value></data>
-  <data name="Providers" xml:space="preserve"><value>Model providers</value></data>
-  <data name="AddService" xml:space="preserve"><value>Add provider</value></data>
-  <data name="NoProviders" xml:space="preserve"><value>Add a provider to choose a model for your roles.</value></data>
+  <data name="Providers" xml:space="preserve"><value>LLM service</value></data>
+  <data name="AddService" xml:space="preserve"><value>Add service</value></data>
+  <data name="NoProviders" xml:space="preserve"><value>No LLM services configured yet. Add an OpenAI or Anthropic compatible service to enable polishing, translation, or custom roles.</value></data>
   <data name="DefaultDictationShortcut" xml:space="preserve"><value>Default dictation shortcut</value></data>
   <data name="ModifyShortcut" xml:space="preserve"><value>Change shortcut</value></data>
   <data name="TriggerUnset" xml:space="preserve"><value>No trigger assigned</value></data>
@@ -60,19 +60,19 @@
   <data name="SpokenPrefix" xml:space="preserve"><value>Spoken prefix</value></data>
   <data name="TestApi" xml:space="preserve"><value>Test API</value></data>
   <data name="RoleNameAndPrompt" xml:space="preserve"><value>Enter a role name and a prompt.</value></data>
-  <data name="EnabledRoleModel" xml:space="preserve"><value>Choose a service with a configured model</value></data>
+  <data name="EnabledRoleModel" xml:space="preserve"><value>Select an LLM service with a configured model before enabling this role</value></data>
   <data name="ChooseTrigger" xml:space="preserve"><value>Assign a shortcut or a spoken prefix.</value></data>
   <data name="PositiveTokens" xml:space="preserve"><value>Maximum output tokens must be a positive whole number.</value></data>
   <data name="Testing" xml:space="preserve"><value>Testing API…</value></data>
   <data name="Connected" xml:space="preserve"><value>API test succeeded</value></data>
-  <data name="Timeout" xml:space="preserve"><value>The model provider timed out.</value></data>
-  <data name="ConnectionFailed" xml:space="preserve"><value>Could not connect to the model provider.</value></data>
-  <data name="CredentialsReadFailed" xml:space="preserve"><value>Could not read the provider credentials.</value></data>
+  <data name="Timeout" xml:space="preserve"><value>The LLM service request timed out. Check your network or endpoint responsiveness.</value></data>
+  <data name="ConnectionFailed" xml:space="preserve"><value>Could not connect to the LLM service. Verify the base URL and network access.</value></data>
+  <data name="CredentialsReadFailed" xml:space="preserve"><value>Could not read the saved API credentials.</value></data>
   <data name="Terms" xml:space="preserve"><value>Preferred terms</value></data>
   <data name="AddTerm" xml:space="preserve"><value>Add term</value></data>
   <data name="EditTerm" xml:space="preserve"><value>Edit term</value></data>
   <data name="DeleteTerm" xml:space="preserve"><value>Delete term</value></data>
-  <data name="VocabularyIntro" xml:space="preserve"><value>Add names or technical terms and any common recognition variants</value></data>
+  <data name="VocabularyIntro" xml:space="preserve"><value>Preferred terms guide local speech engines and automatically replace misrecognized aliases</value></data>
   <data name="PreferredSpelling" xml:space="preserve"><value>Preferred spelling</value></data>
   <data name="InteractionMode" xml:space="preserve"><value>Recording mode</value></data>
   <data name="RecordKeys" xml:space="preserve"><value>Record shortcut</value></data>
@@ -87,24 +87,23 @@
   <data name="RegistrationFailed" xml:space="preserve"><value>Could not register {0}. {1}</value></data>
   <data name="SpokenTrigger" xml:space="preserve"><value>Spoken prefix · {0}</value></data>
   <data name="DeleteNamed" xml:space="preserve"><value>Delete “{0}”?</value></data>
-  <data name="ProviderInUse" xml:space="preserve"><value>First change or clear the provider for these roles: {0}</value></data>
-  <data name="DeleteProviderAndKey" xml:space="preserve"><value>Delete “{0}” and its API key?</value></data>
+  <data name="ProviderInUse" xml:space="preserve"><value>This service is still used by: {0}. Change or clear their service first.</value></data>
+  <data name="DeleteProviderAndKey" xml:space="preserve"><value>Delete “{0}” and its encrypted API key from this device?</value></data>
   <data name="ListSeparator" xml:space="preserve"><value>, </value></data>
   <data name="PrimaryMouseBindingsRestored" xml:space="preserve"><value>Shortcuts using left or right clicks were cleared</value></data>
   <data name="VocabularyAliases" xml:space="preserve"><value>Also recognized as {0}</value></data>
   <data name="VocabularyAliasInput" xml:space="preserve"><value>Aliases (one per line, optional)</value></data>
   <data name="VocabularyRules" xml:space="preserve"><value>Replacement rules</value></data>
-  <data name="VocabularyRulesIntro" xml:space="preserve"><value>Add rules to correct units, punctuation or other text</value></data>
+  <data name="VocabularyRulesIntro" xml:space="preserve"><value>Replacement rules run sequentially from top to bottom after alias matching</value></data>
   <data name="VocabularyMatchType" xml:space="preserve"><value>Match type</value></data>
   <data name="VocabularyLiteral" xml:space="preserve"><value>Literal text</value></data>
   <data name="VocabularyRegex" xml:space="preserve"><value>Regular expression</value></data>
   <data name="VocabularyPattern" xml:space="preserve"><value>Find</value></data>
   <data name="VocabularyReplacement" xml:space="preserve"><value>Replace with (leave empty to delete)</value></data>
   <data name="VocabularyRegexHelp" xml:space="preserve"><value>Use \1 or \g&lt;name&gt; for a capture group and \s for a space</value></data>
-  <data name="VocabularyRuleSummary" xml:space="preserve"><value>{0} · Replace with {1}</value></data>
-  <data name="VocabularyDeleteMatch" xml:space="preserve"><value>{0} · Delete matches</value></data>
-  <data name="VocabularyMoveUp" xml:space="preserve"><value>Run earlier</value></data>
-  <data name="VocabularyMoveDown" xml:space="preserve"><value>Run later</value></data>
+  <data name="VocabularyDeleteMatchLabel" xml:space="preserve"><value>Delete matches</value></data>
+  <data name="VocabularyMoveUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="VocabularyMoveDown" xml:space="preserve"><value>Move down</value></data>
   <data name="VocabularyEntryActions" xml:space="preserve"><value>More actions</value></data>
   <data name="AddVocabularyRule" xml:space="preserve"><value>Add rule</value></data>
   <data name="EditVocabularyRule" xml:space="preserve"><value>Edit rule</value></data>
@@ -115,10 +114,35 @@
   <data name="ProviderMilliseconds" xml:space="preserve"><value>{0:N0} ms</value></data>
   <data name="ProviderTokensPerSecond" xml:space="preserve"><value>{0:N1} token/s</value></data>
   <data name="ProviderTokens" xml:space="preserve"><value>{0:N0}</value></data>
-  <data name="ProviderUsageHelp" xml:space="preserve"><value>Latency and rate come from the latest streamed response. The total adds usage reported by the service.</value></data>
   <data name="VariableInputHelp" xml:space="preserve"><value>Text transcribed from this recording</value></data>
   <data name="VariableSelectionHelp" xml:space="preserve"><value>Text selected in the original editor, or empty when there is no selection</value></data>
   <data name="VariableClipboardHelp" xml:space="preserve"><value>Clipboard text, or empty when unavailable</value></data>
   <data name="VariableHotwordHelp" xml:space="preserve"><value>Preferred vocabulary spellings as a JSON array of strings</value></data>
   <data name="ClearShortcut" xml:space="preserve"><value>Clear shortcut</value></data>
+  <data name="BuiltInRoleTag" xml:space="preserve"><value>Built-in</value></data>
+  <data name="CustomRoleTag" xml:space="preserve"><value>Custom</value></data>
+  <data name="BuiltInNameReadOnlyHelp" xml:space="preserve"><value>Built-in role, cannot be renamed</value></data>
+  <data name="RoleSectionBuiltIn" xml:space="preserve"><value>Automatic post-processing</value></data>
+  <data name="RoleSectionCustom" xml:space="preserve"><value>Custom roles</value></data>
+  <data name="NoCustomRoles" xml:space="preserve"><value>No custom roles yet. Add a role to assign dedicated shortcuts or spoken commands such as translation or formatting.</value></data>
+  <data name="SpokenPrefixPlaceholder" xml:space="preserve"><value>e.g., translate, summarize</value></data>
+  <data name="GeminiCompatible" xml:space="preserve"><value>Google Gemini-compatible</value></data>
+  <data name="BaseAddressHintOpenAI" xml:space="preserve"><value>Include the API version prefix; /chat/completions is appended with Bearer authorization</value></data>
+  <data name="BaseAddressHintAnthropic" xml:space="preserve"><value>Include the API version prefix; /messages is appended with x-api-key and anthropic-version headers</value></data>
+  <data name="BaseAddressHintGemini" xml:space="preserve"><value>Include the API version prefix; /models/{model}:generateContent is appended with x-goog-api-key header</value></data>
+  <data name="ModelNamePlaceholderOpenAI" xml:space="preserve"><value>e.g., gpt-4.1-mini</value></data>
+  <data name="ModelNamePlaceholderAnthropic" xml:space="preserve"><value>e.g., claude-sonnet-4-5</value></data>
+  <data name="ModelNamePlaceholderGemini" xml:space="preserve"><value>e.g., gemini-2.5-flash</value></data>
+  <data name="ProviderParamsHint" xml:space="preserve"><value>Leave blank to use provider defaults (Temperature 0–2, Top P 0–1)</value></data>
+  <data name="ProviderParamsHintAnthropic" xml:space="preserve"><value>Temperature 0–1; max tokens defaults to 2048. Prefer setting either Temperature or Top P.</value></data>
+  <data name="VocabularyTermsEmpty" xml:space="preserve"><value>No preferred terms added yet</value></data>
+  <data name="VocabularyRulesEmpty" xml:space="preserve"><value>No replacement rules added yet</value></data>
+  <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>Preferred term (e.g., OpenTypeless)</value></data>
+  <data name="VocabularyAliasesPlaceholder" xml:space="preserve"><value>Aliases, comma-separated (optional)</value></data>
+  <data name="VocabularyPatternPlaceholder" xml:space="preserve"><value>Text or regex to match</value></data>
+  <data name="VocabularyReplacementPlaceholder" xml:space="preserve"><value>Replace with (empty to delete)</value></data>
+  <data name="SectionIdentity" xml:space="preserve"><value>Identity &amp; service</value></data>
+  <data name="SectionConnection" xml:space="preserve"><value>Endpoint &amp; authentication</value></data>
+  <data name="SectionGeneration" xml:space="preserve"><value>Generation parameters</value></data>
+  <data name="SectionPrompt" xml:space="preserve"><value>Prompt template</value></data>
 </root>

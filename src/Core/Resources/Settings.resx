@@ -88,13 +88,13 @@
     <value>Encoder backend</value>
   </data>
   <data name="ExportSrt" xml:space="preserve">
-    <value>Export SRT</value>
+    <value>Export SRT (.srt)</value>
   </data>
   <data name="FollowSystem" xml:space="preserve">
     <value>Follow system</value>
   </data>
   <data name="FunAsrDescription" xml:space="preserve">
-    <value>Multilingual recognition with an ONNX encoder and a GGUF decoder</value>
+    <value>Compact multilingual model with CTC hotwords and timestamps; lighter and faster than Qwen3-ASR 1.7B</value>
   </data>
   <data name="HoldThreshold" xml:space="preserve">
     <value>Hold threshold (ms)</value>
@@ -220,15 +220,15 @@
     <value>Vietnamese</value>
   </data>
   <data name="LastRuntime" xml:space="preserve">
-    <value>Last run · {0}{1}</value>
+    <value>Last inference backend: {0}{1}</value>
   </data>
   <data name="LatestDictation" xml:space="preserve">
     <value>Latest dictation details</value>
   </data>
   <data name="OriginalTranscript" xml:space="preserve"><value>Original transcript</value></data>
-  <data name="SelectedText" xml:space="preserve"><value>Selected text</value></data>
-  <data name="LlmResult" xml:space="preserve"><value>LLM output</value></data>
-  <data name="DeliveredText" xml:space="preserve"><value>Text prepared for insertion</value></data>
+  <data name="SelectedText" xml:space="preserve"><value>Target selection</value></data>
+  <data name="LlmResult" xml:space="preserve"><value>Role output</value></data>
+  <data name="DeliveredText" xml:space="preserve"><value>Final text</value></data>
   <data name="DictationStatistics" xml:space="preserve"><value>Dictation statistics</value></data>
   <data name="AverageDictationDuration" xml:space="preserve"><value>Average recording time</value></data>
   <data name="LicensesDescription" xml:space="preserve">
@@ -256,7 +256,7 @@
     <value>Mica</value>
   </data>
   <data name="MissingAligner" xml:space="preserve">
-    <value>Ready for dictation · File subtitles require an aligner</value>
+    <value>Ready for dictation · File subtitles require Qwen3-ForcedAligner</value>
   </data>
   <data name="MissingModel" xml:space="preserve">
     <value>Model files missing</value>
@@ -320,13 +320,13 @@
     <value>View model releases</value>
   </data>
   <data name="ParaformerDescription" xml:space="preserve">
-    <value>Runs on CPU and uses CT-Transformer for punctuation</value>
+    <value>Lightweight Chinese-English CPU model using CT-Transformer for punctuation restoration</value>
   </data>
   <data name="PunctuationRequired" xml:space="preserve">
     <value>Paraformer requires this punctuation component</value>
   </data>
   <data name="QwenDescription" xml:space="preserve">
-    <value>Multilingual recognition. Qwen3-ForcedAligner provides timestamps for file subtitles</value>
+    <value>High-accuracy multilingual recognition with local GGUF decoding; uses Qwen3-ForcedAligner for subtitle timestamps</value>
   </data>
   <data name="ReadyForBoth" xml:space="preserve">
     <value>Ready for dictation and file subtitles</value>
@@ -353,10 +353,10 @@
     <value>Retry role</value>
   </data>
   <data name="RuntimeFallback" xml:space="preserve">
-    <value> · Used an available fallback</value>
+    <value> (fallback active)</value>
   </data>
   <data name="SenseVoiceDescription" xml:space="preserve">
-    <value>Multilingual recognition with a selectable language</value>
+    <value>Fast ONNX + CTC recognition with selectable language, text normalization, and hotwords</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>Could not save settings. {0}</value>
@@ -377,7 +377,7 @@
     <value>Subtitle cues</value>
   </data>
   <data name="SubtitleDescription" xml:space="preserve">
-    <value>Add audio or video files to create subtitles and transcripts locally</value>
+    <value>Add or drop audio and video files to transcribe locally into subtitles, plain text, or LLM-polished scripts</value>
   </data>
   <data name="SubtitlePreview" xml:space="preserve">
     <value>Subtitle preview</value>
@@ -401,7 +401,7 @@
     <value>Version {0}</value>
   </data>
   <data name="WaitForCurrentTask" xml:space="preserve">
-    <value> · Installation is available after the current task</value>
+    <value>Waiting for current task to finish before installing</value>
   </data>
   <data name="WindowBackground" xml:space="preserve">
     <value>Window background</value>
@@ -445,25 +445,25 @@
   <data name="AddMedia" xml:space="preserve"><value>Add files</value></data>
   <data name="RemoveSelectedFile" xml:space="preserve"><value>Remove selected file</value></data>
   <data name="MediaQueue" xml:space="preserve"><value>File queue</value></data>
-  <data name="ExportText" xml:space="preserve"><value>Export transcript as TXT</value></data>
-  <data name="ExportCompletedFiles" xml:space="preserve"><value>Export completed files</value></data>
+  <data name="ExportText" xml:space="preserve"><value>Export cue-by-cue text (.txt)</value></data>
+  <data name="ExportCompletedFiles" xml:space="preserve"><value>Batch export to folder…</value></data>
   <data name="TranscribeSelectedAgain" xml:space="preserve"><value>Transcribe selected file again</value></data>
-  <data name="SubtitleDropHint" xml:space="preserve"><value>You can also drop media from an app running as administrator</value></data>
+  <data name="SubtitleDropHint" xml:space="preserve"><value>Tip: Drag and drop also works from elevated apps running as administrator</value></data>
   <data name="SubtitleDropReady" xml:space="preserve"><value>Release to add files</value></data>
   <data name="PolishFileSubtitles" xml:space="preserve"><value>LLM polish</value></data>
-  <data name="SubtitlePolishSetup" xml:space="preserve"><value>Choose an LLM service for Automatic polishing to use subtitle polishing</value></data>
+  <data name="SubtitlePolishSetup" xml:space="preserve"><value>Select an LLM service for “Automatic polishing” in Post-processing roles first</value></data>
   <data name="SubtitleFollowLatest" xml:space="preserve"><value>Follow new subtitles</value></data>
   <data name="OpenSavedTranscript" xml:space="preserve"><value>Open saved transcript</value></data>
-  <data name="ExportTimeline" xml:space="preserve"><value>Export token timeline (JSON)</value></data>
-  <data name="ExportMerged" xml:space="preserve"><value>Export merged text (TXT)</value></data>
-  <data name="ExportBesideMedia" xml:space="preserve"><value>Export beside source files</value></data>
+  <data name="ExportTimeline" xml:space="preserve"><value>Export word timeline (.json)</value></data>
+  <data name="ExportMerged" xml:space="preserve"><value>Export continuous paragraph (.merge.txt)</value></data>
+  <data name="ExportBesideMedia" xml:space="preserve"><value>Batch export beside source files</value></data>
   <data name="ReleaseModel" xml:space="preserve"><value>Release speech model</value></data>
   <data name="ReleaseModelHelp" xml:space="preserve"><value>Choose how long to keep the model in memory after a task finishes</value></data>
   <data name="ReleaseModelNever" xml:space="preserve"><value>Keep in memory</value></data>
   <data name="ReleaseModelImmediately" xml:space="preserve"><value>Immediately</value></data>
   <data name="ReleaseModelDelay" xml:space="preserve"><value>After {0} minutes</value></data>
   <data name="PreloadModel" xml:space="preserve"><value>Preload model at startup</value></data>
-  <data name="PreloadModelHelp" xml:space="preserve"><value>Loads the selected model in the background before your first dictation.</value></data>
+  <data name="PreloadModelHelp" xml:space="preserve"><value>Loads the selected model in the background before your first dictation</value></data>
   <data name="DictationHistory" xml:space="preserve"><value>Dictation history</value></data>
   <data name="HistoryRetention" xml:space="preserve"><value>History retention</value></data>
   <data name="HistoryRetentionHelp" xml:space="preserve"><value>Dictations are saved on this device and deleted after the selected period</value></data>
@@ -492,4 +492,40 @@
   <data name="StartFileTranscription" xml:space="preserve"><value>Transcribe</value></data>
   <data name="RetranscribeFile" xml:space="preserve"><value>Transcribe again</value></data>
   <data name="TranscribeQueue" xml:space="preserve"><value>Transcribe queue</value></data>
+  <data name="AppThemeHelp" xml:space="preserve"><value>Choose light, dark, or match your Windows theme</value></data>
+  <data name="WindowBackgroundHelp" xml:space="preserve"><value>Select the window backdrop effect; falls back to solid if unsupported</value></data>
+  <data name="EncoderBackendHelp" xml:space="preserve"><value>Compute device for audio encoding; automatically falls back to CPU if unavailable</value></data>
+  <data name="UseVulkanHelp" xml:space="preserve"><value>Accelerate GGUF decoders via GPU Vulkan when supported</value></data>
+  <data name="DictationShortcutHint" xml:space="preserve"><value>Trigger your shortcut in any input field to start dictating. Press Esc to cancel.</value></data>
+  <data name="DictationShortcutUnsetHint" xml:space="preserve"><value>No global dictation shortcut set. Record one above or use a custom role shortcut.</value></data>
+  <data name="OpenSpeechSettings" xml:space="preserve"><value>Open speech settings</value></data>
+  <data name="ResumeShortcutsAction" xml:space="preserve"><value>Resume shortcuts</value></data>
+  <data name="GoToServicesAction" xml:space="preserve"><value>Configure LLM service</value></data>
+  <data name="DictationCopyOriginal" xml:space="preserve"><value>Copy original transcript</value></data>
+  <data name="DictationCopySelection" xml:space="preserve"><value>Copy target selection</value></data>
+  <data name="DictationCopyResult" xml:space="preserve"><value>Copy processed result</value></data>
+  <data name="EmptyHistoryActionAll" xml:space="preserve"><value>Show all dates</value></data>
+  <data name="EmptyHistoryActionClear" xml:space="preserve"><value>Clear search</value></data>
+  <data name="HistoryShowingAll" xml:space="preserve"><value>Showing all dates</value></data>
+  <data name="HistoryShowingDate" xml:space="preserve"><value>Filtered · {0}</value></data>
+  <data name="ModelStatusInstalled" xml:space="preserve"><value>Installed</value></data>
+  <data name="ModelStatusMissing" xml:space="preserve"><value>Not installed</value></data>
+  <data name="ModelStatusIncomplete" xml:space="preserve"><value>Components missing</value></data>
+  <data name="ModelStatusInUse" xml:space="preserve"><value>In use</value></data>
+  <data name="ModelStatusTransferring" xml:space="preserve"><value>Installing</value></data>
+  <data name="CopyModelPath" xml:space="preserve"><value>Copy folder path</value></data>
+  <data name="ModelPathCopied" xml:space="preserve"><value>Folder path copied</value></data>
+  <data name="SubtitleAlignmentHint" xml:space="preserve"><value>Generates word timestamps for file subtitles when using Qwen3-ASR or Fun-ASR-Nano without CTC timestamps</value></data>
+  <data name="PageSubtitleDictation" xml:space="preserve"><value>Global shortcut trigger, live status, recent transcript details, and dictation history</value></data>
+  <data name="PageSubtitleSpeech" xml:space="preserve"><value>Local speech models, hardware acceleration, memory release policy, and installed packs</value></data>
+  <data name="PageSubtitleRoles" xml:space="preserve"><value>Built-in automatic polishing and custom LLM post-processing roles with shortcuts or spoken prefixes</value></data>
+  <data name="PageSubtitleProviders" xml:space="preserve"><value>OpenAI, Anthropic, and Google Gemini compatible endpoints, encrypted credentials, and usage metrics</value></data>
+  <data name="PageSubtitleVocabulary" xml:space="preserve"><value>Preferred terms for local engines and ordered replacement rules for recognized text</value></data>
+  <data name="PageSubtitleSubtitles" xml:space="preserve"><value>Offline audio and video transcription with live preview, batch export, and optional LLM polishing</value></data>
+  <data name="PageSubtitleSettings" xml:space="preserve"><value>Window appearance, interface language, audio input, text insertion, and tray lifecycle</value></data>
+  <data name="PageSubtitleAbout" xml:space="preserve"><value>Application version, developer links, bundled open-source notices, and local diagnostic logs</value></data>
+  <data name="Developer" xml:space="preserve"><value>Developer</value></data>
+  <data name="DeveloperDescription" xml:space="preserve"><value>Maintained by ElluIFX on GitHub</value></data>
+  <data name="ClearQueue" xml:space="preserve"><value>Clear queue</value></data>
+  <data name="SaveAllSubtitles" xml:space="preserve"><value>Save all beside source</value></data>
 </root>

@@ -17,13 +17,14 @@ public sealed partial class MainWindow
     {
         public string Path { get; } = path;
         public string Name { get; } = System.IO.Path.GetFileName(path);
-        public ListViewItem Row { get; } = new()
-        {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 10, 12, 10)
-        };
+        public Border Card { get; } = new() { Style = (Style)Application.Current.Resources["QueueItemCard"] };
+        public bool IsHovered { get; set; }
         public TextBlock State { get; } = EditorText("", secondary: true);
-        public Button Start { get; } = new();
+        public Border StateBadge { get; } = EditorBadge("");
+        public BadgeTone StateTone { get; set; } = BadgeTone.Neutral;
         public ToggleSwitch Polish { get; } = new();
+        public StackPanel PolishToggleRow { get; } = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        public Button PolishAction { get; } = new() { Padding = new Thickness(10, 4, 10, 4), Visibility = Visibility.Collapsed };
         public List<SpeechSegment> Segments { get; } = [];
         public List<SpeechToken> Tokens { get; } = [];
         public bool FromSaved { get; } = fromSaved;
@@ -31,6 +32,8 @@ public sealed partial class MainWindow
         public string Detail { get; set; } = "";
         public bool Attempted { get; set; }
         public bool Completed { get; set; }
+        public bool Polishing { get; set; }
+        public bool Polished { get; set; }
         public bool CanExport => Completed && (Segments.Count != 0 || HasTokens);
 
         public IReadOnlyList<SpeechToken> GetTimeline() => FromSaved ? Tokens : Tokens.OrderBy(token => token.Start).ToArray();
@@ -39,10 +42,11 @@ public sealed partial class MainWindow
     private CancellationTokenSource? _fileCancel;
     private string? _fileSpeechModelId;
     private MediaJob? _runningMedia;
+    private MediaJob? _selectedMedia;
     private readonly List<MediaJob> _mediaQueue = [];
     private bool _savingSubtitles;
     private bool CanChooseSubtitleFiles => !_quitting && _fileCancel is null && !_savingSubtitles;
-    private MediaJob? SelectedMedia => (_files.MediaQueue.SelectedItem as ListViewItem)?.Tag as MediaJob;
+    private MediaJob? SelectedMedia => _selectedMedia;
     private static readonly SubtitleFormat[] StandardExports = [SubtitleFormat.SubRip, SubtitleFormat.Text, SubtitleFormat.Timeline];
 
     private void SetupFiles()
@@ -62,20 +66,23 @@ public sealed partial class MainWindow
         _files.AddFiles.Click += (_, _) => DispatcherQueue.TryEnqueue(SelectMedia);
         _files.OpenSavedEmpty.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = OpenSavedTranscriptAsync());
         _files.OpenSaved.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = OpenSavedTranscriptAsync());
-        _files.MediaQueue.SelectionChanged += (_, _) => ShowSelectedMedia();
         _files.RemoveMedia.Click += (_, _) => RemoveSelectedMedia();
+        _files.ClearQueue.Click += (_, _) => ClearMediaQueue();
         _files.Convert.Click += async (_, _) => await TranscribeMediaAsync();
         _files.Stop.Click += (_, _) => CancelFileTranscription();
         _files.ManageModel.Click += (_, _) => ShowDestination(Destination.Speech);
+        _files.SaveAllSrt.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportAllInFormatAsync(SubtitleFormat.SubRip));
+        _files.SaveAllText.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportAllInFormatAsync(SubtitleFormat.Text));
+        _files.SaveAllMerged.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportAllInFormatAsync(SubtitleFormat.MergedText));
+        _files.SaveAllTimeline.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportAllInFormatAsync(SubtitleFormat.Timeline));
         _files.Export.Click += (_, _) => DispatcherQueue.TryEnqueue(() =>
-            _ = SelectedMedia is { CanExport: true } job
-                ? ExportSelectedMediaAsync(job.Segments.Count == 0 ? SubtitleFormat.Timeline : SubtitleFormat.SubRip)
-                : ExportCompletedMediaAsync());
+        {
+            if (SelectedMedia is { CanExport: true } job)
+                _ = ExportSelectedMediaAsync(job.Segments.Count == 0 ? SubtitleFormat.Timeline : SubtitleFormat.SubRip);
+        });
         _files.ExportText.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportSelectedMediaAsync(SubtitleFormat.Text));
         _files.ExportTimeline.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportSelectedMediaAsync(SubtitleFormat.Timeline));
         _files.ExportMerged.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportSelectedMediaAsync(SubtitleFormat.MergedText));
-        _files.ExportAll.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportCompletedMediaAsync());
-        _files.ExportBesideMedia.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = ExportCompletedMediaAsync(besideSources: true));
         RefreshSubtitleActions();
     }
 
@@ -114,59 +121,104 @@ public sealed partial class MainWindow
             SetMediaStatus(job, L10n.Get("Desktop.SubtitleQueued"), L10n.Get("Desktop.SubtitleQueued"));
             firstAdded ??= job;
         }
-        if (firstAdded is not null && CanChooseSubtitleFiles) _files.MediaQueue.SelectedItem = firstAdded.Row;
+        if (firstAdded is not null && CanChooseSubtitleFiles) SelectMediaJob(firstAdded);
         RefreshSubtitleActions();
+    }
+
+    private void SelectMediaJob(MediaJob? job)
+    {
+        if (_selectedMedia == job) return;
+        var previous = _selectedMedia;
+        _selectedMedia = job;
+        if (previous is not null) UpdateMediaCardStyle(previous);
+        if (job is not null) UpdateMediaCardStyle(job);
+        ShowSelectedMedia();
+    }
+
+    private void UpdateMediaCardStyle(MediaJob job)
+    {
+        var key = job == _selectedMedia ? "QueueItemCardSelected"
+            : job.IsHovered ? "QueueItemCardHover"
+            : "QueueItemCard";
+        job.Card.Style = (Style)Application.Current.Resources[key];
     }
 
     private MediaJob AddMediaRow(string fullPath, bool fromSaved = false)
     {
         var job = new MediaJob(fullPath, fromSaved);
+        var fileIcon = EditorIconTile(fromSaved ? "\uE8A5" : "\uE8B2", fromSaved ? BadgeTone.Info : BadgeTone.Accent, size: 28);
         var name = EditorText(job.Name);
+        name.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
         name.TextWrapping = TextWrapping.NoWrap;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        job.State.FontSize = 12;
-        var content = new StackPanel { Spacing = 4, Children = { name, job.State } };
+        name.VerticalAlignment = VerticalAlignment.Center;
+
+        var topRow = new Grid { ColumnSpacing = 10 };
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topRow.Children.Add(fileIcon);
+        topRow.Children.Add(name);
+        Grid.SetColumn(name, 1);
+
+        job.StateBadge.HorizontalAlignment = HorizontalAlignment.Left;
+        var bottomRow = new Grid { ColumnSpacing = 8 };
+        bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bottomRow.Children.Add(job.StateBadge);
+
+        var polishLabel = L10n.Get("Settings.PolishFileSubtitles");
+        var polishSlot = new Grid { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         if (!fromSaved)
         {
-            job.Start.Content = L10n.Get("Settings.StartFileTranscription");
-            job.Start.Click += async (_, _) => await TranscribeMediaAsync(job);
             job.Polish.Style = (Style)Application.Current.Resources["SettingsToggleStyle"];
-            var polishLabel = L10n.Get("Settings.PolishFileSubtitles");
             AutomationProperties.SetName(job.Polish, polishLabel);
             ToolTipService.SetToolTip(job.Polish, polishLabel);
             var llm = EditorText(polishLabel, secondary: true);
-            llm.FontSize = 12;
+            llm.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
             llm.VerticalAlignment = VerticalAlignment.Center;
             AutomationProperties.SetAccessibilityView(llm, AccessibilityView.Raw);
-            var polish = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right,
-                Children = { llm, job.Polish }
-            };
-            var actions = new Grid
-            {
-                ColumnSpacing = 8,
-                Margin = new Thickness(0, 3, 0, 0),
-                ColumnDefinitions = { new() { Width = GridLength.Auto }, new() },
-                RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
-                Children = { job.Start, polish }
-            };
-            Grid.SetColumn(polish, 1);
-            actions.SizeChanged += (_, args) =>
-            {
-                var stacked = args.NewSize.Width < 248;
-                actions.RowSpacing = stacked ? 4 : 0;
-                Grid.SetColumn(polish, stacked ? 0 : 1);
-                Grid.SetColumnSpan(polish, stacked ? 2 : 1);
-                Grid.SetRow(polish, stacked ? 1 : 0);
-            };
-            content.Children.Add(actions);
+            job.PolishToggleRow.Children.Add(llm);
+            job.PolishToggleRow.Children.Add(job.Polish);
+            polishSlot.Children.Add(job.PolishToggleRow);
         }
-        job.Row.Content = content;
-        job.Row.Tag = job;
-        ToolTipService.SetToolTip(job.Row, job.Path);
+        else
+        {
+            job.PolishToggleRow.Visibility = Visibility.Collapsed;
+        }
+
+        var sparkle = new FontIcon { Glyph = "\uE734", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(sparkle, AccessibilityView.Raw);
+        job.PolishAction.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 5,
+            Children = { sparkle, new TextBlock { Text = polishLabel, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center } }
+        };
+        job.PolishAction.Click += async (_, _) => await PolishCompletedMediaAsync(job);
+        polishSlot.Children.Add(job.PolishAction);
+        bottomRow.Children.Add(polishSlot);
+        Grid.SetColumn(polishSlot, 1);
+
+        var content = new StackPanel { Spacing = 10, Children = { topRow, bottomRow } };
+        job.Card.Child = content;
+        job.Card.PointerEntered += (_, _) =>
+        {
+            job.IsHovered = true;
+            UpdateMediaCardStyle(job);
+        };
+        job.Card.PointerExited += (_, _) =>
+        {
+            job.IsHovered = false;
+            UpdateMediaCardStyle(job);
+        };
+        job.Card.PointerPressed += (_, args) =>
+        {
+            if (args.GetCurrentPoint(job.Card).Properties.IsLeftButtonPressed)
+                SelectMediaJob(job);
+        };
+        ToolTipService.SetToolTip(job.Card, job.Path);
         _mediaQueue.Add(job);
-        _files.MediaQueue.Items.Add(job.Row);
+        _files.MediaQueueList.Children.Add(job.Card);
         return job;
     }
 
@@ -191,7 +243,7 @@ public sealed partial class MainWindow
             job.Completed = true;
             SetMediaStatus(job, L10n.Get("Desktop.Completed"), L10n.Get(
                 saved.Realigned ? "Desktop.TranscriptRealigned" : "Desktop.SavedTranscriptOpened"));
-            _files.MediaQueue.SelectedItem = job.Row;
+            SelectMediaJob(job);
             ShowSelectedMedia();
         }
         catch (OperationCanceledException) when (_quitting) { }
@@ -208,9 +260,20 @@ public sealed partial class MainWindow
         if (_fileCancel is not null || _savingSubtitles || SelectedMedia is not { } job) return;
         var index = _mediaQueue.IndexOf(job);
         _mediaQueue.RemoveAt(index);
-        _files.MediaQueue.Items.RemoveAt(index);
+        _files.MediaQueueList.Children.RemoveAt(index);
+        _selectedMedia = null;
         if (_mediaQueue.Count > 0)
-            _files.MediaQueue.SelectedIndex = Math.Min(index, _mediaQueue.Count - 1);
+            SelectMediaJob(_mediaQueue[Math.Min(index, _mediaQueue.Count - 1)]);
+        else
+            ShowSelectedMedia();
+    }
+
+    private void ClearMediaQueue()
+    {
+        if (_fileCancel is not null || _savingSubtitles || _mediaQueue.Count == 0) return;
+        _mediaQueue.Clear();
+        _files.MediaQueueList.Children.Clear();
+        _selectedMedia = null;
         ShowSelectedMedia();
     }
 
@@ -227,9 +290,9 @@ public sealed partial class MainWindow
 
     private void UpdateSelectedPreviewStatus(MediaJob? job)
     {
-        _files.PreviewPlaceholder.Text = job is { Segments.Count: 0 } && (job.Completed || job.Attempted && job != _runningMedia)
-            ? job.Detail : L10n.Get("Desktop.EmptySubtitleList");
-        SetSubtitleStatus(job?.Detail ?? "");
+        var hasErrorPlaceholder = job is { Segments.Count: 0 } && (job.Completed || job.Attempted && job != _runningMedia);
+        _files.PreviewPlaceholder.Text = hasErrorPlaceholder ? job!.Detail : L10n.Get("Desktop.EmptySubtitleList");
+        SetSubtitleStatus(job?.Detail ?? "", job?.StateTone ?? BadgeTone.Neutral);
     }
 
     private async Task TranscribeMediaAsync(MediaJob? retry = null)
@@ -265,7 +328,7 @@ public sealed partial class MainWindow
                 var position = index + 1;
                 SetMediaStatus(job, L10n.Get("Desktop.SubtitleWorking"), L10n.Get("Desktop.ReadingAudio"));
                 if (job == SelectedMedia) ShowSelectedMedia();
-                else if (index == 0 || previousJob == SelectedMedia) _files.MediaQueue.SelectedItem = job.Row;
+                else if (index == 0 || previousJob == SelectedMedia) SelectMediaJob(job);
                 _files.SetProgress(new TranscriptionProgress(TimeSpan.Zero, null));
                 SetActivity(job.Detail, job.Name, BatchPosition(position, pending.Length));
 
@@ -308,8 +371,12 @@ public sealed partial class MainWindow
                     string? polishNotice = null;
                     if (job.Polish.IsOn && job.Segments.Count != 0)
                     {
+                        job.Polishing = true;
+                        UpdateJobPolishVisual(job, available: false);
                         polishNotice = await PolishMediaAsync(job, polishService,
                             BatchPosition(position, pending.Length), cancellation.Token);
+                        job.Polishing = false;
+                        if (polishNotice is null) job.Polished = true;
                     }
                     job.Completed = true;
                     var summary = job.Segments.Count switch
@@ -319,7 +386,8 @@ public sealed partial class MainWindow
                         1 => L10n.Get("Desktop.TranscriptionCompleteSingleCue"),
                         _ => L10n.Get("Desktop.TranscriptionCompleteCues", job.Segments.Count)
                     };
-                    SetMediaStatus(job, L10n.Get("Desktop.Completed"), polishNotice ?? summary);
+                    SetMediaStatus(job, L10n.Get("Desktop.Completed"), polishNotice ?? summary,
+                        polishNotice is not null ? BadgeTone.Warning : null);
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
@@ -335,6 +403,7 @@ public sealed partial class MainWindow
                 }
                 finally
                 {
+                    job.Polishing = false;
                     _runningMedia = null;
                     previousJob = job;
                     if (job == SelectedMedia)
@@ -342,6 +411,7 @@ public sealed partial class MainWindow
                         _files.SetCueStreamActive(false);
                         UpdateSelectedPreviewStatus(job);
                     }
+                    UpdateJobPolishVisual(job, CanChooseSubtitleFiles);
                     UpdateQueueStatus();
                 }
             }
@@ -360,6 +430,69 @@ public sealed partial class MainWindow
     {
         var providerId = settings.Roles.Find(role => role.Kind == RoleKind.Polish)?.ProviderId;
         return settings.Providers.Find(provider => provider.Id == providerId && !string.IsNullOrWhiteSpace(provider.Model));
+    }
+
+    private async Task PolishCompletedMediaAsync(MediaJob job)
+    {
+        if (!CanChooseSubtitleFiles || !job.Completed || job.Polishing || job.Polished || job.Segments.Count == 0)
+            return;
+        using var cancellation = new CancellationTokenSource();
+        var polishService = FindSubtitlePolishService(Settings);
+        _fileCancel = cancellation;
+        _runningMedia = job;
+        job.Polishing = true;
+        SelectMediaJob(job);
+        RefreshSubtitleActions();
+        try
+        {
+            var notice = await PolishMediaAsync(job, polishService, "", cancellation.Token);
+            if (notice is null)
+            {
+                job.Polished = true;
+                var summary = job.Segments.Count == 1
+                    ? L10n.Get("Desktop.TranscriptionCompleteSingleCue")
+                    : L10n.Get("Desktop.TranscriptionCompleteCues", job.Segments.Count);
+                SetMediaStatus(job, L10n.Get("Desktop.Completed"), summary);
+            }
+            else
+            {
+                SetMediaStatus(job, L10n.Get("Desktop.Completed"), notice, BadgeTone.Warning);
+            }
+        }
+        finally
+        {
+            job.Polishing = false;
+            _runningMedia = null;
+            _fileCancel = null;
+            _files.SetProgress(null);
+            if (!_quitting) RefreshSubtitleActions();
+        }
+    }
+
+    private static void UpdateJobPolishVisual(MediaJob job, bool available)
+    {
+        if (job.Polishing || job.Polished)
+        {
+            job.PolishToggleRow.Visibility = Visibility.Collapsed;
+            job.PolishAction.Visibility = Visibility.Collapsed;
+        }
+        else if (job.Completed && job.Segments.Count > 0)
+        {
+            job.PolishToggleRow.Visibility = Visibility.Collapsed;
+            job.PolishAction.Visibility = Visibility.Visible;
+            job.PolishAction.IsEnabled = available;
+        }
+        else if (!job.FromSaved)
+        {
+            job.PolishAction.Visibility = Visibility.Collapsed;
+            job.PolishToggleRow.Visibility = Visibility.Visible;
+            job.Polish.IsEnabled = available;
+        }
+        else
+        {
+            job.PolishAction.Visibility = Visibility.Collapsed;
+            job.PolishToggleRow.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async Task<string?> PolishMediaAsync(MediaJob job, ProviderSettings? service, string batch,
@@ -473,6 +606,56 @@ public sealed partial class MainWindow
         }
     }
 
+    private async Task ExportAllInFormatAsync(SubtitleFormat format)
+    {
+        if (!CanChooseSubtitleFiles) return;
+        var completed = _mediaQueue.Where(job => job.CanExport && !job.FromSaved &&
+            (format == SubtitleFormat.Timeline ? job.HasTokens : job.Segments.Count != 0)).ToArray();
+        if (completed.Length == 0) return;
+        _savingSubtitles = true;
+        RefreshSubtitleActions();
+        try
+        {
+            var exported = 0;
+            var extension = SubtitleFile.Extension(format);
+            var message = "";
+            foreach (var job in completed)
+            {
+                if (_quitting) return;
+                var destination = Path.GetDirectoryName(job.Path);
+                if (string.IsNullOrEmpty(destination)) continue;
+                var name = Path.GetFileNameWithoutExtension(job.Name);
+                var stem = Path.Combine(destination, name);
+                for (var suffix = 2; Path.Exists(stem + extension); suffix++)
+                    stem = Path.Combine(destination, $"{name} ({suffix})");
+                try
+                {
+                    await SubtitleFile.WriteAsync(stem + extension, format, job.Segments,
+                        format == SubtitleFormat.Timeline ? job.GetTimeline() : [], _closing.Token, overwrite: false);
+                    exported++;
+                }
+                catch (OperationCanceledException) when (_quitting) { return; }
+                catch (Exception exception)
+                {
+                    DiagnosticLog.Failure("subtitles.export", exception);
+                    message = L10n.Get("Desktop.SubtitleExportFailed", exception.Message);
+                }
+            }
+            var summary = L10n.Get("Desktop.SubtitleSidecarsExported", exported, completed.Length);
+            SetSubtitleStatus(summary + (message.Length == 0 ? "" : Environment.NewLine + message),
+                message.Length == 0 ? BadgeTone.Success : BadgeTone.Warning);
+        }
+        catch (Exception exception)
+        {
+            if (!_quitting) SetSubtitleStatus(L10n.Get("Desktop.SubtitleExportFailed", exception.Message), BadgeTone.Error);
+        }
+        finally
+        {
+            _savingSubtitles = false;
+            if (!_quitting) RefreshSubtitleActions();
+        }
+    }
+
     private async Task ExportCompletedMediaAsync(bool besideSources = false)
     {
         if (!CanChooseSubtitleFiles) return;
@@ -542,34 +725,35 @@ public sealed partial class MainWindow
         var needsReadiness = !running && hasMedia;
         var modelReady = !needsReadiness || _models.IsReady(Settings.Speech, SpeechTask.File);
         var issue = needsReadiness ? SubtitleReadinessIssue(modelReady) : null;
-        var canQueue = _mediaQueue.Count(job => !job.FromSaved && !job.Completed) > 1;
+        var canQueue = _mediaQueue.Any(job => !job.FromSaved && !job.Completed);
         var selected = SelectedMedia;
         var canStart = available && issue is null;
         var canExportText = selected is { CanExport: true, Segments.Count: > 0 };
         var canExportTimeline = selected is { CanExport: true, HasTokens: true };
-        var hasCompleted = _mediaQueue.Any(job => job.CanExport);
+        var hasCompleted = _mediaQueue.Any(job => job.CanExport && !job.FromSaved);
+        var hasCompletedText = _mediaQueue.Any(job => job.CanExport && !job.FromSaved && job.Segments.Count > 0);
+        var hasCompletedTimeline = _mediaQueue.Any(job => job.CanExport && !job.FromSaved && job.HasTokens);
+        var canExportSelected = selected is { CanExport: true };
         _files.SetWorkspaceVisible(hasFiles);
-        foreach (var job in _mediaQueue.Where(item => !item.FromSaved))
-        {
-            job.Start.IsEnabled = canStart;
-            job.Start.Content = L10n.Get(job.Attempted ? "Settings.RetranscribeFile" : "Settings.StartFileTranscription");
-            job.Polish.IsEnabled = available;
-        }
+        foreach (var job in _mediaQueue)
+            UpdateJobPolishVisual(job, available);
         _files.AddFilesEmpty.IsEnabled = _files.AddFiles.IsEnabled = available;
         _files.OpenSavedEmpty.IsEnabled = _files.OpenSaved.IsEnabled = available;
         _files.RemoveMedia.IsEnabled = available && selected is not null;
+        _files.ClearQueue.IsEnabled = available && hasFiles;
         _files.Convert.IsEnabled = canStart && canQueue;
-        _files.Convert.Visibility = !running && canQueue ? Visibility.Visible : Visibility.Collapsed;
+        _files.Convert.Visibility = !running && hasMedia ? Visibility.Visible : Visibility.Collapsed;
         _files.Stop.IsEnabled = _fileCancel is { IsCancellationRequested: false };
         _files.Stop.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        _files.Export.IsEnabled = available && hasCompleted;
-        _files.Export.Visibility = hasCompleted ? Visibility.Visible : Visibility.Collapsed;
-        _files.Export.Content = L10n.Get(canExportText ? "Settings.ExportSrt" :
-            canExportTimeline ? "Settings.ExportTimeline" : "Settings.ExportCompletedFiles");
+        _files.SaveAll.IsEnabled = available && hasCompleted;
+        _files.SaveAll.Visibility = hasCompleted ? Visibility.Visible : Visibility.Collapsed;
+        _files.SaveAllSrt.IsEnabled = _files.SaveAllText.IsEnabled = _files.SaveAllMerged.IsEnabled = hasCompletedText;
+        _files.SaveAllTimeline.IsEnabled = hasCompletedTimeline;
+        _files.Export.IsEnabled = available && canExportSelected;
+        _files.Export.Visibility = canExportSelected ? Visibility.Visible : Visibility.Collapsed;
+        _files.Export.Content = L10n.Get(canExportText ? "Settings.ExportSrt" : "Settings.ExportTimeline");
         _files.ExportText.IsEnabled = _files.ExportMerged.IsEnabled = canExportText;
         _files.ExportTimeline.IsEnabled = canExportText && canExportTimeline;
-        _files.ExportAll.IsEnabled = hasCompleted;
-        _files.ExportBesideMedia.IsEnabled = _mediaQueue.Any(job => job.CanExport && !job.FromSaved);
         _files.ManageModel.Visibility = available && !modelReady
             ? Visibility.Visible : Visibility.Collapsed;
         if (!running && hasFiles)
@@ -596,12 +780,20 @@ public sealed partial class MainWindow
     private static CueRow CreateCueRow(SpeechSegment segment) => new(
         string.Create(CultureInfo.InvariantCulture, $"{FormatCueTime(segment.Start)}.{segment.Start.Milliseconds:000}"), segment.Text);
 
-    private void SetMediaStatus(MediaJob job, string state, string detail)
+    private void SetMediaStatus(MediaJob job, string state, string detail, BadgeTone? detailTone = null)
     {
         job.State.Text = state;
         job.Detail = detail;
-        AutomationProperties.SetName(job.Row, $"{job.Name}, {state}");
-        if (job == SelectedMedia) SetSubtitleStatus(detail);
+        var badgeTone = state == L10n.Get("Desktop.Completed") ? BadgeTone.Success
+            : state == L10n.Get("Desktop.SubtitleFailed") ? BadgeTone.Error
+            : state == L10n.Get("Desktop.TranscriptionCancelled") || state == L10n.Get("Desktop.CancellingTranscription") ? BadgeTone.Warning
+            : state == L10n.Get("Desktop.SubtitleWorking") || state == L10n.Get("Desktop.Polishing") ? BadgeTone.Accent
+            : BadgeTone.Neutral;
+        var bannerTone = detailTone ?? badgeTone;
+        job.StateTone = bannerTone;
+        ApplyBadgeTone(job.StateBadge, badgeTone, state);
+        AutomationProperties.SetName(job.Card, $"{job.Name}, {state}");
+        if (job == SelectedMedia) SetSubtitleStatus(detail, bannerTone);
     }
 
     private void SetActivity(string title, string source, string detail = "")
@@ -617,15 +809,23 @@ public sealed partial class MainWindow
 
     private static string BatchPosition(int position, int count) => count > 1 ? L10n.Get("Desktop.SubtitleBatchPosition", position, count) : "";
 
-    private void SetSubtitleStatus(string text)
+    private void SetSubtitleStatus(string text, BadgeTone tone = BadgeTone.Neutral)
     {
         _files.Status.Text = text;
         var selected = SelectedMedia;
         var redundant = selected is not null && (text == selected.State.Text ||
             selected.Segments.Count == 0 && text == _files.PreviewPlaceholder.Text ||
             selected == _runningMedia && selected.State.Text == L10n.Get("Desktop.SubtitleWorking"));
-        _files.Status.Visibility = text.Length == 0 || redundant ? Visibility.Collapsed : Visibility.Visible;
-        if (_files.Status.Visibility == Visibility.Visible && CurrentDestination == Destination.Subtitles)
+        var visible = text.Length != 0 && !redundant;
+        _files.StatusBanner.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (visible)
+        {
+            var keys = BadgeStyleKeys(tone);
+            _files.StatusBanner.Style = (Style)Application.Current.Resources[keys.Border];
+            _files.Status.Style = (Style)Application.Current.Resources[keys.Text];
+            _files.Status.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
+        }
+        if (visible && CurrentDestination == Destination.Subtitles)
             FrameworkElementAutomationPeer.FromElement(_files.Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 

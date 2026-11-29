@@ -1,5 +1,7 @@
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using OpenTypeless.Core;
 
@@ -9,33 +11,103 @@ public sealed partial class MainWindow
 {
     private UIElement BuildRoles()
     {
-        var content = new StackPanel { Spacing = 8 };
+        var content = new StackPanel { Spacing = 18 };
         if (Settings.Providers.Count == 0)
         {
-            var manage = new HyperlinkButton { Content = L10n.Get("Settings.NavProviders") };
+            var manage = new Button { Content = L10n.Get("Settings.GoToServicesAction") };
             manage.Click += (_, _) => ShowDestination(Destination.Services);
             content.Children.Add(new InfoBar
             {
-                IsOpen = true, IsClosable = false, Message = L10n.Get("Editor.NoProviders"), ActionButton = manage
+                IsOpen = true,
+                IsClosable = false,
+                Severity = InfoBarSeverity.Informational,
+                Message = L10n.Get("Editor.NoProviders"),
+                ActionButton = manage
             });
         }
-        foreach (var role in Settings.Roles.OrderBy(role => role.Kind == RoleKind.Polish ? 0 : 1))
-            content.Children.Add(RoleRow(role));
+
+        var builtIn = Settings.Roles.Where(role => role.Kind == RoleKind.Polish).ToArray();
+        var custom = Settings.Roles.Where(role => role.Kind != RoleKind.Polish).ToArray();
+
+        if (builtIn.Length > 0)
+        {
+            var section = new StackPanel { Spacing = 10 };
+            var heading = EditorText(L10n.Get("Editor.RoleSectionBuiltIn"));
+            heading.Style = (Style)Application.Current.Resources["SectionHeadingText"];
+            AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+            section.Children.Add(heading);
+            foreach (var role in builtIn) section.Children.Add(RoleRow(role));
+            content.Children.Add(section);
+        }
+
+        var customSection = new StackPanel { Spacing = 10 };
+        var customHeading = EditorText(L10n.Get("Editor.RoleSectionCustom"));
+        customHeading.Style = (Style)Application.Current.Resources["SectionHeadingText"];
+        AutomationProperties.SetHeadingLevel(customHeading, AutomationHeadingLevel.Level2);
+        customSection.Children.Add(customHeading);
+        if (custom.Length == 0)
+        {
+            customSection.Children.Add(EditorEmptyCard(
+                "\uE716",
+                L10n.Get("Editor.RoleSectionCustom"),
+                L10n.Get("Editor.NoCustomRoles"),
+                EditorAction(L10n.Get("Editor.AddRole"), () => EditRoleAsync(null), accent: true)));
+        }
+        else
+        {
+            foreach (var role in custom) customSection.Children.Add(RoleRow(role));
+        }
+        content.Children.Add(customSection);
         return EditorPage(content);
     }
 
     private FrameworkElement RoleRow(RoleSettings role)
     {
         var provider = Settings.Providers.Find(item => item.Id == role.ProviderId);
-        var detail = new List<string>();
+        var hasModel = provider is not null && !string.IsNullOrWhiteSpace(provider.Model);
+        var isBuiltIn = role.Kind == RoleKind.Polish;
+
+        var iconTile = EditorIconTile(isBuiltIn ? "\uE734" : "\uE716", isBuiltIn ? BadgeTone.Accent : BadgeTone.Info);
+
+        var title = EditorText(role.Name);
+        title.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        title.VerticalAlignment = VerticalAlignment.Center;
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        titleRow.Children.Add(title);
+        titleRow.Children.Add(isBuiltIn
+            ? EditorBadge(L10n.Get("Editor.BuiltInRoleTag"), BadgeTone.Accent)
+            : EditorBadge(L10n.Get("Editor.CustomRoleTag"), BadgeTone.Info));
+        if (!hasModel)
+            titleRow.Children.Add(EditorBadge(L10n.Get("Editor.NoModel"), BadgeTone.Warning, "\uE7BA"));
+
+        var infoStack = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        infoStack.Children.Add(titleRow);
+
+        var metaRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (role.Kind == RoleKind.Custom)
         {
-            if (role.Shortcut is { } shortcut) detail.Add(ShortcutSummary(shortcut));
-            if (role.TriggerPrefix.Length > 0) detail.Add(L10n.Get("Editor.SpokenTrigger", role.TriggerPrefix));
-            if (detail.Count == 0) detail.Add(L10n.Get("Editor.TriggerUnset"));
+            if (role.Shortcut is { } shortcut)
+            {
+                metaRow.Children.Add(EditorBadge(shortcut.ToString(), BadgeTone.Neutral, "\uE765"));
+                metaRow.Children.Add(EditorBadge(TriggerModeLabel(shortcut.Mode), BadgeTone.Info));
+            }
+            if (role.TriggerPrefix.Length > 0)
+            {
+                var prefixBadge = EditorBadge(role.TriggerPrefix, BadgeTone.Teal, "\uE720");
+                ToolTipService.SetToolTip(prefixBadge, L10n.Get("Editor.SpokenPrefix"));
+                metaRow.Children.Add(prefixBadge);
+            }
+            if (role.Shortcut is null && role.TriggerPrefix.Length == 0)
+                metaRow.Children.Add(EditorBadge(L10n.Get("Editor.TriggerUnset"), BadgeTone.Warning, "\uE7BA"));
         }
-        detail.Add(provider is null || string.IsNullOrWhiteSpace(provider.Model)
-            ? L10n.Get("Editor.NoModel") : $"{provider.Name} · {provider.Model}");
+        if (hasModel)
+        {
+            var providerTone = ProtocolTone(provider!.Protocol);
+            var providerBadge = EditorBadge(provider.Name, providerTone, "\uE909");
+            ToolTipService.SetToolTip(providerBadge, provider.Model);
+            metaRow.Children.Add(providerBadge);
+        }
+        if (metaRow.Children.Count > 0) infoStack.Children.Add(metaRow);
 
         var enabled = EditorToggle(L10n.Get("Editor.EnableNamed", role.Name), role.Enabled, value =>
         {
@@ -45,19 +117,50 @@ public sealed partial class MainWindow
         });
         var edit = EditorAction(L10n.Get("Editor.Edit"), () => EditRoleAsync(role), glyph: "\uE713");
         var actions = new List<Control> { enabled, edit };
-        if (role.Kind == RoleKind.Polish)
+        if (isBuiltIn)
             actions.Add(EditorAction(L10n.Get("Editor.ResetRole"), () => ResetPolishRoleAsync(role), glyph: "\uE72C"));
         else if (role.Kind == RoleKind.Custom)
             actions.Add(EditorAction(L10n.Get("Editor.Delete"), () => DeleteRoleAsync(role), glyph: "\uE74D"));
-        return EditorCard(EditorRow(role.Name, string.Join(" · ", detail), actions.ToArray()));
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        foreach (var action in actions) buttons.Children.Add(action);
+        var row = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        row.Children.Add(iconTile);
+        row.Children.Add(infoStack);
+        row.Children.Add(buttons);
+        Grid.SetColumn(infoStack, 1);
+        Grid.SetColumn(buttons, 2);
+        row.SizeChanged += (_, _) =>
+        {
+            metaRow.Orientation = row.ActualWidth < 600 ? Orientation.Vertical : Orientation.Horizontal;
+            bool stacked = row.ActualWidth - buttons.ActualWidth < 220;
+            int actionRow = stacked ? 1 : 0;
+            if (Grid.GetRow(buttons) == actionRow) return;
+            Grid.SetColumnSpan(infoStack, stacked ? 2 : 1);
+            Grid.SetColumn(buttons, stacked ? 1 : 2);
+            Grid.SetColumnSpan(buttons, stacked ? 2 : 1);
+            Grid.SetRow(buttons, actionRow);
+        };
+        return EditorCard(row);
     }
 
-    private static string ShortcutSummary(Hotkey shortcut) => $"{shortcut} · {L10n.Get(shortcut.Mode switch
+    private static string TriggerModeLabel(TriggerMode mode) => L10n.Get(mode switch
     {
         TriggerMode.Hold => "Editor.Hold",
         TriggerMode.Hybrid => "Editor.Hybrid",
         _ => "Editor.Toggle"
-    })}";
+    });
 
     private async Task EditRoleAsync(RoleSettings? current)
     {
@@ -68,11 +171,14 @@ public sealed partial class MainWindow
         var name = new TextBox { Header = L10n.Get("Editor.RoleName"), Text = source.Name, IsReadOnly = !custom };
         var provider = new ComboBox { Header = L10n.Get("Editor.Providers"), HorizontalAlignment = HorizontalAlignment.Stretch };
         provider.Items.Add(L10n.Get("Editor.NoSelection"));
-        foreach (var item in providers) provider.Items.Add(item.Name);
+        foreach (var item in providers)
+            provider.Items.Add(string.IsNullOrWhiteSpace(item.Model) ? item.Name : $"{item.Name} · {item.Model}");
         provider.SelectedIndex = Array.FindIndex(providers, item => item.Id == source.ProviderId) + 1;
         var prompt = EditorMultiline("Prompt", source.Prompt);
-        prompt.Height = 310;
-        var variables = new Grid { ColumnSpacing = 4, RowSpacing = 4 };
+        prompt.Header = null;
+        AutomationProperties.SetName(prompt, L10n.Get("Editor.Prompt"));
+        prompt.Height = 320;
+        var variables = new Grid { ColumnSpacing = 6, RowSpacing = 6 };
         variables.RowDefinitions.Add(new() { Height = GridLength.Auto });
         variables.RowDefinitions.Add(new() { Height = GridLength.Auto });
         foreach (var (variable, description) in new[]
@@ -81,7 +187,7 @@ public sealed partial class MainWindow
             ("{{clipboard}}", "Editor.VariableClipboardHelp"), ("{{hotword}}", "Editor.VariableHotwordHelp")
         })
         {
-            var insert = new Button { Content = variable, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+            var insert = new Button { Content = variable };
             var help = L10n.Get(description);
             ToolTipService.SetToolTip(insert, EditorText(help));
             AutomationProperties.SetHelpText(insert, help);
@@ -98,7 +204,7 @@ public sealed partial class MainWindow
         }
         variables.SizeChanged += (_, args) =>
         {
-            var perRow = args.NewSize.Width < 360 ? 2 : 4;
+            var perRow = args.NewSize.Width < 400 ? 2 : 4;
             for (int index = 0; index < variables.Children.Count; index++)
             {
                 var button = (Button)variables.Children[index];
@@ -108,39 +214,67 @@ public sealed partial class MainWindow
         };
         var usePrefix = new CheckBox { Content = L10n.Get("Editor.UseSpokenPrefix"), IsChecked = source.TriggerPrefix.Length > 0 };
         var chord = new ShortcutField(source.Shortcut);
-        var prefix = new TextBox { Header = L10n.Get("Editor.SpokenPrefix"), Text = source.TriggerPrefix };
-        var triggers = new StackPanel { Spacing = 6, Children = { EditorText(L10n.Get("Editor.Chord")), chord, usePrefix, prefix } };
+        var prefix = new TextBox
+        {
+            Header = L10n.Get("Editor.SpokenPrefix"),
+            Text = source.TriggerPrefix,
+            PlaceholderText = L10n.Get("Editor.SpokenPrefixPlaceholder")
+        };
+        var triggers = new StackPanel
+        {
+            Spacing = 8,
+            Children = { EditorText(L10n.Get("Editor.Chord")), chord, usePrefix, prefix }
+        };
         usePrefix.Checked += (_, _) => prefix.Visibility = Visibility.Visible;
         usePrefix.Unchecked += (_, _) => prefix.Visibility = Visibility.Collapsed;
         prefix.Visibility = usePrefix.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
-        var fields = new StackPanel { Spacing = 12, Children = { name, provider } };
+        var identityItems = new List<UIElement> { name };
+        if (!custom)
+        {
+            var builtInHelp = EditorText(L10n.Get("Editor.BuiltInNameReadOnlyHelp"), secondary: true);
+            builtInHelp.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+            identityItems.Add(builtInHelp);
+        }
+        identityItems.Add(provider);
+        var identityCard = EditorDialogSection(
+            custom ? "\uE716" : "\uE734",
+            custom ? BadgeTone.Info : BadgeTone.Accent,
+            L10n.Get("Editor.SectionIdentity"),
+            identityItems.ToArray());
+
+        var fields = new StackPanel { Spacing = 12, Children = { identityCard } };
         if (custom)
         {
-            var triggerHeading = EditorText(L10n.Get("Editor.Trigger"));
-            triggerHeading.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
-            fields.Children.Add(triggerHeading);
-            fields.Children.Add(triggers);
+            fields.Children.Add(EditorDialogSection(
+                "\uE765", BadgeTone.Teal, L10n.Get("Editor.Trigger"),
+                triggers));
         }
-        else fields.Children.Add(EditorText(L10n.Get("Editor.AutomaticPolishHelp"), secondary: true));
-        var promptFields = new StackPanel { Spacing = 8, Children = { prompt, variables } };
-        var columns = new Grid { ColumnSpacing = 20, RowSpacing = 16, Children = { fields, promptFields } };
+
+        var variablesHeading = EditorText(L10n.Get("Editor.VariablesLabel"), secondary: true);
+        variablesHeading.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        var variablesPanel = new StackPanel { Spacing = 6, Children = { variablesHeading, variables } };
+        var promptCard = EditorDialogSection(
+            "\uE8BD", BadgeTone.Accent, L10n.Get("Editor.SectionPrompt"),
+            prompt, variablesPanel);
+
+        var columns = new Grid { ColumnSpacing = 16, RowSpacing = 14, Children = { fields, promptCard } };
         columns.ColumnDefinitions.Add(new() { Width = new GridLength(2, GridUnitType.Star) });
         var promptColumn = new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) };
         columns.ColumnDefinitions.Add(promptColumn);
         columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
         columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        Grid.SetColumn(promptFields, 1);
+        Grid.SetColumn(promptCard, 1);
         columns.SizeChanged += (_, args) =>
         {
             var stacked = args.NewSize.Width < 680;
-            columns.ColumnSpacing = stacked ? 0 : 20;
+            columns.ColumnSpacing = stacked ? 0 : 16;
             promptColumn.Width = stacked ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
-            Grid.SetColumn(promptFields, stacked ? 0 : 1);
-            Grid.SetRow(promptFields, stacked ? 1 : 0);
+            Grid.SetColumn(promptCard, stacked ? 0 : 1);
+            Grid.SetRow(promptCard, stacked ? 1 : 0);
         };
         var form = new StackPanel { Children = { notice, columns } };
-        var dialog = EditorDialog(current is null ? L10n.Get("Editor.AddRole") : L10n.Get("Editor.EditRole"), form, width: 850);
+        var dialog = EditorDialog(current is null ? L10n.Get("Editor.AddRole") : L10n.Get("Editor.EditRole"), form, width: 860);
         EditorSave(dialog, notice, () =>
         {
             var service = provider.SelectedIndex > 0 ? providers[provider.SelectedIndex - 1] : null;

@@ -35,7 +35,7 @@ public sealed class SettingsView : UserControl
         InterfaceLanguageChoice.Items.Add(Option("FollowSystem", "system"));
         InterfaceLanguageChoice.Items.Add(Option("UiLanguageChinese", "zh-CN"));
         InterfaceLanguageChoice.Items.Add(Option("UiLanguageEnglish", "en-US"));
-        MaterialState.Visibility = Visibility.Collapsed;
+        MaterialState.Text = L10n.Get("Settings.WindowBackgroundHelp");
         RecordingDeviceStatus.Visibility = Visibility.Collapsed;
 
         RecordingDeviceChoice.Items.Add(Option("RecordingDeviceDefault"));
@@ -44,6 +44,7 @@ public sealed class SettingsView : UserControl
         var appearance = registry.RegisterGroup("Settings.Appearance");
         appearance.RegisterRow(new("Settings.AppTheme", ThemeChoice)
         {
+            DescriptionKey = "Settings.AppThemeHelp",
             Icon = new FontIcon { Glyph = "\uE790", FontSize = 20 }
         });
         appearance.RegisterRow(new("Settings.WindowBackground", MaterialChoice)

@@ -84,12 +84,12 @@ public sealed partial class SubtitleView : UserControl
     private void OnWorkspaceSizeChanged(object sender, SizeChangedEventArgs args)
     {
         var stacked = args.NewSize.Width < StackedWorkspaceWidth;
-        MediaQueue.MaxHeight = stacked ? Math.Clamp(args.NewSize.Height * .28, 128, 216) : double.PositiveInfinity;
+        MediaQueueScroll.MaxHeight = stacked ? Math.Clamp(args.NewSize.Height * .28, 128, 216) : double.PositiveInfinity;
         EmptyActions.Orientation = TaskButtons.Orientation = args.NewSize.Width < 380 ? Orientation.Vertical : Orientation.Horizontal;
         if (_stacked == stacked) return;
         _stacked = stacked;
         var availableSpace = new GridLength(1, GridUnitType.Star);
-        QueueColumn.Width = stacked ? availableSpace : new GridLength(312);
+        QueueColumn.Width = stacked ? availableSpace : new GridLength(320);
         TranscriptColumn.Width = stacked ? new GridLength(0) : availableSpace;
         QueueRow.Height = stacked ? GridLength.Auto : availableSpace;
         TranscriptRow.Height = stacked ? availableSpace : new GridLength(0);
@@ -121,7 +121,7 @@ public sealed partial class SubtitleView : UserControl
     {
         var hasCues = Cues.Items.Count != 0;
         Cues.Visibility = hasCues ? Visibility.Visible : Visibility.Collapsed;
-        PreviewPlaceholder.Visibility = hasCues ? Visibility.Collapsed : Visibility.Visible;
+        PreviewEmptyPanel.Visibility = hasCues ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnFollowLatestChecked(object sender, RoutedEventArgs args) => FollowNewestCue();

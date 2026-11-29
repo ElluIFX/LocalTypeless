@@ -34,10 +34,10 @@ public sealed partial class DictationView : UserControl
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        var compactRecording = args.NewSize.Width < 520;
-        Grid.SetColumn(ShortcutSettings, compactRecording ? 0 : 1);
-        Grid.SetColumnSpan(ShortcutSettings, compactRecording ? 3 : 2);
         _compact = args.NewSize.Width < CompactWidth;
+        var narrowBadges = args.NewSize.Width < 560;
+        HeroBadges.Orientation = narrowBadges ? Orientation.Vertical : Orientation.Horizontal;
+        DetailsBadges.Orientation = _compact ? Orientation.Vertical : Orientation.Horizontal;
         PlaceColumns(CountMetrics, TimeMetrics);
         PlaceColumns(HistoryDateNavigation, HistoryQuickFilters);
         UpdateSourceLayout();
@@ -54,8 +54,55 @@ public sealed partial class DictationView : UserControl
 
     private void UpdateSourceLayout()
     {
-        PlaceColumns(TranscriptPanel, SelectionPanel);
-        if (SelectionPanel.Visibility == Visibility.Collapsed) Grid.SetColumnSpan(TranscriptPanel, 2);
+        var visible = new[] { TranscriptPanel, SelectionPanel, OutputPanel }
+            .Where(panel => panel.Visibility == Visibility.Visible)
+            .ToArray();
+        DetailsPanelsGrid.ColumnDefinitions.Clear();
+        DetailsPanelsGrid.RowDefinitions.Clear();
+        if (visible.Length == 0) return;
+
+        if (_compact)
+        {
+            DetailsPanelsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var index = 0; index < visible.Length; index++)
+            {
+                DetailsPanelsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetColumn(visible[index], 0);
+                Grid.SetRow(visible[index], index);
+            }
+        }
+        else
+        {
+            DetailsPanelsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var index = 0; index < visible.Length; index++)
+            {
+                DetailsPanelsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Grid.SetColumn(visible[index], index);
+                Grid.SetRow(visible[index], 0);
+            }
+        }
+    }
+
+    internal void SetHeroStatus(string modelName, string? pillText, bool warning)
+    {
+        HeroModelText.Text = modelName;
+        if (string.IsNullOrEmpty(pillText))
+        {
+            HeroStatusPill.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var borderKey = warning ? "BadgeWarningBorder" : "BadgeNeutralBorder";
+        var textKey = warning ? "BadgeWarningText" : "BadgeNeutralText";
+        HeroStatusPill.Style = (Style)Application.Current.Resources[borderKey];
+        HeroStatusPillText.Style = (Style)Application.Current.Resources[textKey];
+        HeroStatusPillText.Text = pillText;
+        HeroStatusPill.Visibility = Visibility.Visible;
+    }
+
+    internal void SetShortcutState(bool hasDefaultShortcut)
+    {
+        ShortcutUnsetBadge.Visibility = hasDefaultShortcut ? Visibility.Collapsed : Visibility.Visible;
+        ShortcutHint.Text = L10n.Get(hasDefaultShortcut ? "Settings.DictationShortcutHint" : "Settings.DictationShortcutUnsetHint");
     }
 
     internal void ShowDetails(DictationDetails details)
@@ -64,16 +111,52 @@ public sealed partial class DictationView : UserControl
         Details.Visibility = Visibility.Visible;
         var time = details.RecordedAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
         var duration = FormatDuration(details.AudioDuration);
-        DetailsMetadata.Text = details.Role is { } role ? $"{time} · {duration} · {role}" : $"{time} · {duration}";
+        DetailsMetadata.Text = $"{time} · {duration}";
+        if (details.Role is { Length: > 0 } role)
+        {
+            DetailsRoleText.Text = role;
+            DetailsRoleBadge.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DetailsRoleBadge.Visibility = Visibility.Collapsed;
+        }
+        ApplyOutcomeStyle(details.Tone, details.BadgeText, details.NoticeText);
         TranscriptText.Text = details.Transcript;
         SelectionText.Text = details.Selection ?? "";
         SelectionPanel.Visibility = details.Selection is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-        UpdateSourceLayout();
         OutputHeading.Text = L10n.Get(details.Polished ? "Settings.LlmResult" : "Settings.DeliveredText");
         OutputText.Text = details.Text;
         OutputPanel.Visibility = details.Polished || details.Text != details.Transcript ? Visibility.Visible : Visibility.Collapsed;
-        DetailsStatus.Text = details.Status;
-        DetailsStatus.Visibility = details.Status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSourceLayout();
+    }
+
+    private void ApplyOutcomeStyle(DictationOutcomeTone tone, string badgeText, string? noticeText)
+    {
+        var (borderKey, textKey, iconKey, glyph) = tone switch
+        {
+            DictationOutcomeTone.Success => ("BadgeSuccessBorder", "BadgeSuccessText", "BadgeSuccessIcon", "\uE73E"),
+            DictationOutcomeTone.Error => ("BadgeErrorBorder", "BadgeErrorText", "BadgeErrorIcon", "\uEA39"),
+            DictationOutcomeTone.Warning => ("BadgeWarningBorder", "BadgeWarningText", "BadgeWarningIcon", "\uE7BA"),
+            _ => ("BadgeNeutralBorder", "BadgeNeutralText", "BadgeNeutralIcon", "\uE946")
+        };
+        DetailsStateBadge.Style = (Style)Application.Current.Resources[borderKey];
+        DetailsStateBadgeText.Style = (Style)Application.Current.Resources[textKey];
+        DetailsStateIcon.Style = (Style)Application.Current.Resources[iconKey];
+        DetailsStateIcon.Glyph = glyph;
+        DetailsStateBadgeText.Text = badgeText;
+        DetailsStateBadge.Visibility = string.IsNullOrEmpty(badgeText) ? Visibility.Collapsed : Visibility.Visible;
+
+        if (string.IsNullOrWhiteSpace(noticeText) || noticeText == badgeText)
+        {
+            DetailsStatusBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var noticeTone = tone == DictationOutcomeTone.Success ? ("BadgeNeutralBorder", "BadgeNeutralText") : (borderKey, textKey);
+        DetailsStatusBanner.Style = (Style)Application.Current.Resources[noticeTone.Item1];
+        DetailsStatus.Style = (Style)Application.Current.Resources[noticeTone.Item2];
+        DetailsStatus.Text = noticeText;
+        DetailsStatusBanner.Visibility = Visibility.Visible;
     }
 
     internal static string FormatDuration(TimeSpan duration) => duration.TotalMinutes < 1
@@ -118,7 +201,12 @@ public sealed partial class DictationView : UserControl
     }
 }
 
-public sealed record HistoryRow(string Time, string Text);
+public sealed record HistoryRow(string Time, string Text, bool ShowDivider = true)
+{
+    public Visibility DividerVisibility => ShowDivider ? Visibility.Visible : Visibility.Collapsed;
+}
+
+internal enum DictationOutcomeTone { Success, Warning, Error, Neutral }
 
 internal sealed record DictationDetails(DateTimeOffset RecordedAt, TimeSpan AudioDuration, string Transcript, string? Selection,
-    string? Role, string Text, bool Polished, string Status);
+    string? Role, string Text, bool Polished, string BadgeText, DictationOutcomeTone Tone, string? NoticeText = null);

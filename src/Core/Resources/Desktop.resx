@@ -19,8 +19,8 @@
   <data name="ModelComponentsMissing" xml:space="preserve"><value>Required components missing</value></data>
   <data name="ModelMissing" xml:space="preserve"><value>Model files missing</value></data>
   <data name="ModelInstalling" xml:space="preserve"><value>Wait for the speech model to finish installing</value></data>
-  <data name="InstallModel" xml:space="preserve"><value>Install a speech model in Settings</value></data>
-  <data name="InstallModelBeforeRecording" xml:space="preserve"><value>Install the selected speech model in Settings before recording</value></data>
+  <data name="InstallModel" xml:space="preserve"><value>Install a speech model in Speech recognition</value></data>
+  <data name="InstallModelBeforeRecording" xml:space="preserve"><value>Install the selected speech model in “Speech recognition” before dictating</value></data>
   <data name="Recording" xml:space="preserve"><value>Recording…</value></data>
   <data name="RecordingRole" xml:space="preserve"><value>Recording · {0}</value></data>
   <data name="RecordingNotStarted" xml:space="preserve"><value>Recording could not start</value></data>
@@ -32,12 +32,14 @@
   <data name="ProcessingRole" xml:space="preserve"><value>Processing · {0}</value></data>
   <data name="Polishing" xml:space="preserve"><value>Polishing…</value></data>
   <data name="RoleFailed" xml:space="preserve"><value>Role processing failed</value></data>
-  <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0} The original text is available to copy.</value></data>
+  <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0} Original transcript is preserved here for copying.</value></data>
   <data name="Delivering" xml:space="preserve"><value>Inserting text</value></data>
   <data name="DeliveryFailed" xml:space="preserve"><value>Could not insert the text. You can copy the result from Dictation. {0}</value></data>
   <data name="PreviewComplete" xml:space="preserve"><value>Done</value></data>
   <data name="ResultDelivered" xml:space="preserve"><value>Sent</value></data>
   <data name="ResultInputFailed" xml:space="preserve"><value>Text insertion failed</value></data>
+  <data name="OverlayInputFailed" xml:space="preserve"><value>Input failed</value></data>
+  <data name="OverlayCopied" xml:space="preserve"><value>Copied</value></data>
   <data name="RoleFallback" xml:space="preserve"><value>{0} The original text was used. {1}</value></data>
   <data name="ResultNotDelivered" xml:space="preserve"><value>Could not insert the text. Copy the result from Dictation.</value></data>
   <data name="StatisticsSaveFailed" xml:space="preserve"><value>The result is available to copy. Could not save statistics. {0}</value></data>
@@ -51,7 +53,7 @@
   <data name="RoleComplete" xml:space="preserve"><value>Role processing complete. You can copy the result.</value></data>
   <data name="FilePickerFailed" xml:space="preserve"><value>Could not open the file picker. {0}</value></data>
   <data name="ReadingAudio" xml:space="preserve"><value>Reading audio track</value></data>
-  <data name="InstallSubtitleModel" xml:space="preserve"><value>Install the selected model and required subtitle components in Settings</value></data>
+  <data name="InstallSubtitleModel" xml:space="preserve"><value>Install the selected model and required subtitle components in “Speech recognition”</value></data>
   <data name="FfmpegMissing" xml:space="preserve"><value>FFmpeg was not found. Place ffmpeg.exe and ffprobe.exe in Resources/FFmpeg or add them to PATH.</value></data>
   <data name="TranscribedDuration" xml:space="preserve"><value>Transcribed {0}</value></data>
   <data name="TranscribedDurationWithTotal" xml:space="preserve"><value>Transcribed {0} / {1}</value></data>
@@ -104,7 +106,7 @@
   <data name="SubtitleFailed" xml:space="preserve"><value>Failed</value></data>
   <data name="SubtitleReady" xml:space="preserve"><value>Ready to transcribe</value></data>
   <data name="SubtitleBatchPosition" xml:space="preserve"><value>File {0} of {1}</value></data>
-  <data name="SubtitleQueueCount" xml:space="preserve"><value>{0} of {1} completed</value></data>
+  <data name="SubtitleQueueCount" xml:space="preserve"><value>{0} / {1} completed</value></data>
   <data name="SubtitleRetry" xml:space="preserve"><value>Retry selected file</value></data>
   <data name="SubtitleBatchExported" xml:space="preserve"><value>Exported results for {0} of {1} files to {2}</value></data>
   <data name="SubtitleSidecarsExported" xml:space="preserve"><value>Exported results beside {0} of {1} source files</value></data>
@@ -116,11 +118,15 @@
   <data name="OpenTranscriptFailed" xml:space="preserve"><value>Could not open the transcript. {0}</value></data>
   <data name="SomeTranscriptsNoTimeline" xml:space="preserve"><value>Exported SRT and TXT for transcripts without a token timeline</value></data>
   <data name="PreparingRecognition" xml:space="preserve"><value>Loading recognition model</value></data>
-  <data name="DictationTargetNotEditable" xml:space="preserve"><value>The original focus cannot accept text. Copy the result from the dashboard.</value></data>
-  <data name="DictationTargetUnavailable" xml:space="preserve"><value>Could not verify the original text field. Copy the result from Dictation.</value></data>
-  <data name="DictationFocusChanged" xml:space="preserve"><value>The original focus or selection changed. Copy the result from Dictation.</value></data>
+  <data name="DictationTargetNotEditable" xml:space="preserve"><value>The target control is read-only or cannot accept text. Copy the result below.</value></data>
+  <data name="DictationTargetUnavailable" xml:space="preserve"><value>Could not verify the original input field. Copy the result below.</value></data>
+  <data name="DictationFocusChanged" xml:space="preserve"><value>Focus or selection changed before insertion. Copy the result below.</value></data>
   <data name="DictationDeliveryUnconfirmed" xml:space="preserve"><value>Check the original app for partial input before copying the complete result.</value></data>
-  <data name="DictationInputRejected" xml:space="preserve"><value>Windows did not accept the text input. Copy the result from Dictation.</value></data>
+  <data name="DictationInputRejected" xml:space="preserve"><value>Windows did not accept the text input. Copy the result below.</value></data>
   <data name="PreviousCuesKept" xml:space="preserve"><value>{0} The previous result is still available.</value></data>
   <data name="PreparingFirstCue" xml:space="preserve"><value>Preparing the model and first audio segment</value></data>
+  <data name="OverlayModelMissing" xml:space="preserve"><value>Model missing</value></data>
+  <data name="OverlayModelInstalling" xml:space="preserve"><value>Installing model…</value></data>
+  <data name="OverlayRuntimeMissing" xml:space="preserve"><value>Engine unavailable</value></data>
+  <data name="OverlayPreparing" xml:space="preserve"><value>Loading model…</value></data>
 </root>

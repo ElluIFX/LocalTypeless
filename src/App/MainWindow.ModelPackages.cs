@@ -115,16 +115,40 @@ public sealed partial class MainWindow
             var inUse = IsModelPackageInUse(package.Directory);
             _modelTransfers.TryGetValue(package.Directory, out var transfer);
             string status;
+            ModelCardTone tone;
+            string badge;
             if (currentModel)
             {
+                var readyBoth = installed && _models.IsReady(Settings.Speech, SpeechTask.File);
+                var readyDictation = installed && _models.IsReady(Settings.Speech);
                 status = !installed ? SettingsText("MissingModel")
-                    : _models.IsReady(Settings.Speech, SpeechTask.File) ? SettingsText("ReadyForBoth")
-                    : _models.IsReady(Settings.Speech) ? SettingsText("MissingAligner") : SettingsText("MissingPunctuation");
+                    : readyBoth ? SettingsText("ReadyForBoth")
+                    : readyDictation ? SettingsText("MissingAligner") : SettingsText("MissingPunctuation");
+                tone = !installed ? ModelCardTone.Missing
+                    : readyBoth ? ModelCardTone.Installed : ModelCardTone.Incomplete;
+                badge = SettingsText(!installed ? "ModelStatusMissing"
+                    : readyBoth ? "ModelStatusInstalled" : "ModelStatusIncomplete");
             }
-            else status = SettingsText(installed ? "Installed" : isAligner ? "AlignerRequired" : "PunctuationRequired");
-            if (inUse) status += SettingsText("WaitForCurrentTask");
-            package.Card.SetState(status, installed, package.Download is not null, !_quitting && !inUse && transfer is null,
-                transfer is not null, transfer?.Cancellation.IsCancellationRequested == true);
+            else
+            {
+                status = SettingsText(installed ? "Installed" : isAligner ? "AlignerRequired" : "PunctuationRequired");
+                tone = installed ? ModelCardTone.Installed : ModelCardTone.Missing;
+                badge = SettingsText(installed ? "ModelStatusInstalled" : "ModelStatusMissing");
+            }
+            if (transfer is not null)
+            {
+                tone = ModelCardTone.Transferring;
+                badge = SettingsText("ModelStatusTransferring");
+            }
+            else if (inUse)
+            {
+                status = $"{status} · {SettingsText("WaitForCurrentTask")}";
+                tone = ModelCardTone.InUse;
+                badge = SettingsText("ModelStatusInUse");
+            }
+            package.Card.SetState(status, tone, badge, installed, package.Download is not null,
+                !_quitting && !inUse && transfer is null, transfer is not null,
+                transfer?.Cancellation.IsCancellationRequested == true);
         }
         RefreshModelTransferProgress();
     }

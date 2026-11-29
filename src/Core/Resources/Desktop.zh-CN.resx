@@ -19,8 +19,8 @@
   <data name="ModelComponentsMissing" xml:space="preserve"><value>缺少所需组件</value></data>
   <data name="ModelMissing" xml:space="preserve"><value>缺少模型文件</value></data>
   <data name="ModelInstalling" xml:space="preserve"><value>请等待语音模型安装完成</value></data>
-  <data name="InstallModel" xml:space="preserve"><value>请在设置中安装语音模型</value></data>
-  <data name="InstallModelBeforeRecording" xml:space="preserve"><value>请在设置中安装所选语音模型后再开始录音</value></data>
+  <data name="InstallModel" xml:space="preserve"><value>请在「语音识别」页安装语音模型</value></data>
+  <data name="InstallModelBeforeRecording" xml:space="preserve"><value>开始听写前，请先在「语音识别」页安装所选语音模型</value></data>
   <data name="Recording" xml:space="preserve"><value>录音中…</value></data>
   <data name="RecordingRole" xml:space="preserve"><value>录音中 · {0}</value></data>
   <data name="RecordingNotStarted" xml:space="preserve"><value>录音未开始</value></data>
@@ -32,12 +32,14 @@
   <data name="ProcessingRole" xml:space="preserve"><value>正在处理 · {0}</value></data>
   <data name="Polishing" xml:space="preserve"><value>润色中…</value></data>
   <data name="RoleFailed" xml:space="preserve"><value>角色处理失败</value></data>
-  <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0}。原文已保留</value></data>
+  <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0}。已保留原始转写结果供复制</value></data>
   <data name="Delivering" xml:space="preserve"><value>正在输入</value></data>
   <data name="DeliveryFailed" xml:space="preserve"><value>输入失败，可在听写页复制结果。{0}</value></data>
   <data name="PreviewComplete" xml:space="preserve"><value>已完成</value></data>
   <data name="ResultDelivered" xml:space="preserve"><value>已发送</value></data>
   <data name="ResultInputFailed" xml:space="preserve"><value>结果输入失败</value></data>
+  <data name="OverlayInputFailed" xml:space="preserve"><value>输入失败</value></data>
+  <data name="OverlayCopied" xml:space="preserve"><value>已复制</value></data>
   <data name="RoleFallback" xml:space="preserve"><value>{0}，已使用原文。 {1}</value></data>
   <data name="ResultNotDelivered" xml:space="preserve"><value>未输入到原位置，可复制结果</value></data>
   <data name="StatisticsSaveFailed" xml:space="preserve"><value>结果已保留，统计保存失败。{0}</value></data>
@@ -51,7 +53,7 @@
   <data name="RoleComplete" xml:space="preserve"><value>角色处理完成，可复制结果</value></data>
   <data name="FilePickerFailed" xml:space="preserve"><value>无法打开文件选择器。{0}</value></data>
   <data name="ReadingAudio" xml:space="preserve"><value>正在读取音轨</value></data>
-  <data name="InstallSubtitleModel" xml:space="preserve"><value>请在设置中安装所选模型和字幕所需组件</value></data>
+  <data name="InstallSubtitleModel" xml:space="preserve"><value>请在「语音识别」页安装所选模型及字幕对齐组件</value></data>
   <data name="FfmpegMissing" xml:space="preserve"><value>找不到 FFmpeg。请将 ffmpeg.exe 和 ffprobe.exe 放入 Resources/FFmpeg，或加入 PATH</value></data>
   <data name="TranscribedDuration" xml:space="preserve"><value>已转写 {0}</value></data>
   <data name="TranscribedDurationWithTotal" xml:space="preserve"><value>已转写 {0} / {1}</value></data>
@@ -104,7 +106,7 @@
   <data name="SubtitleFailed" xml:space="preserve"><value>转写失败</value></data>
   <data name="SubtitleReady" xml:space="preserve"><value>准备转写</value></data>
   <data name="SubtitleBatchPosition" xml:space="preserve"><value>第 {0}/{1} 个文件</value></data>
-  <data name="SubtitleQueueCount" xml:space="preserve"><value>已完成 {0}/{1}</value></data>
+  <data name="SubtitleQueueCount" xml:space="preserve"><value>已完成 {0} / {1} 项</value></data>
   <data name="SubtitleRetry" xml:space="preserve"><value>重试所选文件</value></data>
   <data name="SubtitleBatchExported" xml:space="preserve"><value>已将 {0}/{1} 个文件的结果导出到 {2}</value></data>
   <data name="SubtitleSidecarsExported" xml:space="preserve"><value>已将 {0}/{1} 个结果导出到源文件所在目录</value></data>
@@ -116,11 +118,15 @@
   <data name="OpenTranscriptFailed" xml:space="preserve"><value>无法打开转写。{0}</value></data>
   <data name="SomeTranscriptsNoTimeline" xml:space="preserve"><value>缺少词元时间轴的转写已导出为 SRT 和 TXT</value></data>
   <data name="PreparingRecognition" xml:space="preserve"><value>正在加载语音识别模型</value></data>
-  <data name="DictationTargetNotEditable" xml:space="preserve"><value>原焦点无法输入文本。可以从听写面板复制结果。</value></data>
-  <data name="DictationTargetUnavailable" xml:space="preserve"><value>无法确认原输入框。可从听写面板复制结果。</value></data>
-  <data name="DictationFocusChanged" xml:space="preserve"><value>原输入焦点或选区已变更。可从听写面板复制结果。</value></data>
-  <data name="DictationDeliveryUnconfirmed" xml:space="preserve"><value>输入可能已部分完成。请先检查原应用，再从听写面板复制完整结果。</value></data>
-  <data name="DictationInputRejected" xml:space="preserve"><value>Windows 未接受文本输入。可从听写面板复制结果。</value></data>
+  <data name="DictationTargetNotEditable" xml:space="preserve"><value>原输入位置不可编辑，结果已保留在听写详情中供复制</value></data>
+  <data name="DictationTargetUnavailable" xml:space="preserve"><value>无法确认原输入目标，结果已保留在听写详情中供复制</value></data>
+  <data name="DictationFocusChanged" xml:space="preserve"><value>输入焦点或选区已变更，结果已保留在听写详情中供复制</value></data>
+  <data name="DictationDeliveryUnconfirmed" xml:space="preserve"><value>输入可能已部分完成，请先检查原应用后再复制完整结果</value></data>
+  <data name="DictationInputRejected" xml:space="preserve"><value>Windows 未接受文本输入，结果已保留在听写详情中供复制</value></data>
   <data name="PreviousCuesKept" xml:space="preserve"><value>{0}，已保留上次转写结果</value></data>
   <data name="PreparingFirstCue" xml:space="preserve"><value>正在准备模型和第一段音频</value></data>
+  <data name="OverlayModelMissing" xml:space="preserve"><value>缺少模型</value></data>
+  <data name="OverlayModelInstalling" xml:space="preserve"><value>安装模型中…</value></data>
+  <data name="OverlayRuntimeMissing" xml:space="preserve"><value>引擎不可用</value></data>
+  <data name="OverlayPreparing" xml:space="preserve"><value>加载模型中…</value></data>
 </root>

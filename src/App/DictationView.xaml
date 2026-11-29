@@ -2,150 +2,245 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:local="using:OpenTypeless" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <UserControl.Resources>
-  <Style x:Key="DetailTile" TargetType="Border" BasedOn="{StaticResource PanelCard}">
-   <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}"/>
-   <Setter Property="Padding" Value="12"/>
-  </Style>
+  <Style x:Key="DetailTile" TargetType="Border" BasedOn="{StaticResource SubtleTile}"/>
   <Style x:Key="MetricValue" TargetType="TextBlock" BasedOn="{StaticResource SectionHeadingText}">
-   <Setter Property="FontSize" Value="22"/>
+   <Setter Property="FontSize" Value="24"/>
    <Setter Property="TextWrapping" Value="Wrap"/>
   </Style>
  </UserControl.Resources>
  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                HorizontalContentAlignment="Stretch" SizeChanged="OnSizeChanged">
-  <StackPanel Spacing="16" Padding="0,0,0,16">
-   <Border Style="{StaticResource PanelCard}" Background="{ThemeResource DictationSurface}" Padding="18,16">
-    <Grid ColumnSpacing="14" RowSpacing="12">
-     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock x:FieldModifier="internal" x:Name="State" Grid.Column="1" Text="{local:Loc Key=Settings.DictationReady}"
-                Style="{StaticResource SectionHeadingText}" VerticalAlignment="Center" TextWrapping="Wrap"
-                AutomationProperties.HeadingLevel="Level2" AutomationProperties.LiveSetting="Polite"/>
-     <Viewbox Width="52" StretchDirection="DownOnly" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-      <Canvas Width="102" Height="70">
-       <Path x:Name="IdleSignal" Data="M 5,30 L 5,38 M 18,19 L 18,50 M 31,6 L 31,62 M 44,16 L 44,52 M 57,1 L 57,67 M 70,15 L 70,53 M 83,24 L 83,44 M 96,29 L 96,39"
-             Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path x:Name="LiveSignal" Visibility="Collapsed"
-             Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      </Canvas>
-     </Viewbox>
-     <Button x:FieldModifier="internal" x:Name="Cancel" Grid.Column="2" VerticalAlignment="Center"
-             Content="{local:Loc Key=Settings.Cancel}" Visibility="Collapsed"/>
-     <StackPanel x:Name="ShortcutSettings" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="6">
-      <TextBlock x:FieldModifier="internal" x:Name="ShortcutHeading" Text="{local:Loc Key=Editor.DefaultDictationShortcut}"
-                 Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+  <StackPanel Spacing="16" Padding="0,4,12,24">
+   <Border Style="{StaticResource PanelCard}" Background="{ThemeResource DictationSurface}"
+           BorderBrush="{ThemeResource HeroCardBorderBrush}" CornerRadius="12" Padding="20,16">
+    <StackPanel Spacing="16">
+     <Grid ColumnSpacing="16" RowSpacing="12">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="*"/>
+       <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <Viewbox Width="52" Height="36" StretchDirection="DownOnly" VerticalAlignment="Center" IsHitTestVisible="False"
+               AutomationProperties.AccessibilityView="Raw">
+       <Canvas Width="102" Height="70">
+        <Path x:Name="IdleSignal" Data="M 5,30 L 5,38 M 18,19 L 18,50 M 31,6 L 31,62 M 44,16 L 44,52 M 57,1 L 57,67 M 70,15 L 70,53 M 83,24 L 83,44 M 96,29 L 96,39"
+              Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path x:Name="LiveSignal" Visibility="Collapsed"
+              Stroke="{ThemeResource SignalBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       </Canvas>
+      </Viewbox>
+      <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+       <TextBlock x:FieldModifier="internal" x:Name="State" Text="{local:Loc Key=Settings.DictationReady}"
+                  Style="{StaticResource SectionHeadingText}" TextWrapping="Wrap"
+                  AutomationProperties.HeadingLevel="Level2" AutomationProperties.LiveSetting="Polite"/>
+       <StackPanel x:Name="HeroBadges" Orientation="Horizontal" Spacing="8">
+        <Border x:Name="HeroStatusPill" Style="{StaticResource BadgeNeutralBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
+         <TextBlock x:Name="HeroStatusPillText" Style="{StaticResource BadgeNeutralText}"/>
+        </Border>
+        <Border x:Name="HeroModelPill" Style="{StaticResource BadgeAccentBorder}" HorizontalAlignment="Left">
+         <StackPanel Orientation="Horizontal" Spacing="4">
+          <FontIcon Glyph="&#xE8D6;" Style="{StaticResource BadgeAccentIcon}"/>
+          <TextBlock x:FieldModifier="internal" x:Name="HeroModelText" Style="{StaticResource BadgeAccentText}"/>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+       <Button x:FieldModifier="internal" x:Name="QuickAction" Style="{ThemeResource AccentButtonStyle}" Visibility="Collapsed"
+               AutomationProperties.AutomationId="Dictation.QuickAction"/>
+       <Button x:FieldModifier="internal" x:Name="Cancel" Content="{local:Loc Key=Settings.Cancel}" Visibility="Collapsed"
+               AutomationProperties.AutomationId="Dictation.Cancel"/>
+      </StackPanel>
+     </Grid>
+     <Rectangle Style="{StaticResource SettingsGroupDivider}" Opacity="0.65"/>
+     <StackPanel x:Name="ShortcutSettings" Spacing="8">
+      <Grid ColumnSpacing="8">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock x:FieldModifier="internal" x:Name="ShortcutHeading" Text="{local:Loc Key=Editor.DefaultDictationShortcut}"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+       <Border x:Name="ShortcutUnsetBadge" Grid.Column="1" Style="{StaticResource BadgeWarningBorder}" Visibility="Collapsed">
+        <TextBlock Text="{local:Loc Key=Editor.ShortcutUnset}" Style="{StaticResource BadgeWarningText}"/>
+       </Border>
+      </Grid>
       <ContentControl x:FieldModifier="internal" x:Name="ShortcutEditor" HorizontalContentAlignment="Stretch"/>
+      <TextBlock x:FieldModifier="internal" x:Name="ShortcutHint" Text="{local:Loc Key=Settings.DictationShortcutHint}"
+                 Style="{StaticResource SettingsDescriptionText}"/>
       <TextBlock x:FieldModifier="internal" x:Name="ShortcutError" Visibility="Collapsed" TextWrapping="Wrap"
-                 Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>
+                 Foreground="{ThemeResource SystemFillColorCriticalBrush}" Style="{ThemeResource CaptionTextBlockStyle}"
+                 AutomationProperties.LiveSetting="Polite"/>
      </StackPanel>
-    </Grid>
+    </StackPanel>
    </Border>
+
    <Border Style="{StaticResource PanelCard}">
     <StackPanel Spacing="12">
      <Grid ColumnSpacing="8">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <TextBlock Text="{local:Loc Key=Settings.LatestDictation}" Style="{StaticResource SectionHeadingText}"
                  TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-       <Button x:FieldModifier="internal" x:Name="Retry" Content="{local:Loc Key=Settings.RetryRole}" Visibility="Collapsed"/>
-       <local:CopyButton x:FieldModifier="internal" x:Name="LatestCopy" Visibility="Collapsed"/>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+       <Button x:FieldModifier="internal" x:Name="Retry" Content="{local:Loc Key=Settings.RetryRole}" Visibility="Collapsed"
+               AutomationProperties.AutomationId="Dictation.Retry"/>
       </StackPanel>
      </Grid>
-     <TextBlock x:Name="EmptyDetails" Text="{local:Loc Key=Desktop.EmptyDictation}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
-     <StackPanel x:Name="Details" Visibility="Collapsed" Spacing="8">
-      <TextBlock x:Name="DetailsMetadata" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
-      <Grid ColumnSpacing="8" RowSpacing="8">
-       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <Border x:Name="TranscriptPanel" Style="{StaticResource DetailTile}" Grid.ColumnSpan="2">
-        <StackPanel Spacing="6">
-         <TextBlock Text="{local:Loc Key=Settings.OriginalTranscript}" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                    TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3"/>
+     <StackPanel x:Name="EmptyDetails" Spacing="8" Padding="0,12,0,12" HorizontalAlignment="Center" MaxWidth="420">
+      <FontIcon Glyph="&#xE720;" FontSize="28" Style="{StaticResource SignalIconStyle}" HorizontalAlignment="Center"
+                AutomationProperties.AccessibilityView="Raw"/>
+      <TextBlock Text="{local:Loc Key=Desktop.EmptyDictation}" Style="{StaticResource SecondaryText}"
+                 TextWrapping="Wrap" TextAlignment="Center"/>
+     </StackPanel>
+     <StackPanel x:Name="Details" Visibility="Collapsed" Spacing="12">
+      <StackPanel x:Name="DetailsBadges" Orientation="Horizontal" Spacing="8">
+       <Border x:Name="DetailsTimeBadge" Style="{StaticResource BadgeNeutralBorder}" HorizontalAlignment="Left">
+        <TextBlock x:Name="DetailsMetadata" Style="{StaticResource BadgeNeutralText}"/>
+       </Border>
+       <Border x:Name="DetailsRoleBadge" Style="{StaticResource BadgeAccentBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
+        <TextBlock x:Name="DetailsRoleText" Style="{StaticResource BadgeAccentText}"/>
+       </Border>
+       <Border x:Name="DetailsStateBadge" Style="{StaticResource BadgeSuccessBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+         <FontIcon x:Name="DetailsStateIcon" Glyph="&#xE73E;" Style="{StaticResource BadgeSuccessIcon}"/>
+         <TextBlock x:Name="DetailsStateBadgeText" Style="{StaticResource BadgeSuccessText}"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+      <Grid x:Name="DetailsPanelsGrid" ColumnSpacing="12" RowSpacing="12">
+       <Border x:Name="TranscriptPanel" Style="{StaticResource DetailTile}">
+        <StackPanel Spacing="8">
+         <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Text="{local:Loc Key=Settings.OriginalTranscript}" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                     TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3"/>
+          <local:CopyButton x:FieldModifier="internal" x:Name="CopyTranscript" Grid.Column="1"
+                            AutomationProperties.AutomationId="Dictation.CopyTranscript"
+                            ToolTipService.ToolTip="{local:Loc Key=Settings.DictationCopyOriginal}"
+                            AutomationProperties.Name="{local:Loc Key=Settings.DictationCopyOriginal}"/>
+         </Grid>
          <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <TextBlock x:Name="TranscriptText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
          </ScrollViewer>
         </StackPanel>
        </Border>
-       <Border x:Name="SelectionPanel" Style="{StaticResource DetailTile}" Grid.Column="1" Visibility="Collapsed">
-        <StackPanel Spacing="6">
-         <TextBlock Text="{local:Loc Key=Settings.SelectedText}" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                    TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3"/>
+       <Border x:Name="SelectionPanel" Style="{StaticResource DetailTile}" Visibility="Collapsed">
+        <StackPanel Spacing="8">
+         <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Text="{local:Loc Key=Settings.SelectedText}" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                     TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3"/>
+          <local:CopyButton x:FieldModifier="internal" x:Name="CopySelection" Grid.Column="1"
+                            AutomationProperties.AutomationId="Dictation.CopySelection"
+                            ToolTipService.ToolTip="{local:Loc Key=Settings.DictationCopySelection}"
+                            AutomationProperties.Name="{local:Loc Key=Settings.DictationCopySelection}"/>
+         </Grid>
          <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <TextBlock x:Name="SelectionText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
          </ScrollViewer>
         </StackPanel>
        </Border>
+       <Border x:Name="OutputPanel" Style="{StaticResource DetailTile}" Visibility="Collapsed">
+        <StackPanel Spacing="8">
+         <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="OutputHeading" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                     TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3"/>
+          <local:CopyButton x:FieldModifier="internal" x:Name="LatestCopy" Grid.Column="1"
+                            AutomationProperties.AutomationId="Dictation.LatestCopy"
+                            ToolTipService.ToolTip="{local:Loc Key=Settings.DictationCopyResult}"
+                            AutomationProperties.Name="{local:Loc Key=Settings.DictationCopyResult}"/>
+         </Grid>
+         <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <TextBlock x:Name="OutputText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+         </ScrollViewer>
+        </StackPanel>
+       </Border>
       </Grid>
-      <Border x:Name="OutputPanel" Style="{StaticResource DetailTile}" Visibility="Collapsed">
-       <StackPanel Spacing="6">
-        <TextBlock x:Name="OutputHeading" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                   TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3"/>
-        <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-         <TextBlock x:Name="OutputText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-        </ScrollViewer>
-       </StackPanel>
+      <Border x:Name="DetailsStatusBanner" Style="{StaticResource BadgeWarningBorder}" Padding="12,8" CornerRadius="8"
+              HorizontalAlignment="Stretch" Visibility="Collapsed">
+       <TextBlock x:Name="DetailsStatus" Style="{StaticResource BadgeWarningText}" TextWrapping="Wrap"
+                  FontWeight="Normal" AutomationProperties.LiveSetting="Polite"/>
       </Border>
-      <TextBlock x:Name="DetailsStatus" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
-                 AutomationProperties.LiveSetting="Polite"/>
      </StackPanel>
     </StackPanel>
    </Border>
-   <StackPanel Spacing="8">
+
+   <StackPanel Spacing="12">
     <TextBlock Text="{local:Loc Key=Settings.DictationStatistics}" Style="{StaticResource SectionHeadingText}"
                TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"/>
-    <Grid ColumnSpacing="8" RowSpacing="8">
+    <Grid ColumnSpacing="12" RowSpacing="12">
      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <Grid x:Name="CountMetrics" ColumnSpacing="8">
+     <Grid x:Name="CountMetrics" ColumnSpacing="12">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-      <Border Style="{StaticResource PanelCard}" Padding="14,12">
-       <StackPanel Spacing="4">
-        <FontIcon Glyph="&#xE720;" FontSize="16" Foreground="{ThemeResource SignalBrush}" HorizontalAlignment="Left"
-                  AutomationProperties.AccessibilityView="Raw"/>
+      <Border Style="{StaticResource PanelCard}" Padding="16">
+       <StackPanel Spacing="8">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{local:Loc Key=Settings.DictationSessions}" Style="{StaticResource SecondaryText}"
+                    TextWrapping="Wrap" VerticalAlignment="Center"/>
+         <FontIcon Grid.Column="1" Glyph="&#xE720;" FontSize="16" Style="{StaticResource SignalIconStyle}"
+                   AutomationProperties.AccessibilityView="Raw"/>
+        </Grid>
         <TextBlock x:FieldModifier="internal" x:Name="Sessions" Style="{StaticResource MetricValue}"/>
-        <TextBlock Text="{local:Loc Key=Settings.DictationSessions}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
        </StackPanel>
       </Border>
-      <Border Style="{StaticResource PanelCard}" Padding="14,12" Grid.Column="1">
-       <StackPanel Spacing="4">
-        <FontIcon Glyph="&#xE8D2;" FontSize="16" Foreground="{ThemeResource SignalBrush}" HorizontalAlignment="Left"
-                  AutomationProperties.AccessibilityView="Raw"/>
+      <Border Style="{StaticResource PanelCard}" Padding="16" Grid.Column="1">
+       <StackPanel Spacing="8">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{local:Loc Key=Settings.DictationWords}" Style="{StaticResource SecondaryText}"
+                    TextWrapping="Wrap" VerticalAlignment="Center"/>
+         <FontIcon Grid.Column="1" Glyph="&#xE8D2;" FontSize="16" Style="{StaticResource SignalIconStyle}"
+                   AutomationProperties.AccessibilityView="Raw"/>
+        </Grid>
         <TextBlock x:FieldModifier="internal" x:Name="Words" Style="{StaticResource MetricValue}"/>
-        <TextBlock Text="{local:Loc Key=Settings.DictationWords}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
        </StackPanel>
       </Border>
      </Grid>
-     <Grid x:Name="TimeMetrics" Grid.Column="1" ColumnSpacing="8">
+     <Grid x:Name="TimeMetrics" Grid.Column="1" ColumnSpacing="12">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-      <Border Style="{StaticResource PanelCard}" Padding="14,12">
-       <StackPanel Spacing="4">
-        <FontIcon Glyph="&#xE917;" FontSize="16" Foreground="{ThemeResource SignalBrush}" HorizontalAlignment="Left"
-                  AutomationProperties.AccessibilityView="Raw"/>
+      <Border Style="{StaticResource PanelCard}" Padding="16">
+       <StackPanel Spacing="8">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{local:Loc Key=Settings.RecordedDuration}" Style="{StaticResource SecondaryText}"
+                    TextWrapping="Wrap" VerticalAlignment="Center"/>
+         <FontIcon Grid.Column="1" Glyph="&#xE917;" FontSize="16" Style="{StaticResource SignalIconStyle}"
+                   AutomationProperties.AccessibilityView="Raw"/>
+        </Grid>
         <TextBlock x:FieldModifier="internal" x:Name="Duration" Style="{StaticResource MetricValue}"/>
-        <TextBlock Text="{local:Loc Key=Settings.RecordedDuration}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
        </StackPanel>
       </Border>
-      <Border Style="{StaticResource PanelCard}" Padding="14,12" Grid.Column="1">
-       <StackPanel Spacing="4">
-        <FontIcon Glyph="&#xE9D9;" FontSize="16" Foreground="{ThemeResource SignalBrush}" HorizontalAlignment="Left"
-                  AutomationProperties.AccessibilityView="Raw"/>
+      <Border Style="{StaticResource PanelCard}" Padding="16" Grid.Column="1">
+       <StackPanel Spacing="8">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{local:Loc Key=Settings.AverageDictationDuration}" Style="{StaticResource SecondaryText}"
+                    TextWrapping="Wrap" VerticalAlignment="Center"/>
+         <FontIcon Grid.Column="1" Glyph="&#xE9D9;" FontSize="16" Style="{StaticResource SignalIconStyle}"
+                   AutomationProperties.AccessibilityView="Raw"/>
+        </Grid>
         <TextBlock x:FieldModifier="internal" x:Name="AverageDuration" Style="{StaticResource MetricValue}"/>
-        <TextBlock Text="{local:Loc Key=Settings.AverageDictationDuration}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"/>
        </StackPanel>
       </Border>
      </Grid>
     </Grid>
    </StackPanel>
+
    <Border x:Name="HistorySection" x:FieldModifier="internal" Visibility="Collapsed" Style="{StaticResource PanelCard}">
      <StackPanel Spacing="12">
-      <TextBlock Text="{local:Loc Key=Settings.DictationHistory}" Style="{StaticResource SectionHeadingText}"
-                 TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"/>
+      <Grid ColumnSpacing="8">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock Text="{local:Loc Key=Settings.DictationHistory}" Style="{StaticResource SectionHeadingText}"
+                  TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
+       <TextBlock x:Name="HistoryScopeLabel" x:FieldModifier="internal" Grid.Column="1" Style="{StaticResource SettingsDescriptionText}"
+                  VerticalAlignment="Center"/>
+      </Grid>
       <AutoSuggestBox x:Name="HistorySearch" x:FieldModifier="internal" QueryIcon="Find" HorizontalAlignment="Stretch"
                       PlaceholderText="{local:Loc Key=Settings.SearchHistory}" AutomationProperties.Name="{local:Loc Key=Settings.SearchHistory}"/>
       <Grid ColumnSpacing="8" RowSpacing="8">
        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <StackPanel x:Name="HistoryDateNavigation" Orientation="Horizontal" Spacing="6">
+      <StackPanel x:Name="HistoryDateNavigation" Orientation="Horizontal" Spacing="8">
        <Button x:Name="PreviousHistoryDate" x:FieldModifier="internal"
                ToolTipService.ToolTip="{local:Loc Key=Settings.PreviousHistoryDate}"
                AutomationProperties.Name="{local:Loc Key=Settings.PreviousHistoryDate}">
@@ -160,20 +255,32 @@
         <SymbolIcon Symbol="Forward"/>
        </Button>
       </StackPanel>
-      <StackPanel x:Name="HistoryQuickFilters" Grid.Column="1" Orientation="Horizontal" Spacing="6">
-       <Button x:Name="AllHistoryDates" x:FieldModifier="internal" Content="{local:Loc Key=Settings.AllHistoryDates}"/>
-       <Button x:Name="TodayHistoryDate" x:FieldModifier="internal" Content="{local:Loc Key=Settings.HistoryToday}"/>
+      <StackPanel x:Name="HistoryQuickFilters" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+       <ToggleButton x:Name="TodayHistoryDate" x:FieldModifier="internal" Content="{local:Loc Key=Settings.HistoryToday}"/>
+       <ToggleButton x:Name="AllHistoryDates" x:FieldModifier="internal" Content="{local:Loc Key=Settings.AllHistoryDates}"/>
       </StackPanel>
       </Grid>
-      <TextBlock x:Name="HistoryStatus" x:FieldModifier="internal" Style="{StaticResource SecondaryText}"
-                 TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-      <ScrollViewer x:Name="HistoryScroll" x:FieldModifier="internal" MaxHeight="310" VerticalScrollBarVisibility="Auto"
+      <StackPanel x:Name="HistoryEmptyPanel" x:FieldModifier="internal" Visibility="Collapsed" Spacing="8"
+                  Padding="0,16,0,16" HorizontalAlignment="Center" MaxWidth="420">
+       <FontIcon Glyph="&#xE81C;" FontSize="24" Style="{StaticResource SignalIconStyle}" HorizontalAlignment="Center"
+                 AutomationProperties.AccessibilityView="Raw"/>
+       <TextBlock x:Name="HistoryStatus" x:FieldModifier="internal" Style="{StaticResource SecondaryText}"
+                  TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <Button x:Name="HistoryClearSearch" x:FieldModifier="internal" Content="{local:Loc Key=Settings.EmptyHistoryActionClear}" Visibility="Collapsed"
+                AutomationProperties.AutomationId="Dictation.HistoryClearSearch"/>
+        <Button x:Name="HistoryShowAllDates" x:FieldModifier="internal" Content="{local:Loc Key=Settings.EmptyHistoryActionAll}" Visibility="Collapsed"
+                AutomationProperties.AutomationId="Dictation.HistoryShowAllDates"/>
+       </StackPanel>
+      </StackPanel>
+      <ScrollViewer x:Name="HistoryScroll" x:FieldModifier="internal" MaxHeight="320" VerticalScrollBarVisibility="Auto"
                     HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-       <ItemsControl x:Name="HistoryItems" x:FieldModifier="internal" HorizontalContentAlignment="Stretch" Margin="0,0,10,0">
+       <ItemsControl x:Name="HistoryItems" x:FieldModifier="internal" HorizontalContentAlignment="Stretch" Margin="0,0,12,0">
        <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="local:HistoryRow">
-         <Border Padding="0,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-          <Grid RowSpacing="4" ColumnSpacing="8">
+         <StackPanel>
+          <Rectangle Style="{StaticResource SettingsGroupDivider}" Visibility="{x:Bind DividerVisibility, Mode=OneTime}"/>
+          <Grid Padding="4,12" RowSpacing="8" ColumnSpacing="12">
            <Grid.ColumnDefinitions>
             <ColumnDefinition/>
             <ColumnDefinition Width="Auto"/>
@@ -182,11 +289,11 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
            </Grid.RowDefinitions>
-           <TextBlock Text="{x:Bind Time, Mode=OneTime}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
+           <TextBlock Text="{x:Bind Time, Mode=OneTime}" Style="{StaticResource SettingsDescriptionText}" VerticalAlignment="Center"/>
            <local:CopyButton Grid.Column="1" Click="CopyHistoryText" Tag="{x:Bind Text, Mode=OneTime}"/>
            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{x:Bind Text, Mode=OneTime}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
           </Grid>
-         </Border>
+         </StackPanel>
         </DataTemplate>
        </ItemsControl.ItemTemplate>
        </ItemsControl>

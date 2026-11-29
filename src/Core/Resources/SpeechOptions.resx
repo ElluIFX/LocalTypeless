@@ -24,7 +24,7 @@
   <data name="FunSimilarityHelp" xml:space="preserve"><value>Lower values allow looser phonetic matches and may admit unrelated hotwords.</value></data>
   <data name="FunTokenLimit" xml:space="preserve"><value>Maximum output tokens</value></data>
   <data name="FunTokenLimitHelp" xml:space="preserve"><value>Limits how many tokens the Fun-ASR-Nano decoder can generate per audio segment.</value></data>
-  <data name="HelpLabel" xml:space="preserve"><value>Help for {0}</value></data>
+  <data name="HelpLabel" xml:space="preserve"><value>{0} help</value></data>
   <data name="MatchRecognition" xml:space="preserve"><value>Use recognition settings</value></data>
   <data name="OptionalAligner" xml:space="preserve"><value>Optional fallback for subtitle timing</value></data>
   <data name="OutOfRange" xml:space="preserve"><value>{0} must be between {1} and {2}</value></data>
