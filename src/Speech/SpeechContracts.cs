@@ -10,7 +10,12 @@ public sealed record SpeechOptions(
     SpeechTask Task = SpeechTask.Dictation,
     LocalSpeechSettings? Settings = null);
 
-public sealed record SpeechSegment(TimeSpan Start, TimeSpan End, string Text);
+public sealed record SpeechToken(TimeSpan Start, TimeSpan End, string Text);
+
+public sealed record SpeechSegment(TimeSpan Start, TimeSpan End, string Text)
+{
+    public IReadOnlyList<SpeechToken> Tokens { get; init; } = [];
+}
 
 public sealed class SpeechRuntimeUnavailableException(Exception cause)
     : InvalidOperationException(L10n.Get("Core.SpeechRuntimeUnavailable", cause.Message), cause);

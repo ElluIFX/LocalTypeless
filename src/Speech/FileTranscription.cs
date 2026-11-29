@@ -52,6 +52,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             var buffer = new byte[(ChunkSamples + 1) * FrameSize];
             var bytesBuffered = 0;
             long samplesProcessed = 0;
+            var cues = new SubtitleCueBuffer();
             while (true)
             {
                 var bytesRead = await pcm.ReadAtLeastAsync(buffer.AsMemory(bytesBuffered),
@@ -79,14 +80,23 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
                 {
                     var start = segment.Start < TimeSpan.Zero ? TimeSpan.Zero : segment.Start;
                     var end = segment.End > chunkDuration ? chunkDuration : segment.End;
-                    if (end > start)
+                    if (end > start && !string.IsNullOrWhiteSpace(segment.Text))
                     {
                         progress?.Report(new TranscriptionProgress(end + offset, duration));
-                        yield return new SpeechSegment(start + offset, end + offset, segment.Text);
+                        var cue = new SpeechSegment(start + offset, end + offset, segment.Text.Trim())
+                        {
+                            Tokens = segment.Tokens.Select(token => token with
+                            {
+                                Start = token.Start + offset,
+                                End = token.End + offset
+                            }).ToArray()
+                        };
+                        if (cues.Append(cue) is { } ready) yield return ready;
                     }
                 }
 
                 samplesProcessed += count;
+                if (cues.FlushAfterSilence(offset + chunkDuration) is { } tail) yield return tail;
                 progress?.Report(new TranscriptionProgress(
                     audioOffset + TimeSpan.FromSeconds((double)samplesProcessed / SampleRate), duration));
             }
@@ -101,6 +111,7 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
             {
                 throw new MediaWithoutAudioException();
             }
+            if (cues.Flush() is { } last) yield return last;
             var processed = audioOffset + TimeSpan.FromSeconds((double)samplesProcessed / SampleRate);
             progress?.Report(new TranscriptionProgress(processed, processed));
         }
