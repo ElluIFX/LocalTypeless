@@ -20,6 +20,8 @@ public sealed class SettingsView : UserControl
     internal TextBlock TextDeliveryHelp { get; } = SettingsPageRegistry.Description();
     internal TextBlock LoginStartupStatus { get; } = SettingsPageRegistry.Description("Settings.LoginStartupReading", live: true);
     internal ToggleSwitch LoginStartupChoice { get; } = new() { Name = nameof(LoginStartupChoice), IsEnabled = false };
+    internal ToggleSwitch AutoCheckUpdatesChoice { get; } = new() { Name = nameof(AutoCheckUpdatesChoice) };
+    internal ComboBox UpdateCheckFrequencyChoice { get; } = Choice(nameof(UpdateCheckFrequencyChoice));
     internal NumberBox HoldThresholdChoice { get; } = new()
     {
         Name = nameof(HoldThresholdChoice),
@@ -105,6 +107,18 @@ public sealed class SettingsView : UserControl
         {
             DescriptionKey = "Settings.CloseBehaviorHelp",
             Icon = new SymbolIcon { Symbol = Symbol.Cancel }
+        });
+
+        var updates = registry.RegisterGroup("Settings.Updates");
+        updates.RegisterRow(new("Settings.AutoCheckUpdates", AutoCheckUpdatesChoice)
+        {
+            DescriptionKey = "Settings.AutoCheckUpdatesHelp",
+            Icon = new FontIcon { Glyph = "\uE895", FontSize = 20 }
+        });
+        updates.RegisterRow(new("Settings.UpdateCheckFrequency", UpdateCheckFrequencyChoice)
+        {
+            DescriptionKey = "Settings.UpdateCheckFrequencyHelp",
+            Icon = new FontIcon { Glyph = "\uE823", FontSize = 20 }
         });
 
         Content = registry.Render();

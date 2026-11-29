@@ -38,6 +38,25 @@ public sealed partial class MainWindow
             if (!_loginStartupBusy)
                 await UpdateLoginStartupAsync(_settingsView.LoginStartupChoice.IsOn);
         };
+        var frequency = _settingsView.UpdateCheckFrequencyChoice;
+        AddInputOption(frequency, UpdateCheckFrequency.Hourly, "UpdateFrequencyHourly");
+        AddInputOption(frequency, UpdateCheckFrequency.Daily, "UpdateFrequencyDaily");
+        AddInputOption(frequency, UpdateCheckFrequency.Weekly, "UpdateFrequencyWeekly");
+        AddInputOption(frequency, UpdateCheckFrequency.Monthly, "UpdateFrequencyMonthly");
+        _settingsView.AutoCheckUpdatesChoice.Toggled += (_, _) =>
+        {
+            if (_refreshingSettings) return;
+            var enabled = _settingsView.AutoCheckUpdatesChoice.IsOn;
+            _settingsView.UpdateCheckFrequencyChoice.IsEnabled = enabled;
+            ChangeSetting(Settings with { AutoCheckUpdates = enabled });
+        };
+        frequency.SelectionChanged += (_, _) =>
+        {
+            if (!_refreshingSettings &&
+                frequency.SelectedItem is ComboBoxItem { Tag: UpdateCheckFrequency selected } &&
+                selected != Settings.UpdateCheckFrequency)
+                ChangeSetting(Settings with { UpdateCheckFrequency = selected });
+        };
     }
 
     private async Task ChangeHistoryRetentionAsync(HistoryRetention requested)

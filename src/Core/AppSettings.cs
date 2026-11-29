@@ -22,6 +22,11 @@ public sealed record AppSettings
     public TextDeliveryMode TextDeliveryMode { get; init; }
     public ClipboardAfterPaste ClipboardAfterPaste { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
+    public bool AutoCheckUpdates { get; init; } = true;
+    public UpdateCheckFrequency UpdateCheckFrequency { get; init; } = UpdateCheckFrequency.Daily;
+    public long LastUpdateCheckUnixSeconds { get; init; }
+    public long UpdateRetryAfterUnixSeconds { get; init; }
+    public string SkippedUpdateVersion { get; init; } = "";
 }
 
 public enum AppTheme { System, Light, Dark }
@@ -33,6 +38,8 @@ public enum TextDeliveryMode { Automatic, Keystrokes, Clipboard }
 public enum ClipboardAfterPaste { Restore, Clear, Keep }
 
 public enum WindowCloseBehavior { HideToTray, Exit }
+
+public enum UpdateCheckFrequency { Hourly, Daily, Weekly, Monthly }
 
 public enum HistoryRetention { Off, OneDay, SevenDays, OneMonth, OneYear }
 

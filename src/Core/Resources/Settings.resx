@@ -528,4 +528,43 @@
   <data name="DeveloperDescription" xml:space="preserve"><value>Maintained by ElluIFX on GitHub</value></data>
   <data name="ClearQueue" xml:space="preserve"><value>Clear queue</value></data>
   <data name="SaveAllSubtitles" xml:space="preserve"><value>Save all beside source</value></data>
+  <data name="Updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="AutoCheckUpdates" xml:space="preserve"><value>Check for updates automatically</value></data>
+  <data name="AutoCheckUpdatesHelp" xml:space="preserve"><value>Periodically check GitHub Releases for newer OpenTypeless builds in the background</value></data>
+  <data name="UpdateCheckFrequency" xml:space="preserve"><value>Check frequency</value></data>
+  <data name="UpdateCheckFrequencyHelp" xml:space="preserve"><value>Choose how often OpenTypeless checks for updates automatically</value></data>
+  <data name="UpdateFrequencyHourly" xml:space="preserve"><value>Every hour</value></data>
+  <data name="UpdateFrequencyDaily" xml:space="preserve"><value>Daily</value></data>
+  <data name="UpdateFrequencyWeekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="UpdateFrequencyMonthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="SoftwareUpdates" xml:space="preserve"><value>Software updates</value></data>
+  <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>Check GitHub Releases and update the application binary while keeping local Resources intact</value></data>
+  <data name="CheckForUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="UpdateAvailableTitle" xml:space="preserve"><value>Update available</value></data>
+  <data name="UpdateAvailableMessage" xml:space="preserve"><value>OpenTypeless {0} is available. Download and install the updated binary? Local models, settings, and history in Resources will be preserved.</value></data>
+  <data name="UpdateAvailableNoAssetMessage" xml:space="preserve"><value>OpenTypeless {0} is available on GitHub Releases. Open the release page to download it manually.</value></data>
+  <data name="UpdateAvailableBanner" xml:space="preserve"><value>OpenTypeless {0} is available</value></data>
+  <data name="ViewUpdate" xml:space="preserve"><value>View update</value></data>
+  <data name="UpdateDownloadAndInstall" xml:space="preserve"><value>Download and install</value></data>
+  <data name="UpdateSkipVersion" xml:space="preserve"><value>Skip this version</value></data>
+  <data name="UpdateOpenRelease" xml:space="preserve"><value>Open release page</value></data>
+  <data name="UpdateLater" xml:space="preserve"><value>Later</value></data>
+  <data name="UpdateUpToDateTitle" xml:space="preserve"><value>You are up to date</value></data>
+  <data name="UpdateUpToDateMessage" xml:space="preserve"><value>OpenTypeless {0} is already the latest version.</value></data>
+  <data name="UpdateNoReleaseTitle" xml:space="preserve"><value>No releases found</value></data>
+  <data name="UpdateNoReleaseMessage" xml:space="preserve"><value>No published release was found on GitHub yet.</value></data>
+  <data name="UpdateRateLimitedTitle" xml:space="preserve"><value>Update check rate limited</value></data>
+  <data name="UpdateRateLimitedMessage" xml:space="preserve"><value>GitHub API rate limit was reached. Please try again later.</value></data>
+  <data name="UpdateCheckFailedTitle" xml:space="preserve"><value>Update check failed</value></data>
+  <data name="UpdateCheckFailedMessage" xml:space="preserve"><value>Could not reach GitHub Releases. Check your network connection and try again.</value></data>
+  <data name="UpdateDownloadingStatus" xml:space="preserve"><value>Downloading {0}... {1:0.0} / {2:0.0} MB</value></data>
+  <data name="UpdateInstallingStatus" xml:space="preserve"><value>Verifying and applying update...</value></data>
+  <data name="UpdateDownloadFailedTitle" xml:space="preserve"><value>Update download failed</value></data>
+  <data name="UpdateDownloadNetworkFailedMessage" xml:space="preserve"><value>Could not download the update package. Check your network connection or download it from GitHub Releases.</value></data>
+  <data name="UpdateDownloadFileFailedMessage" xml:space="preserve"><value>Could not write the downloaded update package to the temporary folder.</value></data>
+  <data name="UpdateDownloadIntegrityFailedMessage" xml:space="preserve"><value>The downloaded package failed SHA-256 verification and was discarded.</value></data>
+  <data name="UpdateLaunchFailedTitle" xml:space="preserve"><value>Could not start updater</value></data>
+  <data name="UpdateLaunchFailedMessage" xml:space="preserve"><value>Failed to stage or launch the updater script. You can download the update manually from GitHub Releases.</value></data>
+  <data name="UpdateRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="UpdateClose" xml:space="preserve"><value>Close</value></data>
 </root>

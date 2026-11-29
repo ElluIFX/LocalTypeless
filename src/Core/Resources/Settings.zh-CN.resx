@@ -528,4 +528,43 @@
   <data name="DeveloperDescription" xml:space="preserve"><value>由 ElluIFX 开发与维护</value></data>
   <data name="ClearQueue" xml:space="preserve"><value>清空队列</value></data>
   <data name="SaveAllSubtitles" xml:space="preserve"><value>批量保存到源文件目录</value></data>
+  <data name="Updates" xml:space="preserve"><value>更新</value></data>
+  <data name="AutoCheckUpdates" xml:space="preserve"><value>自动检查更新</value></data>
+  <data name="AutoCheckUpdatesHelp" xml:space="preserve"><value>在后台定期检查 GitHub Releases 是否有新的 OpenTypeless 版本</value></data>
+  <data name="UpdateCheckFrequency" xml:space="preserve"><value>检查频率</value></data>
+  <data name="UpdateCheckFrequencyHelp" xml:space="preserve"><value>选择自动检查更新的时间间隔</value></data>
+  <data name="UpdateFrequencyHourly" xml:space="preserve"><value>每小时</value></data>
+  <data name="UpdateFrequencyDaily" xml:space="preserve"><value>每天</value></data>
+  <data name="UpdateFrequencyWeekly" xml:space="preserve"><value>每周</value></data>
+  <data name="UpdateFrequencyMonthly" xml:space="preserve"><value>每月</value></data>
+  <data name="SoftwareUpdates" xml:space="preserve"><value>软件更新</value></data>
+  <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>检查 GitHub Releases 并自动替换主程序，保留本地 Resources 中的模型、配置与历史</value></data>
+  <data name="CheckForUpdates" xml:space="preserve"><value>检查更新</value></data>
+  <data name="UpdateAvailableTitle" xml:space="preserve"><value>发现新版本</value></data>
+  <data name="UpdateAvailableMessage" xml:space="preserve"><value>发现 OpenTypeless {0}。是否立即下载并安装更新？本地 Resources 中的模型、设置与听写历史将完整保留。</value></data>
+  <data name="UpdateAvailableNoAssetMessage" xml:space="preserve"><value>GitHub Releases 已发布 OpenTypeless {0}，请打开发布页手动下载。</value></data>
+  <data name="UpdateAvailableBanner" xml:space="preserve"><value>发现新版本 OpenTypeless {0}</value></data>
+  <data name="ViewUpdate" xml:space="preserve"><value>查看更新</value></data>
+  <data name="UpdateDownloadAndInstall" xml:space="preserve"><value>下载并安装</value></data>
+  <data name="UpdateSkipVersion" xml:space="preserve"><value>跳过此版本</value></data>
+  <data name="UpdateOpenRelease" xml:space="preserve"><value>打开发布页</value></data>
+  <data name="UpdateLater" xml:space="preserve"><value>稍后</value></data>
+  <data name="UpdateUpToDateTitle" xml:space="preserve"><value>已是最新版本</value></data>
+  <data name="UpdateUpToDateMessage" xml:space="preserve"><value>当前版本 OpenTypeless {0} 已是最新。</value></data>
+  <data name="UpdateNoReleaseTitle" xml:space="preserve"><value>暂无发布版本</value></data>
+  <data name="UpdateNoReleaseMessage" xml:space="preserve"><value>GitHub 仓库中尚未找到已发布的正式版本。</value></data>
+  <data name="UpdateRateLimitedTitle" xml:space="preserve"><value>检查更新受限</value></data>
+  <data name="UpdateRateLimitedMessage" xml:space="preserve"><value>已触发 GitHub API 速率限制，请稍后再试。</value></data>
+  <data name="UpdateCheckFailedTitle" xml:space="preserve"><value>检查更新失败</value></data>
+  <data name="UpdateCheckFailedMessage" xml:space="preserve"><value>无法连接 GitHub Releases，请检查网络连接后重试。</value></data>
+  <data name="UpdateDownloadingStatus" xml:space="preserve"><value>正在下载 {0}... {1:0.0} / {2:0.0} MB</value></data>
+  <data name="UpdateInstallingStatus" xml:space="preserve"><value>正在校验并应用更新...</value></data>
+  <data name="UpdateDownloadFailedTitle" xml:space="preserve"><value>更新下载失败</value></data>
+  <data name="UpdateDownloadNetworkFailedMessage" xml:space="preserve"><value>无法下载更新包，请检查网络连接或前往 GitHub Releases 手动下载。</value></data>
+  <data name="UpdateDownloadFileFailedMessage" xml:space="preserve"><value>无法将更新包写入临时目录。</value></data>
+  <data name="UpdateDownloadIntegrityFailedMessage" xml:space="preserve"><value>下载的更新包未通过 SHA-256 完整性校验，已自动丢弃。</value></data>
+  <data name="UpdateLaunchFailedTitle" xml:space="preserve"><value>无法启动更新程序</value></data>
+  <data name="UpdateLaunchFailedMessage" xml:space="preserve"><value>无法解压更新包或启动替换脚本，请前往 GitHub Releases 手动下载替换。</value></data>
+  <data name="UpdateRetry" xml:space="preserve"><value>重试</value></data>
+  <data name="UpdateClose" xml:space="preserve"><value>关闭</value></data>
 </root>

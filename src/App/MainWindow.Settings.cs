@@ -176,6 +176,9 @@ public sealed partial class MainWindow
             RefreshInputSettings();
             SelectInputOption(_settingsView.CloseBehaviorChoice, Settings.CloseBehavior);
             SelectInputOption(_settingsView.HistoryRetentionChoice, Settings.DictationHistoryRetention);
+            _settingsView.AutoCheckUpdatesChoice.IsOn = Settings.AutoCheckUpdates;
+            SelectInputOption(_settingsView.UpdateCheckFrequencyChoice, Settings.UpdateCheckFrequency);
+            _settingsView.UpdateCheckFrequencyChoice.IsEnabled = Settings.AutoCheckUpdates;
             _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
             var solidFallback = Settings.Material != AppMaterial.Solid && _appliedMaterial == AppMaterial.Solid;
             _settingsView.MaterialState.Text = SettingsText(solidFallback ? "SolidFallback" : "WindowBackgroundHelp");
@@ -409,6 +412,7 @@ public sealed partial class MainWindow
 
         var cards = new List<FrameworkElement>
         {
+            BuildUpdateAboutCard(),
             AboutActionCard(
                 "\uE77B", BadgeTone.Info,
                 SettingsText("Developer"), SettingsText("DeveloperDescription"),

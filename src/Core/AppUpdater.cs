@@ -1,0 +1,528 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace OpenTypeless.Core;
+
+public enum UpdateCheckStatus
+{
+    Error,
+    UpToDate,
+    UpdateAvailable,
+    NoRelease,
+    RateLimited
+}
+
+public enum UpdateDownloadStatus
+{
+    Succeeded,
+    Cancelled,
+    NetworkFailed,
+    FileFailed,
+    IntegrityFailed
+}
+
+public sealed record UpdateAsset(string Version, string FileName, string DownloadUrl, string Sha256, long Size);
+
+public sealed record UpdateCheckResult(
+    UpdateCheckStatus Status,
+    string LatestVersion = "",
+    string ReleaseUrl = "",
+    UpdateAsset? Asset = null);
+
+public sealed record UpdateDownloadResult(UpdateDownloadStatus Status, string? ZipPath = null);
+
+public static class AppUpdater
+{
+    public const string LatestReleaseApiUrl = "https://api.github.com/repos/ElluIFX/OpenTypeless/releases/latest";
+    public const string ReleaseDownloadPrefix = "https://github.com/ElluIFX/OpenTypeless/releases/download/";
+    public const string ReleasePagePrefix = "https://github.com/ElluIFX/OpenTypeless/releases/";
+    public const string LatestReleasePageUrl = "https://github.com/ElluIFX/OpenTypeless/releases/latest";
+    private const long MaximumDownloadBytes = 512L * 1024 * 1024;
+    private const int MaximumMetadataBytes = 128 * 1024;
+
+    public static long GetIntervalSeconds(UpdateCheckFrequency frequency) => frequency switch
+    {
+        UpdateCheckFrequency.Hourly => 60L * 60,
+        UpdateCheckFrequency.Weekly => 7L * 24 * 60 * 60,
+        UpdateCheckFrequency.Monthly => 30L * 24 * 60 * 60,
+        _ => 24L * 60 * 60
+    };
+
+    public static bool IsAutomaticCheckDue(AppSettings settings, long nowUnixSeconds)
+    {
+        if (!settings.AutoCheckUpdates || nowUnixSeconds < settings.UpdateRetryAfterUnixSeconds)
+            return false;
+        if (settings.LastUpdateCheckUnixSeconds <= 0)
+            return true;
+        return nowUnixSeconds >= settings.LastUpdateCheckUnixSeconds &&
+            nowUnixSeconds - settings.LastUpdateCheckUnixSeconds >= GetIntervalSeconds(settings.UpdateCheckFrequency);
+    }
+
+    public static bool IsVersionSkipped(AppSettings settings, string version) =>
+        !string.IsNullOrWhiteSpace(settings.SkippedUpdateVersion) &&
+        string.Equals(NormalizeVersion(settings.SkippedUpdateVersion), NormalizeVersion(version), StringComparison.OrdinalIgnoreCase);
+
+    public static string NormalizeVersion(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed.Length > 0 && (trimmed[0] == 'v' || trimmed[0] == 'V') ? trimmed[1..] : trimmed;
+    }
+
+    public static string SafeReleaseUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url.StartsWith(ReleasePagePrefix, StringComparison.OrdinalIgnoreCase)
+            ? url
+            : LatestReleasePageUrl;
+
+    public static bool TryParseVersion(string value, out (uint Major, uint Minor, uint Patch, uint Revision) parsed)
+    {
+        parsed = default;
+        var text = NormalizeVersion(value);
+        if (text.Length == 0) return false;
+        var segments = text.Split('.');
+        if (segments.Length is < 3 or > 4) return false;
+        Span<uint> parts = stackalloc uint[4];
+        for (var i = 0; i < segments.Length; i++)
+        {
+            if (segments[i].Length == 0 || !uint.TryParse(segments[i], out parts[i]))
+                return false;
+        }
+        parsed = (parts[0], parts[1], parts[2], parts[3]);
+        return true;
+    }
+
+    public static async Task<UpdateCheckResult> CheckForUpdatesAsync(
+        HttpClient http,
+        string currentVersion,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+            request.Headers.UserAgent.ParseAdd($"OpenTypeless/{NormalizeVersion(currentVersion)}");
+
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (IsRateLimited(response))
+                return new UpdateCheckResult(UpdateCheckStatus.RateLimited);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return new UpdateCheckResult(UpdateCheckStatus.NoRelease);
+            if (!response.IsSuccessStatusCode)
+                return new UpdateCheckResult(UpdateCheckStatus.Error);
+
+            var payload = await ReadBoundedTextAsync(response.Content, MaximumMetadataBytes, cancellationToken);
+            if (payload is null)
+                return new UpdateCheckResult(UpdateCheckStatus.Error);
+
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("tag_name", out var tagElement) || tagElement.ValueKind != JsonValueKind.String)
+                return new UpdateCheckResult(UpdateCheckStatus.Error);
+
+            var latestTag = tagElement.GetString() ?? "";
+            if (!TryParseVersion(currentVersion, out var current) || !TryParseVersion(latestTag, out var latest))
+                return new UpdateCheckResult(UpdateCheckStatus.Error);
+
+            var releaseUrl = root.TryGetProperty("html_url", out var htmlElement) && htmlElement.ValueKind == JsonValueKind.String
+                ? SafeReleaseUrl(htmlElement.GetString())
+                : LatestReleasePageUrl;
+
+            if (latest.CompareTo(current) <= 0)
+                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, latestTag, releaseUrl);
+
+            var normalizedLatest = NormalizeVersion(latestTag);
+            var expectedAssetName = $"OpenTypeless-{normalizedLatest}-win-x64.zip";
+            UpdateAsset? asset = null;
+            string? checksumsUrl = null;
+            string? candidateUrl = null;
+            long candidateSize = 0;
+
+            if (root.TryGetProperty("assets", out var assetsElement) && assetsElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in assetsElement.EnumerateArray())
+                {
+                    var name = entry.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String
+                        ? nameProp.GetString() ?? ""
+                        : "";
+                    var url = entry.TryGetProperty("browser_download_url", out var urlProp) && urlProp.ValueKind == JsonValueKind.String
+                        ? urlProp.GetString() ?? ""
+                        : "";
+
+                    if (string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) &&
+                        url.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        checksumsUrl = url;
+                        continue;
+                    }
+
+                    if (!string.Equals(name, expectedAssetName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (candidateUrl is not null)
+                    {
+                        candidateUrl = null;
+                        asset = null;
+                        break;
+                    }
+
+                    var size = entry.TryGetProperty("size", out var sizeProp) && sizeProp.TryGetInt64(out var parsedSize)
+                        ? parsedSize
+                        : 0;
+                    if (!url.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase) ||
+                        size < 1 || size > MaximumDownloadBytes)
+                    {
+                        break;
+                    }
+
+                    candidateUrl = url;
+                    candidateSize = size;
+
+                    var digest = entry.TryGetProperty("digest", out var digestProp) && digestProp.ValueKind == JsonValueKind.String
+                        ? digestProp.GetString() ?? ""
+                        : "";
+                    if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var sha = digest[7..].ToLowerInvariant();
+                        if (IsValidSha256(sha))
+                            asset = new UpdateAsset(normalizedLatest, expectedAssetName, url, sha, size);
+                    }
+                }
+            }
+
+            if (asset is null && candidateUrl is not null && checksumsUrl is not null)
+            {
+                var sha = await TryFetchChecksumAsync(http, checksumsUrl, expectedAssetName, currentVersion, cancellationToken);
+                if (sha is not null)
+                    asset = new UpdateAsset(normalizedLatest, expectedAssetName, candidateUrl, sha, candidateSize);
+            }
+
+            return new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, latestTag, releaseUrl, asset);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return new UpdateCheckResult(UpdateCheckStatus.Error);
+        }
+    }
+
+    public static async Task<UpdateDownloadResult> DownloadUpdateAsync(
+        HttpClient http,
+        UpdateAsset asset,
+        IProgress<(long Downloaded, long Total)>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!asset.DownloadUrl.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase) ||
+            !IsValidSha256(asset.Sha256) ||
+            asset.Size < 1 || asset.Size > MaximumDownloadBytes)
+        {
+            return new UpdateDownloadResult(UpdateDownloadStatus.IntegrityFailed);
+        }
+
+        var updatesRoot = Path.Combine(Path.GetTempPath(), "OpenTypeless", "Updates");
+        Directory.CreateDirectory(updatesRoot);
+        var finalPath = Path.Combine(updatesRoot, asset.FileName);
+        var partPath = finalPath + ".part";
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
+            request.Headers.UserAgent.ParseAdd($"OpenTypeless/{asset.Version}");
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
+
+            var totalBytes = response.Content.Headers.ContentLength ?? asset.Size;
+            if (totalBytes > MaximumDownloadBytes)
+                return new UpdateDownloadResult(UpdateDownloadStatus.IntegrityFailed);
+
+            using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long downloaded = 0;
+
+            try
+            {
+                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var target = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                var buffer = new byte[81920];
+                while (true)
+                {
+                    var read = await source.ReadAsync(buffer, cancellationToken);
+                    if (read == 0) break;
+                    downloaded += read;
+                    if (downloaded > MaximumDownloadBytes)
+                        return new UpdateDownloadResult(UpdateDownloadStatus.IntegrityFailed);
+                    hasher.AppendData(buffer, 0, read);
+                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    progress?.Report((downloaded, Math.Max(totalBytes, downloaded)));
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                TryDeleteFile(partPath);
+                return new UpdateDownloadResult(UpdateDownloadStatus.Cancelled);
+            }
+            catch (IOException)
+            {
+                TryDeleteFile(partPath);
+                return new UpdateDownloadResult(UpdateDownloadStatus.FileFailed);
+            }
+
+            var actualHash = Convert.ToHexString(hasher.GetHashAndReset()).ToLowerInvariant();
+            if (downloaded != asset.Size || !string.Equals(actualHash, asset.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                TryDeleteFile(partPath);
+                return new UpdateDownloadResult(UpdateDownloadStatus.IntegrityFailed);
+            }
+
+            File.Move(partPath, finalPath, overwrite: true);
+            return new UpdateDownloadResult(UpdateDownloadStatus.Succeeded, finalPath);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            TryDeleteFile(partPath);
+            return new UpdateDownloadResult(UpdateDownloadStatus.Cancelled);
+        }
+        catch (HttpRequestException)
+        {
+            TryDeleteFile(partPath);
+            return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
+        }
+        catch (IOException)
+        {
+            TryDeleteFile(partPath);
+            return new UpdateDownloadResult(UpdateDownloadStatus.FileFailed);
+        }
+        catch
+        {
+            TryDeleteFile(partPath);
+            return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
+        }
+    }
+
+    public static bool StageAndLaunchUpdate(
+        string zipPath,
+        string version,
+        string currentExecutablePath,
+        int currentProcessId)
+    {
+        if (!File.Exists(zipPath) || string.IsNullOrWhiteSpace(currentExecutablePath))
+            return false;
+
+        var updatesRoot = Path.Combine(Path.GetTempPath(), "OpenTypeless", "Updates");
+        var stageDir = Path.Combine(updatesRoot, $"stage-{NormalizeVersion(version)}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(stageDir);
+
+        try
+        {
+            string? stagedExe = null;
+            string? stagedLicense = null;
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name)) continue;
+                    var normalized = entry.FullName.Replace('\\', '/');
+                    if (normalized.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(normalized))
+                        return false;
+
+                    if (string.Equals(entry.Name, "OpenTypeless.exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var dest = Path.Combine(stageDir, "OpenTypeless.exe");
+                        entry.ExtractToFile(dest, overwrite: true);
+                        stagedExe = dest;
+                    }
+                    else if (string.Equals(entry.Name, "LICENSE", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var dest = Path.Combine(stageDir, "LICENSE");
+                        entry.ExtractToFile(dest, overwrite: true);
+                        stagedLicense = dest;
+                    }
+                }
+            }
+
+            if (stagedExe is null || !File.Exists(stagedExe) || new FileInfo(stagedExe).Length == 0)
+                return false;
+
+            var scriptPath = Path.Combine(stageDir, "apply-update.ps1");
+            var script = """
+param(
+    [int] $ProcessId,
+    [string] $TargetExe,
+    [string] $StagedExe,
+    [string] $StagedLicense,
+    [string] $ZipPath,
+    [string] $StageDir
+)
+
+$ErrorActionPreference = 'Stop'
+
+try {
+    $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if ($proc) {
+        $null = $proc.WaitForExit(15000)
+    }
+} catch {}
+
+Start-Sleep -Milliseconds 300
+
+$backupExe = "$TargetExe.bak"
+$replaced = $false
+
+for ($attempt = 1; $attempt -le 20; $attempt++) {
+    try {
+        if (Test-Path -LiteralPath $backupExe) {
+            Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
+        }
+        if (Test-Path -LiteralPath $TargetExe) {
+            Move-Item -LiteralPath $TargetExe -Destination $backupExe -Force
+        }
+        Move-Item -LiteralPath $StagedExe -Destination $TargetExe -Force
+        $replaced = $true
+        break
+    } catch {
+        if ((Test-Path -LiteralPath $backupExe) -and -not (Test-Path -LiteralPath $TargetExe)) {
+            try { Move-Item -LiteralPath $backupExe -Destination $TargetExe -Force } catch {}
+        }
+        Start-Sleep -Milliseconds 300
+    }
+}
+
+if ($replaced) {
+    if (Test-Path -LiteralPath $backupExe) {
+        Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
+    }
+    if ($StagedLicense -and (Test-Path -LiteralPath $StagedLicense)) {
+        $targetDir = Split-Path -Parent $TargetExe
+        try { Copy-Item -LiteralPath $StagedLicense -Destination (Join-Path $targetDir 'LICENSE') -Force } catch {}
+    }
+}
+
+$workDir = Split-Path -Parent $TargetExe
+try {
+    Start-Process -FilePath $TargetExe -WorkingDirectory $workDir
+} catch {}
+
+Start-Sleep -Seconds 2
+Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $StageDir -Recurse -Force -ErrorAction SilentlyContinue
+""";
+            File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = updatesRoot
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-WindowStyle");
+            startInfo.ArgumentList.Add("Hidden");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(scriptPath);
+            startInfo.ArgumentList.Add("-ProcessId");
+            startInfo.ArgumentList.Add(currentProcessId.ToString());
+            startInfo.ArgumentList.Add("-TargetExe");
+            startInfo.ArgumentList.Add(currentExecutablePath);
+            startInfo.ArgumentList.Add("-StagedExe");
+            startInfo.ArgumentList.Add(stagedExe);
+            startInfo.ArgumentList.Add("-StagedLicense");
+            startInfo.ArgumentList.Add(stagedLicense ?? "");
+            startInfo.ArgumentList.Add("-ZipPath");
+            startInfo.ArgumentList.Add(zipPath);
+            startInfo.ArgumentList.Add("-StageDir");
+            startInfo.ArgumentList.Add(stageDir);
+
+            using var process = Process.Start(startInfo);
+            return process is not null;
+        }
+        catch
+        {
+            try { Directory.Delete(stageDir, recursive: true); } catch { }
+            return false;
+        }
+    }
+
+    private static async Task<string?> TryFetchChecksumAsync(
+        HttpClient http,
+        string checksumsUrl,
+        string fileName,
+        string currentVersion,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, checksumsUrl);
+            request.Headers.UserAgent.ParseAdd($"OpenTypeless/{NormalizeVersion(currentVersion)}");
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (!response.IsSuccessStatusCode) return null;
+            var text = await ReadBoundedTextAsync(response.Content, MaximumMetadataBytes, cancellationToken);
+            if (text is null) return null;
+
+            foreach (var rawLine in text.Split('\n'))
+            {
+                var line = rawLine.Trim();
+                if (line.Length < 66) continue;
+                var parts = line.Split([' ', '\t'], 2, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length != 2) continue;
+                var hash = parts[0].Trim().ToLowerInvariant();
+                var name = parts[1].Trim().TrimStart('*');
+                if (string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase) && IsValidSha256(hash))
+                    return hash;
+            }
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool IsRateLimited(HttpResponseMessage response)
+    {
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return true;
+        if (response.StatusCode != HttpStatusCode.Forbidden)
+            return false;
+        if (response.Headers.Contains("Retry-After"))
+            return true;
+        return response.Headers.TryGetValues("X-RateLimit-Remaining", out var values) &&
+            values.Any(value => string.Equals(value.Trim(), "0", StringComparison.Ordinal));
+    }
+
+    private static async Task<string?> ReadBoundedTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength is > 0 and var length && length > maxBytes)
+            return null;
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken);
+        using var memory = new MemoryStream();
+        var buffer = new byte[8192];
+        while (true)
+        {
+            var read = await stream.ReadAsync(buffer, cancellationToken);
+            if (read == 0) break;
+            if (memory.Length + read > maxBytes) return null;
+            memory.Write(buffer, 0, read);
+        }
+        return Encoding.UTF8.GetString(memory.ToArray());
+    }
+
+    private static bool IsValidSha256(string value) =>
+        value.Length == 64 && value.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f') or (>= 'A' and <= 'F'));
+
+    private static void TryDeleteFile(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+}
