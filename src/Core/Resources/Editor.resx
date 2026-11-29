@@ -145,4 +145,21 @@
   <data name="SectionConnection" xml:space="preserve"><value>Endpoint &amp; authentication</value></data>
   <data name="SectionGeneration" xml:space="preserve"><value>Generation parameters</value></data>
   <data name="SectionPrompt" xml:space="preserve"><value>Prompt template</value></data>
+  <data name="GeneratePrompt" xml:space="preserve"><value>Generate prompt</value></data>
+  <data name="OptimizePrompt" xml:space="preserve"><value>Optimize prompt</value></data>
+  <data name="BackToPromptEditor" xml:space="preserve"><value>Back to editor</value></data>
+  <data name="PromptOptimizeHint" xml:space="preserve"><value>Refining current prompt incrementally</value></data>
+  <data name="PromptGenService" xml:space="preserve"><value>LLM service for generation</value></data>
+  <data name="PromptGenLanguage" xml:space="preserve"><value>Prompt language</value></data>
+  <data name="PromptGenLangChinese" xml:space="preserve"><value>Simplified Chinese</value></data>
+  <data name="PromptGenLangEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="PromptGenGoal" xml:space="preserve"><value>Desired behavior</value></data>
+  <data name="PromptGenGoalPlaceholder" xml:space="preserve"><value>Describe what this role should do, tone, output format, or whether it should edit selected text…</value></data>
+  <data name="PromptOptGoalPlaceholder" xml:space="preserve"><value>Describe what to improve or adjust based on the current prompt…</value></data>
+  <data name="PromptGenStart" xml:space="preserve"><value>Generate</value></data>
+  <data name="PromptOptStart" xml:space="preserve"><value>Optimize</value></data>
+  <data name="PromptGenWorking" xml:space="preserve"><value>Thinking and generating prompt…</value></data>
+  <data name="PromptGenSuccess" xml:space="preserve"><value>Prompt updated. Review and save when ready.</value></data>
+  <data name="PromptGenNoService" xml:space="preserve"><value>Add an LLM service first before generating prompts</value></data>
+  <data name="PromptPlaceholder" xml:space="preserve"><value>Enter role instructions here. Reference {{input}}, {{selection}}, {{clipboard}}, or {{hotword}} as needed, or click Generate prompt above.</value></data>
 </root>

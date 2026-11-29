@@ -80,7 +80,8 @@ public static class BuiltInRoles
                 IsPresetValue(role.Prompt, "PreviousTaggedPolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousV3PolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousV4PolishRolePrompt") ||
-                IsPresetValue(role.Prompt, "PreviousV5PolishRolePrompt");
+                IsPresetValue(role.Prompt, "PreviousV5PolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousV6PolishRolePrompt");
             return role with
             {
                 Name = L10n.Get("Core.PolishRoleName"),

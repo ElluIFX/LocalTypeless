@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net.Http;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -164,7 +166,7 @@ public sealed partial class MainWindow
 
     private async Task EditRoleAsync(RoleSettings? current)
     {
-        var source = current ?? new RoleSettings { Enabled = false };
+        var source = current ?? new RoleSettings { Enabled = false, Prompt = "" };
         var providers = Settings.Providers.ToArray();
         bool custom = source.Kind == RoleKind.Custom;
         var notice = new InfoBar { IsClosable = true };
@@ -176,8 +178,9 @@ public sealed partial class MainWindow
         provider.SelectedIndex = Array.FindIndex(providers, item => item.Id == source.ProviderId) + 1;
         var prompt = EditorMultiline("Prompt", source.Prompt);
         prompt.Header = null;
+        prompt.PlaceholderText = L10n.Get("Editor.PromptPlaceholder");
         AutomationProperties.SetName(prompt, L10n.Get("Editor.Prompt"));
-        prompt.Height = 320;
+        prompt.VerticalAlignment = VerticalAlignment.Stretch;
         var variables = new Grid { ColumnSpacing = 6, RowSpacing = 6 };
         variables.RowDefinitions.Add(new() { Height = GridLength.Auto });
         variables.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -254,9 +257,123 @@ public sealed partial class MainWindow
         var variablesHeading = EditorText(L10n.Get("Editor.VariablesLabel"), secondary: true);
         variablesHeading.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
         var variablesPanel = new StackPanel { Spacing = 6, Children = { variablesHeading, variables } };
-        var promptCard = EditorDialogSection(
-            "\uE8BD", BadgeTone.Accent, L10n.Get("Editor.SectionPrompt"),
-            prompt, variablesPanel);
+        var editorBody = new Grid { RowSpacing = 12 };
+        editorBody.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        editorBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        editorBody.Children.Add(prompt);
+        editorBody.Children.Add(variablesPanel);
+        Grid.SetRow(variablesPanel, 1);
+
+        var promptCardTitle = EditorText(L10n.Get("Editor.SectionPrompt"));
+        promptCardTitle.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        promptCardTitle.VerticalAlignment = VerticalAlignment.Center;
+        var promptCardHeaderLeft = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { EditorIconTile("\uE8BD", BadgeTone.Accent, size: 24), promptCardTitle }
+        };
+        var modeIcon = new FontIcon { Glyph = "\uE945", FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(modeIcon, AccessibilityView.Raw);
+        var modeLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        var promptModeButton = new Button
+        {
+            Padding = new Thickness(10, 5, 10, 5),
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { modeIcon, modeLabel } }
+        };
+        var promptHeader = new Grid { ColumnSpacing = 8 };
+        promptHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        promptHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        promptHeader.Children.Add(promptCardHeaderLeft);
+        promptHeader.Children.Add(promptModeButton);
+        Grid.SetColumn(promptModeButton, 1);
+
+        var optimizeBadge = EditorBadge(L10n.Get("Editor.PromptOptimizeHint"), BadgeTone.Info, "\uE70F");
+        optimizeBadge.HorizontalAlignment = HorizontalAlignment.Left;
+
+        var genProvider = new ComboBox { Header = L10n.Get("Editor.PromptGenService"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var item in providers)
+            genProvider.Items.Add(string.IsNullOrWhiteSpace(item.Model) ? item.Name : $"{item.Name} ({item.Model})");
+        if (providers.Length > 0)
+            genProvider.SelectedIndex = Math.Max(0, Array.FindIndex(providers, item => item.Id == source.ProviderId));
+
+        var genLanguage = new ComboBox { Header = L10n.Get("Editor.PromptGenLanguage"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        genLanguage.Items.Add(L10n.Get("Editor.PromptGenLangChinese"));
+        genLanguage.Items.Add(L10n.Get("Editor.PromptGenLangEnglish"));
+        genLanguage.SelectedIndex = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? 0 : 1;
+
+        var genOptionsRow = new Grid { ColumnSpacing = 12 };
+        genOptionsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        genOptionsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        genOptionsRow.Children.Add(genProvider);
+        genOptionsRow.Children.Add(genLanguage);
+        Grid.SetColumn(genLanguage, 1);
+
+        var genGoal = new TextBox
+        {
+            Header = L10n.Get("Editor.PromptGenGoal"),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(genGoal, ScrollBarVisibility.Auto);
+
+        var genSpinner = new ProgressRing { Width = 16, Height = 16, IsActive = false };
+        var genWorkingLabel = EditorText(L10n.Get("Editor.PromptGenWorking"), secondary: true);
+        genWorkingLabel.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        genWorkingLabel.VerticalAlignment = VerticalAlignment.Center;
+        var genProgress = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Children = { genSpinner, genWorkingLabel }
+        };
+
+        var genCancelButton = new Button { Content = L10n.Get("Editor.Cancel") };
+        var genRunButton = new Button { Content = L10n.Get("Editor.PromptGenStart") };
+        if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var accentBtnStyle))
+            genRunButton.Style = (Style)accentBtnStyle;
+        var genButtons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { genCancelButton, genRunButton }
+        };
+        var genFooter = new Grid { ColumnSpacing = 8 };
+        genFooter.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        genFooter.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        genFooter.Children.Add(genProgress);
+        genFooter.Children.Add(genButtons);
+        Grid.SetColumn(genButtons, 1);
+
+        var generatorBody = new Grid { RowSpacing = 12, Visibility = Visibility.Collapsed };
+        generatorBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        generatorBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        generatorBody.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        generatorBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        generatorBody.Children.Add(optimizeBadge);
+        generatorBody.Children.Add(genOptionsRow);
+        generatorBody.Children.Add(genGoal);
+        generatorBody.Children.Add(genFooter);
+        Grid.SetRow(genOptionsRow, 1);
+        Grid.SetRow(genGoal, 2);
+        Grid.SetRow(genFooter, 3);
+
+        var promptStage = new Grid { Height = 388 };
+        promptStage.Children.Add(editorBody);
+        promptStage.Children.Add(generatorBody);
+
+        var promptCardBody = new StackPanel { Spacing = 12, Children = { promptHeader, promptStage } };
+        var promptCard = new Border
+        {
+            Style = (Style)Application.Current.Resources["SubtleTile"],
+            Padding = new Thickness(16, 14, 16, 16),
+            Child = promptCardBody
+        };
 
         var columns = new Grid { ColumnSpacing = 16, RowSpacing = 14, Children = { fields, promptCard } };
         columns.ColumnDefinitions.Add(new() { Width = new GridLength(2, GridUnitType.Star) });
@@ -275,6 +392,126 @@ public sealed partial class MainWindow
         };
         var form = new StackPanel { Children = { notice, columns } };
         var dialog = EditorDialog(current is null ? L10n.Get("Editor.AddRole") : L10n.Get("Editor.EditRole"), form, width: 860);
+
+        var inGeneratorMode = false;
+        CancellationTokenSource? genCts = null;
+        dialog.Closed += (_, _) => genCts?.Cancel();
+
+        void RefreshPromptModeUi()
+        {
+            var hasExisting = !string.IsNullOrWhiteSpace(prompt.Text);
+            if (!inGeneratorMode)
+            {
+                promptCardTitle.Text = L10n.Get("Editor.SectionPrompt");
+                modeIcon.Glyph = "\uE945";
+                modeLabel.Text = L10n.Get(hasExisting ? "Editor.OptimizePrompt" : "Editor.GeneratePrompt");
+                editorBody.Visibility = Visibility.Visible;
+                generatorBody.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                promptCardTitle.Text = L10n.Get(hasExisting ? "Editor.OptimizePrompt" : "Editor.GeneratePrompt");
+                modeIcon.Glyph = "\uE72B";
+                modeLabel.Text = L10n.Get("Editor.BackToPromptEditor");
+                optimizeBadge.Visibility = hasExisting ? Visibility.Visible : Visibility.Collapsed;
+                genGoal.PlaceholderText = L10n.Get(hasExisting ? "Editor.PromptOptGoalPlaceholder" : "Editor.PromptGenGoalPlaceholder");
+                genRunButton.Content = L10n.Get(hasExisting ? "Editor.PromptOptStart" : "Editor.PromptGenStart");
+                if (providers.Length > 0 && provider.SelectedIndex > 0 && genProvider.SelectedIndex < 0)
+                    genProvider.SelectedIndex = provider.SelectedIndex - 1;
+                editorBody.Visibility = Visibility.Collapsed;
+                generatorBody.Visibility = Visibility.Visible;
+            }
+        }
+        RefreshPromptModeUi();
+        prompt.TextChanged += (_, _) => { if (!inGeneratorMode) RefreshPromptModeUi(); };
+
+        promptModeButton.Click += (_, _) =>
+        {
+            if (genCts is not null) return;
+            if (!inGeneratorMode && providers.Length == 0)
+            {
+                EditorNotice(notice, L10n.Get("Editor.PromptGenNoService"), InfoBarSeverity.Warning);
+                return;
+            }
+            if (!inGeneratorMode && provider.SelectedIndex > 0)
+                genProvider.SelectedIndex = provider.SelectedIndex - 1;
+            inGeneratorMode = !inGeneratorMode;
+            RefreshPromptModeUi();
+        };
+
+        genCancelButton.Click += (_, _) =>
+        {
+            if (genCts is not null)
+            {
+                genCts.Cancel();
+                return;
+            }
+            inGeneratorMode = false;
+            RefreshPromptModeUi();
+        };
+
+        genRunButton.Click += async (_, _) =>
+        {
+            if (genCts is not null) return;
+            if (providers.Length == 0 || genProvider.SelectedIndex < 0 || genProvider.SelectedIndex >= providers.Length)
+            {
+                EditorNotice(notice, L10n.Get("Editor.PromptGenNoService"), InfoBarSeverity.Warning);
+                return;
+            }
+            var description = genGoal.Text.Trim();
+            if (description.Length == 0)
+            {
+                EditorNotice(notice, L10n.Get("Core.PromptDescriptionRequired"), InfoBarSeverity.Warning);
+                return;
+            }
+            var selectedService = providers[genProvider.SelectedIndex];
+            var language = genLanguage.SelectedIndex == 1 ? PromptLanguage.English : PromptLanguage.Chinese;
+            var existingPrompt = string.IsNullOrWhiteSpace(prompt.Text) ? null : prompt.Text.ReplaceLineEndings("\n");
+            var request = new PromptGenerationRequest(
+                custom ? name.Text.Trim() : source.Name,
+                !custom,
+                description,
+                language,
+                existingPrompt);
+
+            using var localCts = new CancellationTokenSource();
+            genCts = localCts;
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(localCts.Token);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(120));
+
+            notice.IsOpen = false;
+            genProgress.Visibility = Visibility.Visible;
+            genSpinner.IsActive = true;
+            genProvider.IsEnabled = genLanguage.IsEnabled = genGoal.IsEnabled = genRunButton.IsEnabled = promptModeButton.IsEnabled = false;
+            dialog.IsPrimaryButtonEnabled = false;
+            try
+            {
+                var apiKey = Store.Credentials.Get(selectedService.CredentialKey);
+                var generated = await new PromptGenerator(_provider).GenerateAsync(selectedService, request, apiKey, timeoutCts.Token);
+                if (!localCts.IsCancellationRequested)
+                {
+                    prompt.Text = generated.ReplaceLineEndings(Environment.NewLine);
+                    genGoal.Text = "";
+                    inGeneratorMode = false;
+                    RefreshPromptModeUi();
+                    EditorNotice(notice, L10n.Get("Editor.PromptGenSuccess"), InfoBarSeverity.Success);
+                }
+            }
+            catch (OperationCanceledException) when (localCts.IsCancellationRequested) { }
+            catch (OperationCanceledException) { EditorNotice(notice, L10n.Get("Editor.Timeout")); }
+            catch (HttpRequestException) { EditorNotice(notice, L10n.Get("Editor.ConnectionFailed")); }
+            catch (ProviderException exception) { EditorNotice(notice, exception.Message); }
+            catch (ArgumentException exception) { EditorNotice(notice, exception.Message); }
+            catch (Exception) { EditorNotice(notice, L10n.Get("Editor.CredentialsReadFailed")); }
+            finally
+            {
+                genCts = null;
+                genSpinner.IsActive = false;
+                genProgress.Visibility = Visibility.Collapsed;
+                genProvider.IsEnabled = genLanguage.IsEnabled = genGoal.IsEnabled = genRunButton.IsEnabled = promptModeButton.IsEnabled = true;
+                dialog.IsPrimaryButtonEnabled = true;
+            }
+        };
         EditorSave(dialog, notice, () =>
         {
             var service = provider.SelectedIndex > 0 ? providers[provider.SelectedIndex - 1] : null;

@@ -71,6 +71,25 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         string? apiKey, CancellationToken cancellationToken) =>
         CompleteCoreAsync(provider, instructions, data, apiKey, cancellationToken);
 
+    public async Task<string> CompleteWithThinkingFallbackAsync(ProviderSettings provider, string instructions, string data,
+        string? apiKey, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await CompleteCoreAsync(provider, instructions, data, apiKey, cancellationToken, enableThinking: true)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ProviderException)
+        {
+            return await CompleteCoreAsync(provider, instructions, data, apiKey, cancellationToken, enableThinking: false)
+                .ConfigureAwait(false);
+        }
+    }
+
     internal static void ValidateGenerationOptions(ProviderSettings provider)
     {
         bool anthropic = provider.Protocol == ProviderProtocol.Anthropic;
@@ -91,14 +110,14 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
     }
 
     private async Task<string> CompleteCoreAsync(ProviderSettings provider, string? instructions,
-        string data, string? apiKey, CancellationToken cancellationToken)
+        string data, string? apiKey, CancellationToken cancellationToken, bool enableThinking = false)
     {
         if (string.IsNullOrWhiteSpace(provider.Model)) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
         ValidateGenerationOptions(provider);
         var protocol = provider.Protocol;
         GetEndpoint(provider, streaming: false);
 
-        var body = BuildRequestBody(provider, protocol, instructions, data);
+        var body = BuildRequestBody(provider, protocol, instructions, data, enableThinking);
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(client.Timeout);
@@ -156,7 +175,7 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
     }
 
     private static Dictionary<string, object> BuildRequestBody(ProviderSettings provider, ProviderProtocol protocol,
-        string? instructions, string data)
+        string? instructions, string data, bool enableThinking)
     {
         if (protocol == ProviderProtocol.Gemini)
         {
@@ -170,6 +189,7 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
             if (provider.Temperature is double gTemp) config["temperature"] = gTemp;
             if (provider.TopP is double gTopP) config["topP"] = gTopP;
             if (provider.MaxOutputTokens is int gMax) config["maxOutputTokens"] = gMax;
+            if (enableThinking) config["thinkingConfig"] = new { thinkingBudget = 4096 };
             if (config.Count > 0) geminiBody["generationConfig"] = config;
             return geminiBody;
         }
@@ -184,16 +204,35 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
             ["model"] = provider.Model.Trim(),
             ["messages"] = messages
         };
-        if (provider.Temperature is double temperature) body["temperature"] = temperature;
-        if (provider.TopP is double topP) body["top_p"] = topP;
         if (anthropic)
         {
             if (instructions is not null) body["system"] = instructions;
-            body["max_tokens"] = provider.MaxOutputTokens ?? 2048;
+            if (enableThinking)
+            {
+                const int thinkingBudget = 4096;
+                body["thinking"] = new { type = "enabled", budget_tokens = thinkingBudget };
+                body["max_tokens"] = Math.Max(provider.MaxOutputTokens ?? 8192, thinkingBudget + 2048);
+            }
+            else
+            {
+                if (provider.Temperature is double temperature) body["temperature"] = temperature;
+                if (provider.TopP is double topP) body["top_p"] = topP;
+                body["max_tokens"] = provider.MaxOutputTokens ?? 2048;
+            }
         }
-        else if (provider.MaxOutputTokens is int limit)
+        else
         {
-            body["max_completion_tokens"] = limit;
+            if (enableThinking)
+            {
+                body["reasoning_effort"] = "medium";
+            }
+            else
+            {
+                if (provider.Temperature is double temperature) body["temperature"] = temperature;
+                if (provider.TopP is double topP) body["top_p"] = topP;
+            }
+            if (provider.MaxOutputTokens is int limit)
+                body["max_completion_tokens"] = limit;
         }
         return body;
     }
