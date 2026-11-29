@@ -11,12 +11,7 @@
   <data name="RecordShortcut" xml:space="preserve"><value>Record a dictation shortcut</value></data>
   <data name="ResultCopied" xml:space="preserve"><value>Dictation result copied</value></data>
   <data name="ClipboardBusy" xml:space="preserve"><value>The clipboard is busy. Try again.</value></data>
-  <data name="HoldShortcut" xml:space="preserve"><value>Hold {0} to speak. Release to transcribe.</value></data>
-  <data name="HybridShortcut" xml:space="preserve"><value>{0} · Tap to toggle recording, hold to speak</value></data>
-  <data name="ToggleShortcut" xml:space="preserve"><value>Press {0} to start. Press again to finish.</value></data>
-  <data name="FinishRecording" xml:space="preserve"><value>Stop recording</value></data>
-  <data name="TryRecording" xml:space="preserve"><value>Try recording</value></data>
-  <data name="EmptyDictation" xml:space="preserve"><value>View and copy your result here after dictating</value></data>
+  <data name="EmptyDictation" xml:space="preserve"><value>Dictation details appear here when a session finishes</value></data>
   <data name="DurationSeconds" xml:space="preserve"><value>{0} s</value></data>
   <data name="DurationMinutes" xml:space="preserve"><value>{0} min</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} h {1} min</value></data>
@@ -26,26 +21,27 @@
   <data name="ModelInstalling" xml:space="preserve"><value>Wait for the speech model to finish installing</value></data>
   <data name="InstallModel" xml:space="preserve"><value>Install a speech model in Settings</value></data>
   <data name="InstallModelBeforeRecording" xml:space="preserve"><value>Install the selected speech model in Settings before recording</value></data>
-  <data name="Recording" xml:space="preserve"><value>Recording</value></data>
+  <data name="Recording" xml:space="preserve"><value>Recording…</value></data>
   <data name="RecordingRole" xml:space="preserve"><value>Recording · {0}</value></data>
   <data name="RecordingNotStarted" xml:space="preserve"><value>Recording could not start</value></data>
   <data name="MicrophoneUnavailable" xml:space="preserve"><value>Could not start recording. Check the default microphone and recording permissions. {0}</value></data>
   <data name="DictationEnded" xml:space="preserve"><value>Dictation ended</value></data>
-  <data name="Cancelling" xml:space="preserve"><value>Cancelling</value></data>
-  <data name="Transcribing" xml:space="preserve"><value>Transcribing</value></data>
+  <data name="Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
+  <data name="Transcribing" xml:space="preserve"><value>Transcribing…</value></data>
   <data name="NoSpeech" xml:space="preserve"><value>No speech detected</value></data>
   <data name="ProcessingRole" xml:space="preserve"><value>Processing · {0}</value></data>
+  <data name="Polishing" xml:space="preserve"><value>Polishing…</value></data>
   <data name="RoleFailed" xml:space="preserve"><value>Role processing failed</value></data>
   <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0} The original text is available to copy.</value></data>
   <data name="Delivering" xml:space="preserve"><value>Inserting text</value></data>
   <data name="DeliveryFailed" xml:space="preserve"><value>Could not insert the text. You can copy the result from Dictation. {0}</value></data>
-  <data name="PreviewComplete" xml:space="preserve"><value>Test recording complete</value></data>
-  <data name="ResultDelivered" xml:space="preserve"><value>Text inserted</value></data>
-  <data name="ResultKept" xml:space="preserve"><value>Result kept</value></data>
+  <data name="PreviewComplete" xml:space="preserve"><value>Done</value></data>
+  <data name="ResultDelivered" xml:space="preserve"><value>Sent</value></data>
+  <data name="ResultInputFailed" xml:space="preserve"><value>Text insertion failed</value></data>
   <data name="RoleFallback" xml:space="preserve"><value>{0} The original text was used. {1}</value></data>
   <data name="ResultNotDelivered" xml:space="preserve"><value>Could not insert the text. Copy the result from Dictation.</value></data>
   <data name="StatisticsSaveFailed" xml:space="preserve"><value>The result is available to copy. Could not save statistics. {0}</value></data>
-  <data name="RecordingCancelled" xml:space="preserve"><value>Recording cancelled</value></data>
+  <data name="RecordingCancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="EngineUnavailable" xml:space="preserve"><value>Speech engine unavailable</value></data>
   <data name="ExtractSpeechRuntime" xml:space="preserve"><value>Extract the full release archive and check that Resources/SpeechRuntime contains the speech runtime</value></data>
   <data name="DictationFailed" xml:space="preserve"><value>Dictation failed</value></data>
@@ -62,9 +58,12 @@
   <data name="Completed" xml:space="preserve"><value>Completed</value></data>
   <data name="NoSpeechToTranscribe" xml:space="preserve"><value>No speech to transcribe</value></data>
   <data name="TranscriptionCompleteNoSpeech" xml:space="preserve"><value>Transcription complete. No speech detected.</value></data>
+  <data name="SubtitleVocabularyRemovedAll" xml:space="preserve"><value>Vocabulary rules removed all subtitle text</value></data>
   <data name="TranscriptionCompleteSingleCue" xml:space="preserve"><value>Transcription complete · 1 cue</value></data>
   <data name="TranscriptionCompleteCues" xml:space="preserve"><value>Transcription complete · {0} cues</value></data>
   <data name="TranscriptionCancelled" xml:space="preserve"><value>Transcription cancelled</value></data>
+  <data name="SubtitlePolishCancelled" xml:space="preserve"><value>Polishing cancelled. Original subtitles kept</value></data>
+  <data name="SubtitlePolishFailed" xml:space="preserve"><value>Original subtitles kept. {0}</value></data>
   <data name="CancellingTranscription" xml:space="preserve"><value>Cancelling transcription</value></data>
   <data name="ChooseDifferentDestination" xml:space="preserve"><value>Choose another location to avoid overwriting the source file</value></data>
   <data name="SubtitlesExported" xml:space="preserve"><value>Exported {0}</value></data>
@@ -85,30 +84,43 @@
   <data name="TrayOpen" xml:space="preserve"><value>Open OpenTypeless</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>Cancel dictation</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
-  <data name="InvalidShortcutKey" xml:space="preserve"><value>This combination contains an invalid key</value></data>
-  <data name="ShortcutEscapeReserved" xml:space="preserve"><value>Choose a valid combination. Esc cancels dictation.</value></data>
   <data name="ShortcutOverlaps" xml:space="preserve"><value>This combination overlaps an existing shortcut</value></data>
   <data name="OverlayTitle" xml:space="preserve"><value>OpenTypeless dictation status</value></data>
   <data name="MicrophoneDisconnected" xml:space="preserve"><value>The recording device is disconnected</value></data>
   <data name="ClipboardCleanupFailed" xml:space="preserve"><value>Text pasted. The clipboard could not be updated</value></data>
-  <data name="ClipboardPasteUnavailable" xml:space="preserve"><value>Clipboard paste failed. Check the clipboard and copy the result here</value></data>
+  <data name="ClipboardPasteUnavailable" xml:space="preserve"><value>Clipboard paste failed. The result is available in dictation details.</value></data>
+  <data name="DictationSelectionUnavailable" xml:space="preserve"><value>Could not safely read the editor selection. The result is available in dictation details.</value></data>
   <data name="KeystrokesMultilineUnavailable" xml:space="preserve"><value>This editor needs clipboard paste for multiline text</value></data>
   <data name="ModifiersHeld" xml:space="preserve"><value>Release the shortcut keys before inserting text</value></data>
   <data name="TrayCopyLatest" xml:space="preserve"><value>Copy latest dictation</value></data>
   <data name="TrayPauseShortcuts" xml:space="preserve"><value>Pause dictation shortcuts</value></data>
   <data name="TrayResumeShortcuts" xml:space="preserve"><value>Resume dictation shortcuts</value></data>
-  <data name="TraySpeech" xml:space="preserve"><value>Local speech recognition</value></data>
+  <data name="TraySpeech" xml:space="preserve"><value>Speech recognition</value></data>
   <data name="TraySettings" xml:space="preserve"><value>Settings</value></data>
   <data name="ShortcutsPaused" xml:space="preserve"><value>Dictation shortcuts paused</value></data>
   <data name="PlainText" xml:space="preserve"><value>Plain text</value></data>
   <data name="SubtitleQueued" xml:space="preserve"><value>Waiting</value></data>
   <data name="SubtitleWorking" xml:space="preserve"><value>Transcribing</value></data>
   <data name="SubtitleFailed" xml:space="preserve"><value>Failed</value></data>
-  <data name="SubtitleQueueSummary" xml:space="preserve"><value>{0} · {1} of {2} files completed</value></data>
-  <data name="SubtitleBatchProgress" xml:space="preserve"><value>{0}/{1} · {2} · {3}</value></data>
-  <data name="SubtitleBatchExported" xml:space="preserve"><value>Saved SRT and TXT for {0} of {1} files to {2}</value></data>
+  <data name="SubtitleReady" xml:space="preserve"><value>Ready to transcribe</value></data>
+  <data name="SubtitleBatchPosition" xml:space="preserve"><value>File {0} of {1}</value></data>
+  <data name="SubtitleQueueCount" xml:space="preserve"><value>{0} of {1} completed</value></data>
+  <data name="SubtitleRetry" xml:space="preserve"><value>Retry selected file</value></data>
+  <data name="SubtitleBatchExported" xml:space="preserve"><value>Exported results for {0} of {1} files to {2}</value></data>
+  <data name="SubtitleSidecarsExported" xml:space="preserve"><value>Exported results beside {0} of {1} source files</value></data>
+  <data name="DropMediaOnly" xml:space="preserve"><value>Drop supported audio or video files</value></data>
+  <data name="SavedTranscriptFiles" xml:space="preserve"><value>Saved transcripts (SRT, TXT, JSON)</value></data>
+  <data name="TokenTimeline" xml:space="preserve"><value>Token timeline</value></data>
+  <data name="TranscriptRealigned" xml:space="preserve"><value>Realigned edited text</value></data>
+  <data name="SavedTranscriptOpened" xml:space="preserve"><value>Opened saved transcript</value></data>
+  <data name="OpenTranscriptFailed" xml:space="preserve"><value>Could not open the transcript. {0}</value></data>
+  <data name="SomeTranscriptsNoTimeline" xml:space="preserve"><value>Exported SRT and TXT for transcripts without a token timeline</value></data>
   <data name="PreparingRecognition" xml:space="preserve"><value>Loading recognition model</value></data>
   <data name="DictationTargetNotEditable" xml:space="preserve"><value>The original focus cannot accept text. Copy the result from the dashboard.</value></data>
+  <data name="DictationTargetUnavailable" xml:space="preserve"><value>Could not verify the original text field. Copy the result from Dictation.</value></data>
+  <data name="DictationFocusChanged" xml:space="preserve"><value>The original focus or selection changed. Copy the result from Dictation.</value></data>
+  <data name="DictationDeliveryUnconfirmed" xml:space="preserve"><value>Check the original app for partial input before copying the complete result.</value></data>
+  <data name="DictationInputRejected" xml:space="preserve"><value>Windows did not accept the text input. Copy the result from Dictation.</value></data>
   <data name="PreviousCuesKept" xml:space="preserve"><value>{0} The previous result is still available.</value></data>
   <data name="PreparingFirstCue" xml:space="preserve"><value>Preparing the model and first audio segment</value></data>
 </root>

@@ -1,12 +1,15 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using OpenTypeless.Core;
+using OpenTypeless.Desktop;
 using OpenTypeless.Speech;
 
 namespace OpenTypeless;
 
 public sealed partial class MainWindow
 {
+    private int _recordingDeviceRefreshVersion;
+
     private void SetupInputSettings()
     {
         AddInputOption(_settingsView.TextDeliveryChoice, TextDeliveryMode.Automatic, "DeliveryAutomatic");
@@ -20,12 +23,9 @@ public sealed partial class MainWindow
             if (_settingsView.RecordingDeviceChoice.SelectedItem is ComboBoxItem { IsEnabled: true } item)
                 ChangeSetting(Settings with { RecordingDeviceId = item.Tag as string });
         };
-        _settingsView.RefreshRecordingDevices.Click += (_, _) =>
-        {
-            _refreshingSettings = true;
-            try { RefreshRecordingDevices(); }
-            finally { _refreshingSettings = false; }
-        };
+        _settingsView.Loaded += async (_, _) => await RefreshRecordingDevicesAsync();
+        _settingsView.MuteMediaDuringDictationChoice.Toggled += (_, _) =>
+            ChangeSetting(Settings with { MuteMediaDuringDictation = _settingsView.MuteMediaDuringDictationChoice.IsOn });
         _settingsView.TextDeliveryChoice.SelectionChanged += (_, _) =>
         {
             if (_settingsView.TextDeliveryChoice.SelectedItem is ComboBoxItem { Tag: TextDeliveryMode mode })
@@ -47,15 +47,10 @@ public sealed partial class MainWindow
 
     private void RefreshInputSettings()
     {
-        if (_settingsView.RecordingDeviceChoice.Items.Count == 0)
-            RefreshRecordingDevices();
-        else
-            SelectRecordingDevice();
-
+        SelectRecordingDevice();
+        _settingsView.MuteMediaDuringDictationChoice.IsOn = Settings.MuteMediaDuringDictation;
         SelectInputOption(_settingsView.TextDeliveryChoice, Settings.TextDeliveryMode);
         SelectInputOption(_settingsView.ClipboardAfterPasteChoice, Settings.ClipboardAfterPaste);
-        _settingsView.ClipboardOptions.Visibility = Settings.TextDeliveryMode == TextDeliveryMode.Keystrokes
-            ? Visibility.Collapsed : Visibility.Visible;
         _settingsView.TextDeliveryHelp.Text = SettingsText(Settings.TextDeliveryMode switch
         {
             TextDeliveryMode.Keystrokes => "DeliveryKeystrokesHelp",
@@ -64,36 +59,47 @@ public sealed partial class MainWindow
         });
     }
 
-    private void RefreshRecordingDevices()
+    private async Task RefreshRecordingDevicesAsync()
     {
-        var choice = _settingsView.RecordingDeviceChoice;
-        choice.Items.Clear();
-        choice.Items.Add(new ComboBoxItem { Content = SettingsText("RecordingDeviceDefault") });
-        var status = _settingsView.RecordingDeviceStatus;
-        status.Visibility = Visibility.Collapsed;
-        var listedDevices = true;
+        var version = ++_recordingDeviceRefreshVersion;
+        IReadOnlyList<RecordingDevice> devices = [];
+        string? error = null;
         try
         {
-            foreach (var device in MicrophoneRecorder.GetDevices())
-                AddOption(choice, device.Id, device.Name);
+            devices = await Task.Run(MicrophoneRecorder.GetDevices);
         }
         catch (Exception exception)
         {
-            listedDevices = false;
-            status.Text = SettingsText("RecordingDevicesUnavailable", exception.Message);
-            status.Visibility = Visibility.Visible;
+            DiagnosticLog.Failure("settings.recording-devices", exception);
+            error = SettingsText("RecordingDevicesUnavailable", exception.Message);
         }
-        if (Settings.RecordingDeviceId is { } id &&
-            !choice.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, id)))
+        if (_quitting || CurrentDestination != Destination.Settings || version != _recordingDeviceRefreshVersion) return;
+
+        var refreshingSettings = _refreshingSettings;
+        _refreshingSettings = true;
+        try
         {
-            choice.Items.Add(new ComboBoxItem
+            var choice = _settingsView.RecordingDeviceChoice;
+            choice.Items.Clear();
+            choice.Items.Add(new ComboBoxItem { Content = SettingsText("RecordingDeviceDefault") });
+            foreach (var device in devices)
+                AddOption(choice, device.Id, device.Name);
+            if (Settings.RecordingDeviceId is { } id && !devices.Any(device => device.Id == id))
             {
-                Content = SettingsText(listedDevices ? "RecordingDeviceDisconnected" : "RecordingDeviceUnavailable"),
-                Tag = id,
-                IsEnabled = false
-            });
+                choice.Items.Add(new ComboBoxItem
+                {
+                    Content = SettingsText(error is null ? "RecordingDeviceDisconnected" : "RecordingDeviceUnavailable"),
+                    Tag = id,
+                    IsEnabled = false
+                });
+            }
+            SelectRecordingDevice();
+
+            var status = _settingsView.RecordingDeviceStatus;
+            status.Text = error ?? string.Empty;
+            status.Visibility = error is null ? Visibility.Collapsed : Visibility.Visible;
         }
-        SelectRecordingDevice();
+        finally { _refreshingSettings = refreshingSettings; }
     }
 
     private void SelectRecordingDevice()

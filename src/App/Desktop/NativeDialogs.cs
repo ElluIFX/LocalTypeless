@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using OpenTypeless.Core;
+using OpenTypeless.Speech;
 
 namespace OpenTypeless.Desktop;
 
@@ -12,6 +13,11 @@ public static class NativeDialogs
     private const uint FileMustExist = 0x00001000;
     private const uint OverwritePrompt = 0x00000002;
     private const int UserCancelled = unchecked((int)0x800704C7);
+    private const string MediaPattern = "*.aac;*.aif;*.aiff;*.amr;*.avi;*.flac;*.flv;*.m4a;*.m4v;*.mka;*.mkv;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.ogg;*.opus;*.ts;*.wav;*.webm;*.wma;*.wmv";
+    private static readonly HashSet<string> MediaExtensions = MediaPattern.Split(';')
+        .Select(pattern => pattern[1..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsMediaPath(string path) => Path.IsPathFullyQualified(path) && MediaExtensions.Contains(Path.GetExtension(path));
 
     public static IReadOnlyList<string> OpenMedia(nint owner)
     {
@@ -20,7 +26,7 @@ public static class NativeDialogs
         {
             FileFilter[] filters =
             [
-                new(L10n.Get("Desktop.AudioAndVideo"), "*.aac;*.aif;*.aiff;*.amr;*.avi;*.flac;*.m4a;*.m4v;*.mka;*.mkv;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.ogg;*.opus;*.ts;*.wav;*.webm;*.wma;*.wmv"),
+                new(L10n.Get("Desktop.AudioAndVideo"), MediaPattern),
                 new(L10n.Get("Desktop.AllFiles"), "*.*")
             ];
             if (!Show(dialog, owner, filters, FileMustExist | AllowMultiSelect)) return [];
@@ -38,10 +44,21 @@ public static class NativeDialogs
         finally { Marshal.ReleaseComObject(dialog); }
     }
 
-    public static string? SaveSubtitles(nint owner, string suggestedName, bool plainText = false) => ShowSingle(
-        (IFileDialog)new FileSaveDialog(), owner,
-        plainText ? [new(L10n.Get("Desktop.PlainText"), "*.txt")] : [new(L10n.Get("Desktop.SubRipSubtitles"), "*.srt")],
-        OverwritePrompt, suggestedName, plainText ? "txt" : "srt");
+    public static string? OpenSavedTranscript(nint owner) => ShowSingle((IFileDialog)new FileOpenDialog(), owner,
+        [new(L10n.Get("Desktop.SavedTranscriptFiles"), "*.srt;*.txt;*.json")], FileMustExist);
+
+    public static string? SaveSubtitles(nint owner, string suggestedName, SubtitleFormat format)
+    {
+        var extension = SubtitleFile.Extension(format);
+        var filter = L10n.Get(format switch
+        {
+            SubtitleFormat.Timeline => "Desktop.TokenTimeline",
+            SubtitleFormat.Text or SubtitleFormat.MergedText => "Desktop.PlainText",
+            _ => "Desktop.SubRipSubtitles"
+        });
+        return ShowSingle((IFileDialog)new FileSaveDialog(), owner, [new(filter, "*" + extension)],
+            OverwritePrompt, suggestedName, extension[1..]);
+    }
 
     public static string? OpenFolder(nint owner) =>
         ShowSingle((IFileDialog)new FileOpenDialog(), owner, [], 0x00000020);

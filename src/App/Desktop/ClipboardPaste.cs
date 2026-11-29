@@ -1,6 +1,9 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
+using System.Text.Json;
 using OpenTypeless.Core;
 
 namespace OpenTypeless.Desktop;
@@ -10,6 +13,7 @@ internal static class ClipboardPaste
     private const uint UnicodeText = 13;
     private const int MaximumSnapshotBytes = 32 * 1024 * 1024;
     private const int MaximumFormats = 64;
+    private const int MaximumEditorClipboardBytes = 1024 * 1024;
     private const TYMED SnapshotMedia = TYMED.TYMED_HGLOBAL | TYMED.TYMED_ISTREAM;
     private static int _snapshotRunning;
 
@@ -21,8 +25,6 @@ internal static class ClipboardPaste
         var sequence = DesktopClipboard.Sequence;
         var snapshot = afterPaste == ClipboardAfterPaste.Restore ? await CaptureAsync(sequence, cancellationToken) : [];
         if (snapshot is null) return TextDeliveryResult.ClipboardUnavailable;
-        var validation = await validateTarget(cancellationToken);
-        if (validation != TextDeliveryResult.Delivered) return validation;
 
         var temporary = new Dictionary<uint, byte[]>
         {
@@ -43,19 +45,23 @@ internal static class ClipboardPaste
         if (owner == 0) return TextDeliveryResult.Rejected;
         try
         {
+            // Check the original editable element after preparing the clipboard data, just
+            // before publication and the paste keystroke. Hosted editors can share a HWND.
+            var validation = await validateTarget(cancellationToken);
+            if (validation != TextDeliveryResult.Delivered) return validation;
             if (!Publish(owner, sequence, pending, original)) return TextDeliveryResult.ClipboardUnavailable;
             var publishedSequence = DesktopClipboard.Sequence;
-            if (GetClipboardOwner() != owner) return TextDeliveryResult.Rejected;
+            if (GetClipboardOwner() != owner) return TextDeliveryResult.ClipboardUnavailable;
             var result = TextDeliveryResult.Rejected;
             bool? cleaned = null;
             try
             {
                 result = await sendPaste(cancellationToken);
-                if (result == TextDeliveryResult.Delivered && afterPaste != ClipboardAfterPaste.Keep) await Task.Delay(400);
+                if (MayHavePasted(result) && afterPaste != ClipboardAfterPaste.Keep) await Task.Delay(400);
             }
             finally
             {
-                if (result == TextDeliveryResult.Delivered && afterPaste == ClipboardAfterPaste.Keep)
+                if (MayHavePasted(result) && afterPaste == ClipboardAfterPaste.Keep)
                 {
                     cleaned = true;
                 }
@@ -73,6 +79,136 @@ internal static class ClipboardPaste
         }
         finally { DestroyWindow(owner); }
     }
+
+    internal static async Task<SelectionRead?> ReadEditorSelectionAsync(uint windowProcess, uint editorProcess,
+        bool requireMonacoMetadata, NativeHotkeys hotkeys,
+        Func<CancellationToken, Task<TextDeliveryResult>> validateTarget, Func<bool> sendCopy,
+        CancellationToken cancellationToken)
+    {
+        if (SynchronizationContext.Current is null) return new(SelectionReadStatus.ClipboardUnavailable);
+        var sequence = DesktopClipboard.Sequence;
+        var snapshot = await CaptureAsync(sequence, cancellationToken);
+        if (snapshot is null) return new(SelectionReadStatus.ClipboardUnavailable);
+        using var original = ClipboardStorage.Allocate(snapshot);
+        if (original is null) return new(SelectionReadStatus.ClipboardUnavailable);
+
+        var validation = await validateTarget(cancellationToken);
+        if (validation == TextDeliveryResult.FocusChanged) return new(SelectionReadStatus.FocusChanged);
+        if (validation == TextDeliveryResult.AccessibilityFocusChanged) return new(SelectionReadStatus.AccessibilityFocusChanged);
+        if (validation == TextDeliveryResult.TargetNotEditable) return new(SelectionReadStatus.Protected);
+        if (validation != TextDeliveryResult.Delivered) return new(SelectionReadStatus.ClipboardUnavailable);
+        var owner = CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0, -3, 0, 0, 0);
+        if (owner == 0) return new(SelectionReadStatus.ClipboardUnavailable);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var inputRevision = hotkeys.EditorInputRevision;
+            if (DesktopClipboard.Sequence != sequence || !sendCopy())
+                return new(SelectionReadStatus.ClipboardUnavailable);
+
+            // Give the editor time to publish the copy, and finish restoration even if dictation is cancelled.
+            var started = Stopwatch.GetTimestamp();
+            while (Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(500))
+            {
+                if (DesktopClipboard.Sequence != sequence && OpenClipboard(owner))
+                {
+                    try
+                    {
+                        if (GetWindowThreadProcessId(GetClipboardOwner(), out var process) == 0 ||
+                            (process != windowProcess && process != editorProcess))
+                            return new(SelectionReadStatus.ClipboardUnavailable);
+                        var selection = ReadSelectionClipboard(requireMonacoMetadata);
+                        if (hotkeys.EditorInputRevision != inputRevision) return new(SelectionReadStatus.InputChanged);
+                        if (!EmptyClipboard() || !original.WriteAll()) return new(SelectionReadStatus.ClipboardUnavailable);
+                        return selection with { ClipboardInputRevision = inputRevision };
+                    }
+                    finally { CloseClipboard(); }
+                }
+                await Task.Delay(15);
+            }
+            if (hotkeys.EditorInputRevision != inputRevision) return new(SelectionReadStatus.InputChanged);
+            return DesktopClipboard.Sequence == sequence ? null : new(SelectionReadStatus.ClipboardUnavailable);
+        }
+        finally { DestroyWindow(owner); }
+    }
+
+    private static SelectionRead ReadSelectionClipboard(bool requireMonacoMetadata)
+    {
+        var customFormat = RegisterClipboardFormat("Chromium Web Custom MIME Data Format");
+        var custom = ReadGlobalBytes(GetClipboardData(customFormat), MaximumEditorClipboardBytes);
+        var metadata = custom is null ? null : ReadMonacoMetadata(custom);
+        if (metadata is null) return requireMonacoMetadata ? new(SelectionReadStatus.ClipboardUnavailable) : ReadUnicodeSelection(false);
+
+        try
+        {
+            using var document = JsonDocument.Parse(metadata);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+                !version.TryGetInt32(out var number) || number != 1 ||
+                !root.TryGetProperty("isFromEmptySelection", out var empty) ||
+                empty.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return new(SelectionReadStatus.ClipboardUnavailable);
+            if (empty.ValueKind == JsonValueKind.True) return new(SelectionReadStatus.Empty);
+
+            var multiple = root.TryGetProperty("isBlock", out var block) && block.ValueKind == JsonValueKind.True ||
+                root.TryGetProperty("multicursorText", out var ranges) && ranges.ValueKind == JsonValueKind.Array && ranges.GetArrayLength() > 1;
+            return ReadUnicodeSelection(multiple);
+        }
+        catch (JsonException) { return new(SelectionReadStatus.ClipboardUnavailable); }
+    }
+
+    private static SelectionRead ReadUnicodeSelection(bool multipleRanges)
+    {
+        var handle = GetClipboardData(UnicodeText);
+        if (handle == 0) return new(SelectionReadStatus.ClipboardUnavailable);
+        if (GlobalSize(handle) > MaximumEditorClipboardBytes) return new(SelectionReadStatus.TooLarge);
+        var bytes = ReadGlobalBytes(handle, MaximumEditorClipboardBytes);
+        if (bytes is null) return new(SelectionReadStatus.ClipboardUnavailable);
+        var text = MemoryMarshal.Cast<byte, char>(bytes);
+        var end = text.IndexOf('\0');
+        if (end < 0) return new(SelectionReadStatus.ClipboardUnavailable);
+        if (end > SelectionAutomation.SelectionLimit) return new(SelectionReadStatus.TooLarge);
+        if (end == 0) return new(SelectionReadStatus.Empty);
+        return new(multipleRanges ? SelectionReadStatus.MultipleRanges : SelectionReadStatus.Selected, text[..end].ToString());
+    }
+
+    private static string? ReadMonacoMetadata(ReadOnlySpan<byte> bytes)
+    {
+        // Chromium stores the DataTransfer custom formats in a Pickle with UTF-16 strings.
+        if (bytes.Length < 2 * sizeof(int)) return null;
+        var size = BinaryPrimitives.ReadInt32LittleEndian(bytes);
+        if (size < sizeof(int) || size > bytes.Length - sizeof(int)) return null;
+        var payload = bytes.Slice(sizeof(int), size);
+        var count = BinaryPrimitives.ReadInt32LittleEndian(payload);
+        if (count is < 1 or > MaximumFormats) return null;
+        payload = payload[sizeof(int)..];
+        for (var index = 0; index < count; index++)
+        {
+            if (!ReadPickleString(ref payload, out var type) || !ReadPickleString(ref payload, out var value)) return null;
+            if (MemoryMarshal.Cast<byte, char>(type).SequenceEqual("vscode-editor-data"))
+                return Encoding.Unicode.GetString(value);
+        }
+        return null;
+    }
+
+    private static bool ReadPickleString(ref ReadOnlySpan<byte> payload, out ReadOnlySpan<byte> value)
+    {
+        value = default;
+        if (payload.Length < sizeof(int)) return false;
+        var length = BinaryPrimitives.ReadInt32LittleEndian(payload);
+        payload = payload[sizeof(int)..];
+        if (length < 0 || length > payload.Length / sizeof(char)) return false;
+        var bytes = length * sizeof(char);
+        var padded = (bytes + 3) & ~3;
+        if (padded > payload.Length) return false;
+        value = payload[..bytes];
+        payload = payload[padded..];
+        return true;
+    }
+
+    private static bool MayHavePasted(TextDeliveryResult result) =>
+        result is TextDeliveryResult.Delivered or TextDeliveryResult.DeliveryUnconfirmed;
 
     private static bool Publish(nint owner, uint expectedSequence, ClipboardStorage pending, ClipboardStorage original)
     {
@@ -202,20 +338,25 @@ internal static class ClipboardPaste
         source.GetData(ref format, out var medium);
         try
         {
-            if (medium.tymed != TYMED.TYMED_HGLOBAL) return null;
-            var length = GlobalSize(medium.unionmember);
-            if (length == 0 || length > (nuint)remaining) return null;
-            var address = GlobalLock(medium.unionmember);
-            if (address == 0) return null;
-            try
-            {
-                var bytes = new byte[(int)length];
-                Marshal.Copy(address, bytes, 0, bytes.Length);
-                return bytes;
-            }
-            finally { GlobalUnlock(medium.unionmember); }
+            return medium.tymed == TYMED.TYMED_HGLOBAL ? ReadGlobalBytes(medium.unionmember, remaining) : null;
         }
         finally { ReleaseStgMedium(ref medium); }
+    }
+
+    private static byte[]? ReadGlobalBytes(nint handle, int maximum)
+    {
+        if (handle == 0) return null;
+        var length = GlobalSize(handle);
+        if (length == 0 || length > (nuint)maximum) return null;
+        var address = GlobalLock(handle);
+        if (address == 0) return null;
+        try
+        {
+            var bytes = new byte[(int)length];
+            Marshal.Copy(address, bytes, 0, bytes.Length);
+            return bytes;
+        }
+        finally { GlobalUnlock(handle); }
     }
 
     private static bool HasEquivalentStream(IDataObject source, FORMATETC format, byte[] expected)
@@ -298,6 +439,8 @@ internal static class ClipboardPaste
     [DllImport("user32.dll")] private static extern bool CloseClipboard();
     [DllImport("user32.dll")] private static extern bool EmptyClipboard();
     [DllImport("user32.dll")] private static extern nint GetClipboardOwner();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
+    [DllImport("user32.dll")] private static extern nint GetClipboardData(uint format);
     [DllImport("user32.dll")] private static extern nint SetClipboardData(uint format, nint data);
     [DllImport("user32.dll")] private static extern uint EnumClipboardFormats(uint format);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterClipboardFormat(string name);

@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
     private readonly SettingsStore Store = new(DataDirectory);
     private readonly StatisticsStore _statistics = new(DataDirectory);
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(90) };
+    private readonly ProviderClient _provider;
     private readonly SpeechModelStore _models = new();
     private readonly ConfigurableSpeechRecognizer _recognizer;
     private readonly RolePipeline _roles;
@@ -33,7 +34,6 @@ public sealed partial class MainWindow : Window
     private int _nextRoleId = 100;
     private bool _capturingKey, _quitting, _allowClose, _shortcutsPaused;
     private ShortcutField? _captureField;
-    private string _page = "home";
     private AppSettings Settings { get; set; }
     private XamlRoot DialogRoot => Layout.XamlRoot;
     private DictationStatistics _totals;
@@ -53,11 +53,11 @@ public sealed partial class MainWindow : Window
                 Settings = Settings with { Speech = new LocalSpeechSettings() };
                 startupWarning = L10n.Get("Editor.RestoredModel");
             }
-            if (Settings.Shortcut.UsesPrimaryMouseButtons || Settings.Roles.Any(role => role.Shortcut?.UsesPrimaryMouseButtons == true))
+            if (Settings.DefaultShortcut?.UsesPrimaryMouseButtons == true || Settings.Roles.Any(role => role.Shortcut?.UsesPrimaryMouseButtons == true))
             {
                 Settings = Settings with
                 {
-                    Shortcut = Settings.Shortcut.UsesPrimaryMouseButtons ? new AppSettings().Shortcut : Settings.Shortcut,
+                    DefaultShortcut = Settings.DefaultShortcut?.UsesPrimaryMouseButtons == true ? null : Settings.DefaultShortcut,
                     Roles = Settings.Roles.Select(role => role.Shortcut?.UsesPrimaryMouseButtons == true
                         ? role with { Shortcut = null } : role).ToList()
                 };
@@ -68,11 +68,18 @@ public sealed partial class MainWindow : Window
         try { _totals = _statistics.Load(); }
         catch (Exception ex) { _totals = new(0, 0, TimeSpan.Zero); startupWarning = L10n.Get("Editor.StatisticsLoad", ex.Message); }
         _recognizer = new(_models, () => Settings.Speech);
-        _roles = new(_http, Store.Credentials);
+        _provider = new(_http, RecordProviderUsage);
+        _roles = new(_provider, Store.Credentials);
         _hotkeys = new(_hwnd);
         _tray = new(_hwnd, DispatcherQueue);
         _overlay = new(DispatcherQueue);
         _meterTimer = DispatcherQueue.CreateTimer();
+        _speechReleaseTimer = DispatcherQueue.CreateTimer();
+        _speechReleaseTimer.IsRepeating = false;
+        _speechReleaseTimer.Tick += (_, _) => ScheduleSpeechRelease();
+        _modelProgressTimer = DispatcherQueue.CreateTimer();
+        _modelProgressTimer.Interval = TimeSpan.FromMilliseconds(180);
+        _modelProgressTimer.Tick += (_, _) => RefreshModelTransferProgress();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
         Layout.ActualThemeChanged += (_, _) =>
@@ -83,19 +90,27 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         var scale = GetDpiForWindow(_hwnd) / 96.0;
-        var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        AppWindow.Resize(new SizeInt32(Math.Min((int)(1100 * scale), work.Width),
-            Math.Min((int)(810 * scale), work.Height)));
+        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        var work = display.WorkArea;
+        var width = Math.Min((int)(1100 * scale), work.Width);
+        var height = Math.Min((int)(810 * scale), work.Height);
+        AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2,
+            work.Y + (work.Height - height) / 2, width, height), display);
         _hotkeys.Edge += OnHotkey;
+        _hotkeys.HoldPreparing += () =>
+        {
+            if (!_quitting && !_capturingKey && !_retrying && _active is null)
+                _overlay.PrepareRecordingFrame(L10n.Get("Desktop.Recording"));
+        };
         _hotkeys.InputReset += () =>
         {
-            if (_listening && _active is { Preview: false }) CancelSession();
+            if (_listening) CancelSession();
         };
         _hotkeys.AvailabilityChanged += available => Inform(
             available ? L10n.Get("Editor.ShortcutsRecovered") : L10n.Get("Editor.ShortcutsUnavailable"),
             available ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
-        _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureMouseEdge(key, down);
-        _hotkeys.CaptureKeyboardEdge += (key, down) => _captureField?.CaptureKeyboardEdge(key, down);
+        _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureEdge(key, down);
+        _hotkeys.CaptureKeyboardEdge += (key, down) => _captureField?.CaptureEdge(key, down);
         _tray.Invoked += command => DispatcherQueue.TryEnqueue(() => ExecuteTrayCommand(command));
         ShortcutField.CaptureChanged += CaptureChanged;
         AppWindow.Closing += (_, e) =>
@@ -109,7 +124,8 @@ public sealed partial class MainWindow : Window
         SetupFiles();
         SetupSettings();
         StartupShortcuts();
-        Nav.SelectedItem = Nav.MenuItems[0];
+        RegisterDestinations();
+        ShowDestination(Destination.Dictation);
         if (startupWarning is not null) Inform(startupWarning, InfoBarSeverity.Warning);
         _ = PrepareSpeechAtStartupAsync();
     }
@@ -123,14 +139,6 @@ public sealed partial class MainWindow : Window
         SetForegroundWindow(_hwnd);
     }
 
-    private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.SelectedItemContainer?.Tag is not string tag || Surface is null) return;
-        _page = tag;
-        PageTitle.Text = args.SelectedItemContainer.Content?.ToString();
-        RefreshPage();
-    }
-
     private void NavigationModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
     {
         if (PageTitle is not null)
@@ -138,28 +146,10 @@ public sealed partial class MainWindow : Window
                 ? new Thickness(32, 0, 0, 0) : new Thickness();
     }
 
-    private void RefreshPage()
-    {
-        Surface.Content = _page switch
-        {
-            "roles" => BuildRoles(),
-            "providers" => BuildProviders(),
-            "words" => BuildWords(),
-            "files" => _files,
-            "settings" => _settingsView,
-            "speech" => _speechView,
-            "about" => BuildAbout(),
-            _ => _home
-        };
-        RefreshHome();
-        if (_page is "settings" or "speech") RefreshSettings();
-    }
-
     private void Inform(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
     {
-        Notice.Message = message;
-        Notice.Severity = severity;
-        Notice.IsOpen = true;
+        PageStatus.Text = message;
+        PageStatus.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async Task<bool> ConfirmAsync(string title, string message, string verb)
@@ -172,7 +162,7 @@ public sealed partial class MainWindow : Window
     private IEnumerable<(int Id, Hotkey Key, Guid? Role)> Bindings(AppSettings settings)
     {
         if (_shortcutsPaused) yield break;
-        yield return (MainKey, settings.Shortcut, null);
+        if (settings.DefaultShortcut is { } shortcut) yield return (MainKey, shortcut, null);
         foreach (var role in settings.Roles.Where(r => r.Kind == RoleKind.Custom && r.Enabled && r.Shortcut is not null))
         {
             if (!_roleIds.TryGetValue(role.Id, out var id)) _roleIds[role.Id] = id = _nextRoleId++;
@@ -182,6 +172,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplyBindings(AppSettings settings, bool continueOnError = false)
     {
+        _hotkeys.HoldThresholdMilliseconds = settings.HoldThresholdMilliseconds;
         var bindings = Bindings(settings).ToArray();
         foreach (var id in _registered.Keys.Where(id => !bindings.Any(b => b.Id == id && b.Key == _registered[id].Key)).ToArray())
         {
@@ -208,6 +199,7 @@ public sealed partial class MainWindow : Window
     private void SaveSettings(AppSettings next)
     {
         SettingsStore.Validate(next);
+        var historyChanged = Settings.DictationHistoryRetention != next.DictationHistoryRetention;
         try
         {
             ApplyBindings(next);
@@ -220,6 +212,7 @@ public sealed partial class MainWindow : Window
             throw;
         }
         ApplyTheme();
+        if (historyChanged) ApplyHistoryRetention();
         RefreshHome();
         RefreshSubtitleActions();
     }
@@ -239,13 +232,13 @@ public sealed partial class MainWindow : Window
         if (!_registered.TryGetValue(id, out var binding)) return;
         if (_active is not null)
         {
-            if (!_listening || _active.Preview || id != _active.BindingId) return;
+            if (!_listening || id != _active.BindingId) return;
             if (_active.Gesture.ShouldFinish(down, Stopwatch.GetElapsedTime(_active.StartStamp, timestamp)))
                 _ = FinishRecordingAsync();
             return;
         }
         if (Layout.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count > 0) return;
-        if (down) BeginRecording(binding.Role, preview: false, id, binding.Key.Mode, timestamp);
+        if (down) BeginRecording(binding.Role, id, binding.Key.Mode, timestamp);
     }
 
     private void ExecuteTrayCommand(TrayCommand command)
@@ -257,10 +250,10 @@ public sealed partial class MainWindow : Window
             case TrayCommand.Speech:
             case TrayCommand.Settings:
                 Reveal();
-                Nav.SelectedItem = command == TrayCommand.Speech ? SpeechEntry : SettingsEntry;
+                ShowDestination(command == TrayCommand.Speech ? Destination.Speech : Destination.Settings);
                 break;
             case TrayCommand.CopyLatest:
-                if (_active is null) CopyLatestDictation(fromTray: true);
+                if (_active is null) CopyLatestDictation();
                 break;
             case TrayCommand.Cancel: CancelSession(); break;
             case TrayCommand.ToggleShortcuts:
@@ -277,14 +270,17 @@ public sealed partial class MainWindow : Window
     {
         if (_quitting) return;
         _quitting = true;
+        ResetSpeechIdleTime();
         _closing.Cancel();
+        _historyMaintenance?.Stop();
         CancelSession();
         _fileCancel?.Cancel();
-        _modelOperation?.Cancel();
+        _modelProgressTimer.Stop();
+        foreach (var transfer in _modelTransfers.Values.ToArray()) transfer.Cancellation.Cancel();
         try
         {
-            while (_active is not null || _fileCancel is not null || _modelOperation is not null ||
-                _retrying || _savingSubtitles || _loginStartupBusy)
+            while (_active is not null || _fileCancel is not null || _modelTransfers.Count > 0 ||
+                _retrying || _savingSubtitles || _loginStartupBusy || !_historyPolicyUpdate.IsCompleted)
                 await Task.Delay(50);
             ShortcutField.CaptureChanged -= CaptureChanged;
             _hotkeys.Dispose();

@@ -10,11 +10,82 @@ public sealed class SettingsStore(string directory)
 {
     private readonly string _path = Path.Combine(directory, "settings.json");
 
-    public ICredentialStore Credentials { get; } = new DpapiCredentialStore(Path.Combine(directory, "credentials"));
+    public DpapiCredentialStore Credentials { get; } = new(Path.Combine(directory, "credentials"));
 
-    public AppSettings Load() => JsonFile.Read<AppSettings>(_path) is { } settings
-        ? BuiltInRoles.UpgradePrompts(settings)
-        : new AppSettings();
+    public AppSettings Load()
+    {
+        using var document = JsonFile.Read<JsonDocument>(_path);
+        if (document is null || JsonFile.Deserialize<AppSettings>(document.RootElement) is not { } settings)
+            return new AppSettings();
+        settings = MigrateRoleModels(settings, document.RootElement);
+        if (settings.Speech is { } speech)
+        {
+            if (document.RootElement.TryGetProperty(nameof(AppSettings.Speech), out var savedSpeech) &&
+                savedSpeech.ValueKind == JsonValueKind.Object &&
+                !savedSpeech.TryGetProperty(nameof(LocalSpeechSettings.ReleasePolicy), out _) &&
+                savedSpeech.TryGetProperty("ReleaseAfterUse", out var releaseAfterUse) && releaseAfterUse.ValueKind == JsonValueKind.True)
+                settings = settings with { Speech = speech with { ReleasePolicy = ModelReleasePolicy.Immediately } };
+            else if (!Enum.IsDefined(speech.ReleasePolicy))
+                settings = settings with { Speech = speech with { ReleasePolicy = ModelReleasePolicy.Never } };
+        }
+        if (document.RootElement.TryGetProperty("PolishEnabled", out var polish) && polish.ValueKind == JsonValueKind.False)
+        {
+            settings = settings with
+            {
+                Roles = settings.Roles.Select(role => role.Kind == RoleKind.Polish ? role with { Enabled = false } : role).ToList()
+            };
+        }
+        return BuiltInRoles.UpgradeRoles(settings);
+    }
+
+    private static AppSettings MigrateRoleModels(AppSettings settings, JsonElement document)
+    {
+        if (!document.TryGetProperty(nameof(AppSettings.Roles), out var savedRoles)) return settings;
+        var legacy = JsonFile.Deserialize<List<LegacyRoleModel>>(savedRoles)?
+            .Where(role => !string.IsNullOrWhiteSpace(role.Model)).ToDictionary(role => role.Id);
+        if (legacy is null || legacy.Count == 0) return settings;
+
+        var services = settings.Providers.ToList();
+        var modelsByService = new Dictionary<Guid, List<ProviderSettings>>();
+        var roles = new List<RoleSettings>(settings.Roles.Count);
+        foreach (var role in settings.Roles)
+        {
+            var service = settings.Providers.Find(item => item.Id == role.ProviderId);
+            if (service is null || !legacy.TryGetValue(role.Id, out var old))
+            {
+                roles.Add(role);
+                continue;
+            }
+
+            if (!modelsByService.TryGetValue(service.Id, out var models))
+            {
+                models = [service];
+                modelsByService.Add(service.Id, models);
+            }
+            string model = old.Model!.Trim();
+            var profile = models.Find(item => item.Model == model && item.Temperature == old.Temperature &&
+                item.TopP == old.TopP && item.MaxOutputTokens == old.MaxOutputTokens);
+            if (profile is null)
+            {
+                profile = service with { Model = model, Temperature = old.Temperature, TopP = old.TopP, MaxOutputTokens = old.MaxOutputTokens };
+                if (string.IsNullOrWhiteSpace(models[0].Model))
+                {
+                    services[services.IndexOf(service)] = models[0] = profile;
+                }
+                else
+                {
+                    profile = profile with { Id = Guid.NewGuid(), Name = $"{service.Name} ({models.Count + 1})", CredentialId = service.CredentialKey };
+                    models.Add(profile);
+                    services.Add(profile);
+                }
+            }
+            roles.Add(role with { ProviderId = profile.Id });
+        }
+
+        return settings with { Providers = services, Roles = roles };
+    }
+
+    private sealed record LegacyRoleModel(Guid Id, string? Model, double? Temperature, double? TopP, int? MaxOutputTokens);
 
     public void InitializeFrom(string previousDirectory)
     {
@@ -62,18 +133,19 @@ public sealed class SettingsStore(string directory)
             throw new ArgumentException(L10n.Get("Core.DuplicateIdentifier"));
         }
 
-        var activeRoles = settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom).ToArray();
-        var shortcuts = activeRoles.Where(role => role.Shortcut is not null).Select(role => (role.Name, Key: role.Shortcut!))
-            .Prepend((Name: L10n.Get("Core.DictationRole"), Key: settings.Shortcut)).ToArray();
+        var activeRoles = settings.Roles.Where(role => role.Kind == RoleKind.Custom && role.Enabled).ToArray();
+        var shortcuts = activeRoles.Where(role => role.Shortcut is not null).Select(role => (role.Name, Key: role.Shortcut!)).ToList();
+        if (settings.DefaultShortcut is { } defaultShortcut)
+            shortcuts.Insert(0, (L10n.Get("Core.DictationRole"), defaultShortcut));
         if (shortcuts.Any(item => item.Key.UsesPrimaryMouseButtons))
             throw new ArgumentException(L10n.Get("Core.PrimaryMouseButtonsReserved"));
-        for (int first = 0; first < shortcuts.Length; first++)
+        for (int first = 0; first < shortcuts.Count; first++)
         {
-            for (int second = first + 1; second < shortcuts.Length; second++)
+            for (int second = first + 1; second < shortcuts.Count; second++)
             {
                 var left = shortcuts[first];
                 var right = shortcuts[second];
-                if (left.Key.HasSameChord(right.Key) || left.Key.IsChordPrefixOf(right.Key) || right.Key.IsChordPrefixOf(left.Key))
+                if (Hotkey.ChordsOverlap(left.Key.MatchingKeys(), right.Key.MatchingKeys()))
                 {
                     throw new ArgumentException(L10n.Get("Core.ShortcutCollision", left.Name, left.Key, right.Name, right.Key));
                 }
@@ -96,15 +168,7 @@ public sealed class SettingsStore(string directory)
         foreach (ProviderSettings provider in settings.Providers)
         {
             ProviderClient.GetEndpoint(provider);
-        }
-
-        foreach (RoleSettings role in settings.Roles)
-        {
-            if (role.MaxOutputTokens is <= 0 || role.Temperature is double temperature &&
-                (!double.IsFinite(temperature) || temperature < 0 || temperature > 2))
-            {
-                throw new ArgumentException(L10n.Get("Core.InvalidModelParameters"));
-            }
+            ProviderClient.ValidateGenerationOptions(provider);
         }
     }
 }
@@ -118,22 +182,12 @@ public interface ICredentialStore
 
 public sealed class DpapiCredentialStore(string directory) : ICredentialStore
 {
+    public bool Exists(Guid providerId) => File.Exists(FilePath(providerId));
+
     public string? Get(Guid providerId)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        byte[] encrypted;
-        try
-        {
-            encrypted = File.ReadAllBytes(FilePath(providerId));
-        }
-        catch (FileNotFoundException)
-        {
-            return null;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return null;
-        }
+        if (ReadProtected(FilePath(providerId)) is not { } encrypted) return null;
 
         byte[] plaintext = Unprotect(encrypted, providerId);
         try
@@ -162,6 +216,28 @@ public sealed class DpapiCredentialStore(string directory) : ICredentialStore
 
     public void Delete(Guid providerId) => File.Delete(FilePath(providerId));
 
+    public void Update(Guid providerId, string? secret, Action commit)
+    {
+        var path = FilePath(providerId);
+        var previous = ReadProtected(path);
+        if (secret is not null) Set(providerId, secret);
+        else if (previous is not null) File.Delete(path);
+        try { commit(); }
+        catch
+        {
+            if (previous is not null) JsonFile.WriteBytes(path, previous);
+            else if (secret is not null) File.Delete(path);
+            throw;
+        }
+    }
+
+    private static byte[]? ReadProtected(string path)
+    {
+        try { return File.ReadAllBytes(path); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
     private string FilePath(Guid providerId) => Path.Combine(directory, providerId.ToString("N") + ".dat");
 
     [SupportedOSPlatform("windows")]
@@ -180,6 +256,8 @@ internal static class JsonFile
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() }
     };
+
+    internal static T? Deserialize<T>(JsonElement element) => element.Deserialize<T>(Options);
 
     public static T? Read<T>(string path) where T : class
     {

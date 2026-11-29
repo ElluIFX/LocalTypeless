@@ -62,6 +62,7 @@ internal sealed class StatusOverlay : IDisposable
     private AppMaterial _material;
     private string _text = "";
     private bool _visible, _recording, _working, _dismissing;
+    private bool _recordingFrameReady;
     private bool _animate, _contrast, _backgroundValid, _environmentUpdateQueued;
     private Motion _current = new(CollapsedWidth, CollapsedHeight, 0);
     private Motion _from, _to;
@@ -83,7 +84,8 @@ internal sealed class StatusOverlay : IDisposable
             {
                 if (message == 0x0084) return -1; // HTTRANSPARENT
                 if (message == 0x0021) return 3; // MA_NOACTIVATE
-                if (_visible && !_environmentUpdateQueued && message is 0x0015 or 0x001A or 0x007E or 0x02E0 or 0x031A)
+                if ((_visible || _recordingFrameReady) && !_environmentUpdateQueued &&
+                    message is 0x0015 or 0x001A or 0x007E or 0x02E0 or 0x031A)
                 {
                     _environmentUpdateQueued = dispatcher.TryEnqueue(() =>
                     {
@@ -111,16 +113,36 @@ internal sealed class StatusOverlay : IDisposable
         RefreshVisibleEnvironment();
     }
 
+    public void PrepareRecordingFrame(string text)
+    {
+        if (_visible || _recordingFrameReady || !RefreshEnvironment()) return;
+        _text = text;
+        _recording = true;
+        _current = new(GetWidth(), Height, 1);
+        _recordingFrameReady = Render();
+        _recording = false;
+    }
+
     public void Show(string text, bool listening = false, bool working = true)
     {
         var alreadyVisible = _visible;
         var changedText = text != _text;
+        var revealPreparedFrame = !alreadyVisible && listening && !changedText && _recordingFrameReady;
+        _recordingFrameReady = false;
         _text = text;
         if (_recording != listening) ResetMeter();
         _recording = listening;
         _working = !listening && working;
         _dismissing = false;
         _visible = true;
+        if (revealPreparedFrame)
+        {
+            SetWindowText(_window, text);
+            ShowWindow(_window, 4);
+            NotifyWinEvent(0x800C, _window, 0, 0);
+            return;
+        }
+        if (!alreadyVisible) _current = new(CollapsedWidth, CollapsedHeight, 0);
         if (!RefreshEnvironment()) return;
         if (changedText || !alreadyVisible) SetWindowText(_window, text);
         MoveTo(new(GetWidth(), Height, 1), alreadyVisible ? 160 : 230);
@@ -228,6 +250,7 @@ internal sealed class StatusOverlay : IDisposable
 
     private void RefreshVisibleEnvironment()
     {
+        _recordingFrameReady = false;
         if (_visible && RefreshEnvironment()) Tick(redraw: true);
     }
 
@@ -272,9 +295,9 @@ internal sealed class StatusOverlay : IDisposable
         }
     }
 
-    private void Render()
+    private bool Render()
     {
-        if (_surface is not { } surface) return;
+        if (_surface is not { } surface) return false;
         try
         {
             var stationary = _started == 0;
@@ -287,11 +310,13 @@ internal sealed class StatusOverlay : IDisposable
             if (!stationary) DrawBackground(graphics);
             DrawActivity(graphics);
             surface.Present(_window, _origin, (byte)Math.Clamp((int)Math.Round(255 * _current.Opacity), 0, 255));
+            return true;
         }
         catch (Exception exception) when (exception is ExternalException or ArgumentException)
         {
             DiagnosticLog.Failure("overlay.render", exception);
             HideImmediately();
+            return false;
         }
     }
 
@@ -397,6 +422,7 @@ internal sealed class StatusOverlay : IDisposable
     private void HideImmediately()
     {
         _visible = _dismissing = _recording = _working = false;
+        _recordingFrameReady = false;
         _timer.Stop();
         ShowWindow(_window, 0);
         _current = new(CollapsedWidth, CollapsedHeight, 0);

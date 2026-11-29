@@ -9,6 +9,7 @@ import subprocess
 import sys
 from contextlib import suppress
 from ctypes import wintypes
+from bisect import bisect_right
 from difflib import SequenceMatcher
 from pathlib import Path
 from time import monotonic, sleep
@@ -308,7 +309,8 @@ def create_aligner(directory, provider, use_gpu, options):
 
 def subtitle_ranges(text, timings):
     start = 0
-    for boundary in re.finditer(r"[，,、；;：:。！？!?]+|(?<!\d)\.|\.(?!\d)", text):
+    punctuation = r"[，,、；;：:。！？!?]+|\.(?=$|[^A-Za-z0-9_])"
+    for boundary in re.finditer(punctuation, text):
         end = boundary.end()
         hard_break = any(char in "。！？.!?" for char in boundary.group())
         if not hard_break:
@@ -323,23 +325,27 @@ def subtitle_ranges(text, timings):
 def sentence_segments(text, intervals, duration, offset):
     # Transfer timings from recognized words to the text while retaining punctuation.
     source_chars = []
-    source_spans = []
-    for word, start, end in intervals:
+    source_tokens = []
+    for token_index, (word, _, _) in enumerate(intervals):
         for character in word.lower():
             if character.isalnum():
                 source_chars.append(character)
-                source_spans.append((start, end))
+                source_tokens.append(token_index)
     text_indexes = [index for index, ch in enumerate(text) if ch.isalnum()]
     target_chars = [text[index].lower() for index in text_indexes]
     matcher = SequenceMatcher(None, source_chars, target_chars, autojunk=False)
-    timings = {}
+    matched_tokens = {}
     for match in matcher.get_matching_blocks():
         for delta in range(match.size):
-            timings[text_indexes[match.b + delta]] = source_spans[match.a + delta]
-    if not timings:
+            matched_tokens[text_indexes[match.b + delta]] = source_tokens[
+                match.a + delta
+            ]
+    if not matched_tokens:
         raise RuntimeError("Speech model returned no usable timestamps")
 
+    timings = {index: intervals[token][1:] for index, token in matched_tokens.items()}
     segments = []
+    token_segments = {}
     pending = ""
     for first, last in subtitle_ranges(text, timings):
         sentence = text[first:last].strip()
@@ -354,10 +360,37 @@ def sentence_segments(text, intervals, duration, offset):
             continue
         start = max(0.0, min(spans[0][0], duration))
         end = max(start, min(spans[-1][1], duration))
+        if end == start:
+            if segments:
+                segments[-1]["text"] += sentence
+            else:
+                pending += sentence
+            continue
+        for index in range(first, last):
+            if index in matched_tokens:
+                token_segments.setdefault(matched_tokens[index], len(segments))
         segments.append(
-            {"start": offset + start, "end": offset + end, "text": pending + sentence}
+            {
+                "start": offset + start,
+                "end": offset + end,
+                "text": pending + sentence,
+                "tokens": [],
+            }
         )
         pending = ""
+    if not segments:
+        raise RuntimeError("Speech model returned no usable subtitle intervals")
+
+    segment_starts = [segment["start"] for segment in segments]
+    for token_index, (word, start, end) in enumerate(intervals):
+        start = offset + max(0.0, min(start, duration))
+        end = max(start, offset + min(end, duration))
+        segment_index = token_segments.get(token_index)
+        if segment_index is None:
+            segment_index = max(0, bisect_right(segment_starts, start) - 1)
+        segments[segment_index]["tokens"].append(
+            {"start": start, "end": end, "text": word}
+        )
     return segments
 
 
@@ -444,7 +477,10 @@ class Worker:
 
     def align(self, root, provider, use_gpu, options, audio, text, language):
         aligner_options = {
-            key: value for key, value in options.items() if key.startswith("aligner")
+            key: value
+            for key, value in options.items()
+            if key.startswith("aligner")
+            and key not in {"alignerAvailable", "alignerIdleSeconds"}
         }
         directory = root / options.get(
             "alignerModelDirectory", MODEL_DIRECTORIES["aligner"]
@@ -493,7 +529,8 @@ class Worker:
                 raise RuntimeError(response["error"])
             return response["intervals"], response["backend"]
         finally:
-            self.aligner_deadline = monotonic() + ALIGNER_IDLE_SECONDS
+            idle_seconds = options.get("alignerIdleSeconds", ALIGNER_IDLE_SECONDS)
+            self.aligner_deadline = monotonic() + idle_seconds if idle_seconds else None
 
     def release_aligner(self):
         process = self.aligner_process
@@ -635,7 +672,11 @@ class Worker:
                 stream.internal_stream.result if name == "paraformer" else result
             )
             intervals = native_intervals(timed_result, duration)
-            if not intervals and name in {"qwen_asr", "fun_asr_nano"}:
+            if (
+                not intervals
+                and name in {"qwen_asr", "fun_asr_nano"}
+                and options.get("alignerAvailable", True)
+            ):
                 intervals, aligner_backend = self.align(
                     root, provider, use_gpu, options, chunk, text, language
                 )

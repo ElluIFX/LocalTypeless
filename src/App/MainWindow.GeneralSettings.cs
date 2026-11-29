@@ -8,6 +8,7 @@ public sealed partial class MainWindow
 {
     private bool _loginStartupBusy;
     private bool _lastLoginStartupState;
+    private bool _confirmingHistoryRetention;
 
     private void SetupGeneralSettings()
     {
@@ -18,12 +19,57 @@ public sealed partial class MainWindow
             if (_settingsView.CloseBehaviorChoice.SelectedItem is ComboBoxItem { Tag: WindowCloseBehavior behavior })
                 ChangeSetting(Settings with { CloseBehavior = behavior });
         };
+        var retention = _settingsView.HistoryRetentionChoice;
+        AddInputOption(retention, HistoryRetention.OneYear, "HistoryOneYear");
+        AddInputOption(retention, HistoryRetention.OneMonth, "HistoryOneMonth");
+        AddInputOption(retention, HistoryRetention.SevenDays, "HistorySevenDays");
+        AddInputOption(retention, HistoryRetention.OneDay, "HistoryOneDay");
+        AddInputOption(retention, HistoryRetention.Off, "HistoryOff");
+        retention.SelectionChanged += async (_, _) =>
+        {
+            if (!_refreshingSettings && !_confirmingHistoryRetention &&
+                retention.SelectedItem is ComboBoxItem { Tag: HistoryRetention requested } &&
+                requested != Settings.DictationHistoryRetention)
+                await ChangeHistoryRetentionAsync(requested);
+        };
         _settingsView.Loaded += async (_, _) => await UpdateLoginStartupAsync();
         _settingsView.LoginStartupChoice.Toggled += async (_, _) =>
         {
             if (!_loginStartupBusy)
                 await UpdateLoginStartupAsync(_settingsView.LoginStartupChoice.IsOn);
         };
+    }
+
+    private async Task ChangeHistoryRetentionAsync(HistoryRetention requested)
+    {
+        _confirmingHistoryRetention = true;
+        _settingsView.HistoryRetentionChoice.IsEnabled = false;
+        try
+        {
+            if (requested == HistoryRetention.Off && await Task.Run(_history.HasEntries) && !_quitting &&
+                !await ConfirmAsync(SettingsText("DisableHistoryTitle"), SettingsText("DisableHistoryConfirmation"),
+                    SettingsText("DisableHistoryAction")))
+            {
+                RefreshSettings();
+                return;
+            }
+            ChangeSetting(Settings with { DictationHistoryRetention = requested });
+            await _historyPolicyUpdate;
+        }
+        catch (Exception exception)
+        {
+            DiagnosticLog.Failure("history.retention", exception);
+            if (!_quitting)
+            {
+                Inform(SettingsText("HistoryReadFailed"), InfoBarSeverity.Warning);
+                RefreshSettings();
+            }
+        }
+        finally
+        {
+            _settingsView.HistoryRetentionChoice.IsEnabled = true;
+            _confirmingHistoryRetention = false;
+        }
     }
 
     private async Task UpdateLoginStartupAsync(bool? requested = null)

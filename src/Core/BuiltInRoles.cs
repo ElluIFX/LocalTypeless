@@ -4,7 +4,6 @@ namespace OpenTypeless.Core;
 
 public static class BuiltInRoles
 {
-    private static readonly Guid DefaultId = new("5f0fb190-76d4-4bf3-8910-02f11708dd24");
     private static readonly Guid PolishId = new("7e921991-f4f1-431c-a7f0-876952c5f31d");
     private static readonly Guid TranslateId = new("baebd4c4-beb6-47a1-bb3d-69bc95338e13");
     private static readonly CultureInfo[] PresetCultures =
@@ -12,20 +11,7 @@ public static class BuiltInRoles
 
     public static List<RoleSettings> Create() =>
     [
-        new()
-        {
-            Id = DefaultId,
-            Kind = RoleKind.Default,
-            Name = L10n.Get("Core.DefaultRoleName"),
-            Prompt = L10n.Get("Core.DefaultRolePrompt")
-        },
-        new()
-        {
-            Id = PolishId,
-            Kind = RoleKind.Polish,
-            Name = L10n.Get("Core.PolishRoleName"),
-            Prompt = L10n.Get("Core.PolishRolePrompt")
-        },
+        CreatePolish(),
         new()
         {
             Id = TranslateId,
@@ -35,26 +21,79 @@ public static class BuiltInRoles
         }
     ];
 
-    internal static AppSettings UpgradePrompts(AppSettings settings) =>
-        settings with { Roles = settings.Roles.Select(UpgradePrompt).ToList() };
-
-    private static RoleSettings UpgradePrompt(RoleSettings role)
+    public static RoleSettings CreatePolish() => new()
     {
-        string? key = role.Kind switch
-        {
-            RoleKind.Default when role.Id == DefaultId => "DefaultRolePrompt",
-            RoleKind.Polish when role.Id == PolishId => "PolishRolePrompt",
-            RoleKind.Custom when role.Id == TranslateId => "TranslateRolePrompt",
-            _ => null
-        };
-        if (key is null) return role;
+        Id = PolishId,
+        Kind = RoleKind.Polish,
+        Name = L10n.Get("Core.PolishRoleName"),
+        Prompt = L10n.Get("Core.PolishRolePrompt"),
+        Enabled = false
+    };
 
-        foreach (var culture in PresetCultures)
+    internal static AppSettings UpgradeRoles(AppSettings settings)
+    {
+        var roles = new List<RoleSettings>();
+        foreach (var role in settings.Roles)
         {
-            var legacy = L10n.GetInCulture("Core.Legacy" + key, culture);
-            if (role.Prompt == legacy || role.Prompt == legacy.ReplaceLineEndings("\r\n"))
-                return role with { Prompt = L10n.GetInCulture("Core." + key, culture) };
+            if (role.Kind != RoleKind.Default)
+            {
+                roles.Add(UpgradePreset(role));
+                continue;
+            }
+
+            var presetName = IsPresetValue(role.Name, "DefaultRoleName");
+            var presetPrompt = IsPresetValue(role.Prompt, "DefaultRolePrompt") ||
+                IsPresetValue(role.Prompt, "LegacyDefaultRolePrompt");
+            if (!presetName || !presetPrompt || role.ProviderId is not null)
+            {
+                roles.Add(role with
+                {
+                    Name = presetName ? L10n.Get("Core.MigratedTextRoleName") : role.Name,
+                    Kind = RoleKind.Custom,
+                    Enabled = false
+                });
+            }
         }
-        return role;
+        if (roles.All(role => role.Kind != RoleKind.Polish)) roles.Insert(0, CreatePolish());
+        for (var index = 0; index < roles.Count; index++)
+        {
+            var role = roles[index];
+            if (role.Kind == RoleKind.Polish)
+            {
+                bool automatic = role.Enabled && role.Shortcut is null && role.TriggerPrefix.Length == 0 &&
+                    settings.Providers.Exists(service => service.Id == role.ProviderId && !string.IsNullOrWhiteSpace(service.Model));
+                roles[index] = role with { Enabled = automatic, Shortcut = null, TriggerPrefix = "" };
+            }
+        }
+        return settings with { Roles = roles };
+    }
+
+    private static bool IsPresetValue(string value, string key) => PresetCultures.Any(culture =>
+        value.ReplaceLineEndings("\n") == L10n.GetInCulture("Core." + key, culture).ReplaceLineEndings("\n"));
+
+    private static RoleSettings UpgradePreset(RoleSettings role)
+    {
+        if (role.Kind == RoleKind.Polish)
+        {
+            bool useNewPrompt = IsPresetValue(role.Prompt, "LegacyPolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousPolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousTaggedPolishRolePrompt");
+            return role with
+            {
+                Name = L10n.Get("Core.PolishRoleName"),
+                Prompt = useNewPrompt ? L10n.Get("Core.PolishRolePrompt") : role.Prompt
+            };
+        }
+
+        if (role.Kind != RoleKind.Custom || role.Id != TranslateId) return role;
+        bool upgradePrompt = IsPresetValue(role.Prompt, "LegacyTranslateRolePrompt") ||
+            IsPresetValue(role.Prompt, "PreviousTranslateRolePrompt");
+        bool updateName = IsPresetValue(role.Name, "TranslateRoleName") ||
+            upgradePrompt && IsPresetValue(role.Name, "LegacyTranslateRoleName");
+        return role with
+        {
+            Name = updateName ? L10n.Get("Core.TranslateRoleName") : role.Name,
+            Prompt = upgradePrompt ? L10n.Get("Core.TranslateRolePrompt") : role.Prompt
+        };
     }
 }

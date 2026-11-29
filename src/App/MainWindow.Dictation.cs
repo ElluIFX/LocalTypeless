@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
@@ -13,19 +12,19 @@ namespace OpenTypeless;
 
 public sealed partial class MainWindow
 {
-    private sealed class Dictation(AppSettings settings, Guid? roleId, bool preview, int bindingId, TriggerMode mode, long timestamp)
+    private sealed class Dictation(AppSettings settings, Guid? roleId, int bindingId, TriggerMode mode, long timestamp, NativeHotkeys hotkeys)
     {
         private float _peakLevel;
         public Guid Id { get; } = Guid.NewGuid();
         public AppSettings Settings { get; } = settings;
         public Guid? RoleId { get; } = roleId;
-        public bool Preview { get; } = preview;
         public int BindingId { get; } = bindingId;
         public long StartStamp { get; } = timestamp;
         public RecordingGesture Gesture { get; } = new(mode, settings.HoldThresholdMilliseconds);
-        public TargetSnapshot? Target { get; } = preview ? null : TargetSnapshot.Capture();
+        public TargetSnapshot? Target { get; } = TargetSnapshot.Capture(hotkeys);
         public uint ClipboardSequence { get; } = DesktopClipboard.Sequence;
         public MicrophoneRecorder Recorder { get; } = new();
+        public PlaybackMuteScope? PlaybackMute { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
         public Task? Preparation { get; set; }
 
@@ -43,11 +42,10 @@ public sealed partial class MainWindow
         public float TakePeak() => Interlocked.Exchange(ref _peakLevel, 0);
     }
 
-    private sealed record RecoverableRole(Guid RoleId, string Input, string Original, string? Selection, string? Clipboard);
+    private sealed record RecoverableRole(Guid SessionId, Guid RoleId, string Input, string Original, string? Selection, string? Clipboard);
     private Dictation? _active;
     private RecoverableRole? _retry;
-    private string? _lastText;
-    private string _resultStatus = "";
+    private DictationDetails? _latestDictation;
     private string _phase = L10n.Get("Desktop.DictationReady");
     private int _overlayVersion;
     private bool _listening;
@@ -64,47 +62,44 @@ public sealed partial class MainWindow
             if (!_listening || _active is not { } session) return;
             var level = session.TakePeak();
             _overlay.SetLevel(level);
-            if (_page == "home" && AppWindow.IsVisible &&
+            if (CurrentDestination == Destination.Dictation && AppWindow.IsVisible &&
                 AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized })
                 _home.AddAudioLevel(level);
         };
-        _home.Record.Click += (_, _) =>
+        var shortcut = new ShortcutField(Settings.DefaultShortcut);
+        _home.ShortcutEditor.Content = shortcut;
+        shortcut.ValueChanged += () =>
         {
-            if (_active is null) BeginRecording(null, preview: true);
-            else if (_listening) _ = FinishRecordingAsync();
+            try
+            {
+                var key = shortcut.Value;
+                if (key != Settings.DefaultShortcut) SaveSettings(Settings with { DefaultShortcut = key });
+                _home.ShortcutError.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception exception)
+            {
+                shortcut.RestoreValue(Settings.DefaultShortcut);
+                _home.ShortcutError.Text = exception.Message;
+                _home.ShortcutError.Visibility = Visibility.Visible;
+            }
         };
         _home.Cancel.Click += (_, _) => CancelSession();
-        _home.ChangeKey.Click += async (_, _) =>
+        _home.LatestCopy.Click += (_, _) =>
         {
-            var field = new ShortcutField(Settings.Shortcut);
-            var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            var body = new StackPanel { Spacing = 12, Children = { field, error } };
-            var dialog = new ContentDialog { Title = L10n.Get("Desktop.DictationShortcut"), XamlRoot = DialogRoot, RequestedTheme = Layout.RequestedTheme, Content = body,
-                PrimaryButtonText = L10n.Get("Desktop.Save"), CloseButtonText = L10n.Get("Desktop.Cancel") };
-            dialog.PrimaryButtonClick += (_, args) =>
-            {
-                try { SaveSettings(Settings with { Shortcut = field.Value ?? throw new ArgumentException(L10n.Get("Desktop.RecordShortcut")) }); }
-                catch (Exception ex) { error.Text = ex.Message; args.Cancel = true; }
-            };
-            await dialog.ShowAsync();
+            if (_latestDictation is { Text.Length: > 0 } latest) _home.LatestCopy.CopyText(latest.Text, _hwnd);
         };
-        _home.Copy.Click += (_, _) => CopyLatestDictation(fromTray: false);
         _home.Retry.Click += async (_, _) => await RetryRoleAsync();
-        _home.ManageModel.Click += (_, _) => Nav.SelectedItem = SpeechEntry;
+        SetupHistory();
     }
 
-    private void CopyLatestDictation(bool fromTray)
+    private void CopyLatestDictation()
     {
-        if (string.IsNullOrWhiteSpace(_lastText)) return;
-        var copied = DesktopClipboard.WriteText(_lastText, _hwnd);
-        var message = L10n.Get(copied ? "Desktop.ResultCopied" : "Desktop.ClipboardBusy");
-        if (fromTray) EndOverlay(message);
-        else Inform(message, copied ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        if (_latestDictation is { Text.Length: > 0 } latest) DesktopClipboard.WriteText(latest.Text, _hwnd);
     }
 
     private void RefreshHome()
     {
-        Surface.IsEnabled = _page is not ("roles" or "providers") || _active is null;
+        UpdatePageActionState();
         var model = SelectedModel;
         var modelReady = _models.IsReady(model.Id, SpeechTask.Dictation);
         var readiness = DictationReadinessIssue(modelReady);
@@ -116,23 +111,16 @@ public sealed partial class MainWindow
             _home.State.Text = phase;
             FrameworkElementAutomationPeer.FromElement(_home.State)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
-        _home.GestureTip.Text = Settings.Shortcut.Mode switch
-        {
-            TriggerMode.Hold => L10n.Get("Desktop.HoldShortcut", Settings.Shortcut),
-            TriggerMode.Hybrid => L10n.Get("Desktop.HybridShortcut", Settings.Shortcut),
-            _ => L10n.Get("Desktop.ToggleShortcut", Settings.Shortcut)
-        };
-        _home.Record.Content = L10n.Get(_listening ? "Desktop.FinishRecording" : "Desktop.TryRecording");
-        _home.Record.IsEnabled = !_quitting && (_listening || _active is null && !_retrying && readiness is null);
+        _home.ShortcutHeading.Style = (Style)Application.Current.Resources[Settings.DefaultShortcut is null
+            ? "ShortcutWarningHeading" : "BodyStrongTextBlockStyle"];
+        _home.ShortcutEditor.IsEnabled = !_quitting && _active is null && !_retrying;
         var canCancel = _active is { Cancel.IsCancellationRequested: false } || _retryCancel is { IsCancellationRequested: false };
         _home.Cancel.Visibility = _active is null && !_retrying ? Visibility.Collapsed : Visibility.Visible;
         _home.Cancel.IsEnabled = canCancel;
-        _home.ChangeKey.IsEnabled = _active is null;
-        _home.Result.Text = _lastText ?? L10n.Get("Desktop.EmptyDictation");
-        _home.ResultStatus.Text = _resultStatus;
-        _home.ResultStatus.Visibility = _resultStatus.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _home.Copy.IsEnabled = !string.IsNullOrWhiteSpace(_lastText);
-        _tray.CanCopyLatest = _home.Copy.IsEnabled && _active is null && !_retrying;
+        var hasLatest = _latestDictation is { Text.Length: > 0 };
+        _home.LatestCopy.Visibility = hasLatest ? Visibility.Visible : Visibility.Collapsed;
+        _home.LatestCopy.IsEnabled = hasLatest && _active is null && !_retrying && !_quitting;
+        _tray.CanCopyLatest = _home.LatestCopy.IsEnabled;
         _tray.CanCancel = canCancel;
         _tray.CanToggleShortcuts = _active is null && !_retrying && !_capturingKey;
         _tray.ShortcutsPaused = _shortcutsPaused;
@@ -141,13 +129,10 @@ public sealed partial class MainWindow
         _home.Sessions.Text = _totals.Sessions.ToString("N0");
         _home.Words.Text = _totals.Words.ToString("N0");
         var duration = _totals.AudioDuration;
-        _home.Duration.Text = duration.TotalMinutes < 1 ? L10n.Get("Desktop.DurationSeconds", (int)duration.TotalSeconds) :
-            duration.TotalHours < 1 ? L10n.Get("Desktop.DurationMinutes", (int)duration.TotalMinutes) :
-            L10n.Get("Desktop.DurationHours", (int)duration.TotalHours, duration.Minutes);
-        var modelState = L10n.Get(modelReady ? "Desktop.ModelReady" :
-            _models.IsModelReady(model.Id) ? "Desktop.ModelComponentsMissing" : "Desktop.ModelMissing");
-        _home.Model.Text = $"{model.DisplayName} · {modelState}";
-        if (_page == "speech") RefreshSettingsModelState();
+        _home.Duration.Text = DictationView.FormatDuration(duration);
+        _home.AverageDuration.Text = _totals.Sessions > 0
+            ? DictationView.FormatDuration(TimeSpan.FromTicks(duration.Ticks / _totals.Sessions)) : "—";
+        if (CurrentDestination == Destination.Speech) RefreshSettingsModelState();
     }
 
     private static bool SpeechRuntimeFilesPresent()
@@ -158,25 +143,26 @@ public sealed partial class MainWindow
 
     private string? DictationReadinessIssue(bool modelReady)
     {
-        if (_modelOperation is not null) return L10n.Get("Desktop.ModelInstalling");
+        if (IsModelTransferBlocking(Settings.Speech.ModelId, SpeechTask.Dictation)) return L10n.Get("Desktop.ModelInstalling");
         if (!modelReady) return L10n.Get("Desktop.InstallModel");
         return SpeechRuntimeFilesPresent() ? null : L10n.Get("Desktop.EngineUnavailable");
     }
 
-    private void BeginRecording(Guid? roleId, bool preview, int bindingId = 0, TriggerMode mode = TriggerMode.Toggle, long timestamp = 0)
+    private void BeginRecording(Guid? roleId, int bindingId, TriggerMode mode, long timestamp)
     {
         if (_active is not null || _quitting || _retrying) return;
         var modelReady = _models.IsReady(Settings.Speech.ModelId, SpeechTask.Dictation);
         if (DictationReadinessIssue(modelReady) is { } issue)
         {
             EndOverlay(issue);
-            Inform(_modelOperation is not null ? issue : L10n.Get(modelReady
+            Inform(IsModelTransferBlocking(Settings.Speech.ModelId, SpeechTask.Dictation) ? issue : L10n.Get(modelReady
                 ? "Desktop.ExtractSpeechRuntime" : "Desktop.InstallModelBeforeRecording"), InfoBarSeverity.Warning);
             RefreshHome();
             return;
         }
-        var session = new Dictation(Settings, roleId, preview, bindingId, mode, timestamp == 0 ? Stopwatch.GetTimestamp() : timestamp);
+        var session = new Dictation(Settings, roleId, bindingId, mode, timestamp, _hotkeys);
         _active = session;
+        ResetSpeechIdleTime();
         try
         {
             session.Recorder.LevelChanged += session.AccumulateLevel;
@@ -184,11 +170,15 @@ public sealed partial class MainWindow
             {
                 if (_active == session && _listening) _ = FinishRecordingAsync();
             });
+            var recording = L10n.Get("Desktop.Recording");
+            _overlay.Show(recording, listening: true);
             session.Recorder.Start(session.Settings.RecordingDeviceId);
+            if (session.Settings.MuteMediaDuringDictation)
+                session.PlaybackMute = PlaybackMuteScope.Start(DispatcherQueue);
             _listening = true;
             _hotkeys.SetCancelEnabled(CancelKey, true);
             var role = Settings.Roles.FirstOrDefault(r => r.Id == roleId);
-            SetPhase(role is null ? L10n.Get("Desktop.Recording") : L10n.Get("Desktop.RecordingRole", role.Name), true);
+            SetPhase(role is null ? recording : L10n.Get("Desktop.RecordingRole", role.Name), true, recording, showOverlay: false);
             var preparationToken = session.Cancel.Token;
             session.Preparation = Task.Run(() => _recognizer.PrepareAsync(session.Settings.Speech, preparationToken), preparationToken);
         }
@@ -221,7 +211,9 @@ public sealed partial class MainWindow
         try
         {
             SetPhase(L10n.Get(token.IsCancellationRequested ? "Desktop.Cancelling" : "Desktop.Transcribing"));
-            var samples = await session.Recorder.StopAsync();
+            float[] samples;
+            try { samples = await session.Recorder.StopAsync(); }
+            finally { session.PlaybackMute?.Dispose(); }
             token.ThrowIfCancellationRequested();
             if (!SpeechWindow.HasSignal(samples))
             {
@@ -230,7 +222,8 @@ public sealed partial class MainWindow
             }
             if (session.Preparation is { } preparation)
             {
-                if (!preparation.IsCompleted) SetPhase(L10n.Get("Desktop.PreparingRecognition"));
+                if (!preparation.IsCompleted)
+                    SetPhase(L10n.Get("Desktop.PreparingRecognition"), overlayText: L10n.Get("Desktop.Transcribing"));
                 await preparation;
                 token.ThrowIfCancellationRequested();
                 if (_phase != L10n.Get("Desktop.Transcribing"))
@@ -247,60 +240,77 @@ public sealed partial class MainWindow
             token.ThrowIfCancellationRequested();
             if (spoken.Length == 0) { terminal = L10n.Get("Desktop.NoSpeech"); return; }
             var route = RoleRouter.Resolve(session.Settings, spoken.ToString(), session.RoleId);
-            string? selection = null, clipboard = null;
-            if (route.Role is { } role) SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name));
-            if (route.Context.HasFlag(RoleContext.Selection) && session.Target is not null)
-                selection = await session.Target.ReadSelectionAsync(token);
-            if (route.Context.HasFlag(RoleContext.Clipboard))
+            SelectionRead? selection = null;
+            string? clipboard = null;
+            if (route.Role is { } role)
+                SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name), overlayText: L10n.Get("Desktop.Polishing"));
+            var context = route.Context;
+            if (context.HasFlag(RoleContext.Clipboard))
                 clipboard = DesktopClipboard.ReadText(session.ClipboardSequence);
-            var result = await _roles.ProcessAsync(session.Settings, route, selection, clipboard, token);
+            if (context.HasFlag(RoleContext.Selection))
+            {
+                selection = session.Target is { } target
+                    ? await target.ReadSelectionAsync(token)
+                    : new(SelectionReadStatus.ForegroundUnavailable);
+                DiagnosticLog.Write("dictation.selection", selection.ClipboardInputRevision is null
+                    ? selection.Status.ToString() : $"{selection.Status} Clipboard");
+            }
+            var result = await _roles.ProcessAsync(session.Settings, route, selection?.Text, clipboard, token);
             token.ThrowIfCancellationRequested();
+            string status;
             if (result.Outcome == RoleOutcome.Failed)
             {
                 DiagnosticLog.Write("dictation.role", "failed");
                 terminal = L10n.Get("Desktop.RoleFailed");
-                _resultStatus = L10n.Get("Desktop.RoleFailedOriginalKept", result.Error);
+                status = L10n.Get("Desktop.RoleFailedOriginalKept", result.Error);
             }
             else
             {
-                TextDeliveryResult? delivery = null;
-                if (!session.Preview && session.Target is not null)
+                var delivery = TextDeliveryResult.TargetUnavailable;
+                if (session.Target is not null)
                 {
-                    SetPhase(L10n.Get("Desktop.Delivering"));
                     try
                     {
-                        if (selection is null || selection == await session.Target.ReadSelectionAsync(token))
-                            delivery = await session.Target.DeliverAsync(result.Text, session.Settings.TextDeliveryMode,
-                                session.Settings.ClipboardAfterPaste, token);
+                        delivery = await session.Target.DeliverAsync(result.Text, session.Settings.TextDeliveryMode,
+                            session.Settings.ClipboardAfterPaste, token, selection);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
                         DiagnosticLog.Failure("dictation.delivery", ex);
+                        delivery = TextDeliveryResult.Rejected;
                         Inform(L10n.Get("Desktop.DeliveryFailed", ex.Message), InfoBarSeverity.Warning);
                     }
                 }
                 var delivered = delivery is TextDeliveryResult.Delivered or TextDeliveryResult.DeliveredClipboardCleanupFailed;
-                if (!delivered) token.ThrowIfCancellationRequested();
-                terminal = L10n.Get(session.Preview ? "Desktop.PreviewComplete" :
-                    delivered ? "Desktop.ResultDelivered" : "Desktop.ResultKept");
-                _resultStatus = delivery switch
+                if (!delivered && delivery != TextDeliveryResult.DeliveryUnconfirmed) token.ThrowIfCancellationRequested();
+                if (!delivered) DiagnosticLog.Write("dictation.delivery", $"{session.Settings.TextDeliveryMode} {delivery}");
+                terminal = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.ResultInputFailed");
+                status = delivery switch
                 {
                     TextDeliveryResult.DeliveredClipboardCleanupFailed => L10n.Get("Desktop.ClipboardCleanupFailed"),
                     TextDeliveryResult.ClipboardUnavailable => L10n.Get("Desktop.ClipboardPasteUnavailable"),
+                    TextDeliveryResult.SelectionUnavailable => L10n.Get("Desktop.DictationSelectionUnavailable"),
                     TextDeliveryResult.MultilineUnavailable => L10n.Get("Desktop.KeystrokesMultilineUnavailable"),
                     TextDeliveryResult.TargetNotEditable => L10n.Get("Desktop.DictationTargetNotEditable"),
+                    TextDeliveryResult.TargetUnavailable => L10n.Get("Desktop.DictationTargetUnavailable"),
+                    TextDeliveryResult.FocusChanged or TextDeliveryResult.AccessibilityFocusChanged or TextDeliveryResult.InputChanged
+                        => L10n.Get("Desktop.DictationFocusChanged"),
+                    TextDeliveryResult.DeliveryUnconfirmed => L10n.Get("Desktop.DictationDeliveryUnconfirmed"),
+                    TextDeliveryResult.InputRejected => L10n.Get("Desktop.DictationInputRejected"),
                     TextDeliveryResult.ModifiersHeld => L10n.Get("Desktop.ModifiersHeld"),
-                    _ when session.Preview || delivered => terminal,
+                    _ when delivered => terminal,
                     _ => L10n.Get("Desktop.ResultNotDelivered")
                 };
-                if (result.Outcome == RoleOutcome.Fallback)
-                    _resultStatus = L10n.Get("Desktop.RoleFallback", result.Error, _resultStatus);
             }
-            _lastText = result.Text;
+            var duration = TimeSpan.FromSeconds(samples.Length / 16000d);
+            _latestDictation = new(DateTimeOffset.UtcNow, duration, route.OriginalText, selection?.Text, route.Role?.Name,
+                result.Text, result.Outcome == RoleOutcome.Processed, status);
+            _home.ShowDetails(_latestDictation);
             _retry = result.Recovery == RoleRecovery.Retry && route.Role is not null
-                ? new(route.Role.Id, route.Input, route.OriginalText, selection, clipboard) : null;
-            try { _totals = _statistics.Record(session.Id, result.Text, TimeSpan.FromSeconds(samples.Length / 16000d)); }
+                ? new(session.Id, route.Role.Id, route.Input, route.OriginalText, selection?.Text, clipboard) : null;
+            try { _totals = _statistics.Record(session.Id, result.Text, duration); }
             catch (Exception ex) { Inform(L10n.Get("Desktop.StatisticsSaveFailed", ex.Message), InfoBarSeverity.Warning); }
+            await SaveHistoryAsync(session.Id, result.Text);
         }
         catch (OperationCanceledException) { terminal = L10n.Get("Desktop.RecordingCancelled"); }
         catch (SpeechRuntimeUnavailableException ex)
@@ -340,17 +350,27 @@ public sealed partial class MainWindow
         {
             var role = Settings.Roles.Find(r => r.Id == retry.RoleId);
             if (role is null) { Inform(L10n.Get("Desktop.RoleDeleted"), InfoBarSeverity.Warning); return; }
-            if (!role.Enabled || role.Kind == RoleKind.Default && !Settings.DefaultRoleEnabled ||
-                role.Kind == RoleKind.Polish && !Settings.PolishEnabled)
+            if (!role.Enabled)
             { Inform(L10n.Get("Desktop.EnableRoleBeforeRetry"), InfoBarSeverity.Warning); return; }
-            SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name));
+            SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name), overlayText: L10n.Get("Desktop.Polishing"));
             var route = new RoleRoute(role, retry.Input, retry.Original);
             var result = await _roles.ProcessAsync(Settings, route, retry.Selection, retry.Clipboard, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
-            _lastText = result.Text;
-            _resultStatus = result.Error ?? L10n.Get("Desktop.RoleComplete");
+            var status = L10n.Get(result.Outcome == RoleOutcome.Processed ? "Desktop.PreviewComplete" : "Desktop.RoleFailed");
+            if (_latestDictation is { } latest)
+            {
+                _latestDictation = latest with
+                {
+                    Role = role.Name,
+                    Text = result.Text,
+                    Polished = result.Outcome == RoleOutcome.Processed,
+                    Status = result.Error ?? status
+                };
+                _home.ShowDetails(_latestDictation);
+            }
             if (result.Recovery != RoleRecovery.Retry) _retry = null;
-            EndOverlay(L10n.Get(result.Outcome == RoleOutcome.Processed ? "Desktop.RoleComplete" : "Desktop.RoleFailed"));
+            if (result.Outcome == RoleOutcome.Processed) await SaveHistoryAsync(retry.SessionId, result.Text, replace: true);
+            EndOverlay(status);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         { if (!_quitting) EndOverlay(L10n.Get("Desktop.RecordingCancelled")); }
@@ -368,14 +388,14 @@ public sealed partial class MainWindow
         }
     }
 
-    private void SetPhase(string phase, bool recording = false)
+    private void SetPhase(string phase, bool recording = false, string? overlayText = null, bool showOverlay = true)
     {
         _overlayVersion++;
         _phase = phase;
         _home.SetRecording(recording);
         if (recording) _meterTimer.Start();
         else _meterTimer.Stop();
-        _overlay.Show(phase, recording);
+        if (showOverlay) _overlay.Show(overlayText ?? phase, recording);
         RefreshHome();
     }
 
@@ -386,13 +406,14 @@ public sealed partial class MainWindow
         _active = null;
         _hotkeys.SetCancelEnabled(CancelKey, false);
         _tray.CanCancel = false;
+        session.PlaybackMute?.Dispose();
         session.Recorder.Dispose();
         session.Cancel.Dispose();
         _phase = L10n.Get("Desktop.DictationReady");
         _home.SetRecording(false);
         EndOverlay(terminal);
         RefreshHome();
-        _ = ReleaseIdleSpeechAsync();
+        ScheduleSpeechRelease();
     }
 
     private async void EndOverlay(string terminal)

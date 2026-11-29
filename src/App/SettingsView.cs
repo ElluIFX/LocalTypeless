@@ -1,0 +1,121 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using OpenTypeless.Core;
+
+namespace OpenTypeless;
+
+public sealed class SettingsView : UserControl
+{
+    internal ComboBox ThemeChoice { get; } = Choice(nameof(ThemeChoice), "FollowSystem", "Light", "Dark");
+    internal ComboBox MaterialChoice { get; } = Choice(nameof(MaterialChoice), "Mica", "Acrylic", "Solid");
+    internal ComboBox InterfaceLanguageChoice { get; } = Choice(nameof(InterfaceLanguageChoice));
+    internal ComboBox RecordingDeviceChoice { get; } = Choice(nameof(RecordingDeviceChoice));
+    internal ComboBox TextDeliveryChoice { get; } = Choice(nameof(TextDeliveryChoice));
+    internal ComboBox ClipboardAfterPasteChoice { get; } = Choice(nameof(ClipboardAfterPasteChoice));
+    internal ComboBox CloseBehaviorChoice { get; } = Choice(nameof(CloseBehaviorChoice));
+    internal ComboBox HistoryRetentionChoice { get; } = Choice(nameof(HistoryRetentionChoice));
+    internal ToggleSwitch MuteMediaDuringDictationChoice { get; } = new() { Name = nameof(MuteMediaDuringDictationChoice) };
+    internal TextBlock MaterialState { get; } = SettingsPageRegistry.Description();
+    internal TextBlock RecordingDeviceStatus { get; } = SettingsPageRegistry.Description(live: true);
+    internal TextBlock TextDeliveryHelp { get; } = SettingsPageRegistry.Description();
+    internal TextBlock LoginStartupStatus { get; } = SettingsPageRegistry.Description("Settings.LoginStartupReading", live: true);
+    internal ToggleSwitch LoginStartupChoice { get; } = new() { Name = nameof(LoginStartupChoice), IsEnabled = false };
+    internal NumberBox HoldThresholdChoice { get; } = new()
+    {
+        Name = nameof(HoldThresholdChoice),
+        Minimum = 100,
+        Maximum = 1000,
+        SmallChange = 10,
+        LargeChange = 50,
+        SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline
+    };
+
+    public SettingsView()
+    {
+        InterfaceLanguageChoice.Items.Add(Option("FollowSystem", "system"));
+        InterfaceLanguageChoice.Items.Add(Option("UiLanguageChinese", "zh-CN"));
+        InterfaceLanguageChoice.Items.Add(Option("UiLanguageEnglish", "en-US"));
+        MaterialState.Visibility = Visibility.Collapsed;
+        RecordingDeviceStatus.Visibility = Visibility.Collapsed;
+
+        RecordingDeviceChoice.Items.Add(Option("RecordingDeviceDefault"));
+
+        var registry = new SettingsPageRegistry();
+        var appearance = registry.RegisterGroup("Settings.Appearance");
+        appearance.RegisterRow(new("Settings.AppTheme", ThemeChoice)
+        {
+            Icon = new FontIcon { Glyph = "\uE790", FontSize = 20 }
+        });
+        appearance.RegisterRow(new("Settings.WindowBackground", MaterialChoice)
+        {
+            Description = MaterialState,
+            Icon = new FontIcon { Glyph = "\uE81E", FontSize = 20 }
+        });
+        appearance.RegisterRow(new("Settings.InterfaceLanguage", InterfaceLanguageChoice)
+        {
+            DescriptionKey = "Settings.InterfaceLanguageHelp",
+            Icon = new SymbolIcon { Symbol = Symbol.World }
+        });
+
+        var input = registry.RegisterGroup("Settings.RecordingAndInput");
+        input.RegisterRow(new("Settings.RecordingDevice", RecordingDeviceChoice)
+        {
+            DescriptionKey = "Settings.RecordingDeviceHelp",
+            Details = [RecordingDeviceStatus],
+            Icon = new FontIcon { Glyph = "\uE720", FontSize = 20 }
+        });
+        input.RegisterRow(new("Settings.MuteMediaDuringDictation", MuteMediaDuringDictationChoice)
+        {
+            DescriptionKey = "Settings.MuteMediaDuringDictationHelp",
+            Icon = new FontIcon { Glyph = "\uE74F", FontSize = 20 }
+        });
+        input.RegisterRow(new("Settings.TextDeliveryMode", TextDeliveryChoice)
+        {
+            Description = TextDeliveryHelp,
+            Icon = new FontIcon { Glyph = "\uE765", FontSize = 20 }
+        });
+        input.RegisterRow(new("Settings.ClipboardAfterPaste", ClipboardAfterPasteChoice)
+        {
+            DescriptionKey = "Settings.ClipboardAfterPasteHelp",
+            Icon = new SymbolIcon { Symbol = Symbol.Paste }
+        });
+
+        var shortcuts = registry.RegisterGroup("Settings.Shortcuts");
+        shortcuts.RegisterRow(new("Settings.HoldThreshold", HoldThresholdChoice)
+        {
+            DescriptionKey = "Settings.HoldThresholdHelp",
+            Icon = new FontIcon { Glyph = "\uE823", FontSize = 20 }
+        });
+
+        var history = registry.RegisterGroup("Settings.DictationHistory");
+        history.RegisterRow(new("Settings.HistoryRetention", HistoryRetentionChoice)
+        {
+            DescriptionKey = "Settings.HistoryRetentionHelp",
+            Icon = new FontIcon { Glyph = "\uE81C", FontSize = 20 }
+        });
+
+        var lifecycle = registry.RegisterGroup("Settings.StartupAndClose");
+        lifecycle.RegisterRow(new("Settings.LoginStartup", LoginStartupChoice)
+        {
+            Description = LoginStartupStatus,
+            Icon = new FontIcon { Glyph = "\uE7E8", FontSize = 20 }
+        });
+        lifecycle.RegisterRow(new("Settings.CloseBehavior", CloseBehaviorChoice)
+        {
+            DescriptionKey = "Settings.CloseBehaviorHelp",
+            Icon = new SymbolIcon { Symbol = Symbol.Cancel }
+        });
+
+        Content = registry.Render();
+    }
+
+    private static ComboBox Choice(string name, params string[] values)
+    {
+        var choice = new ComboBox { Name = name };
+        foreach (var value in values) choice.Items.Add(Option(value));
+        return choice;
+    }
+
+    private static ComboBoxItem Option(string key, string? tag = null) =>
+        new() { Content = L10n.Get("Settings." + key), Tag = tag };
+}

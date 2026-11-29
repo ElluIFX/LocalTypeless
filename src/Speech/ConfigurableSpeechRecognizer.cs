@@ -37,7 +37,9 @@ public sealed class ConfigurableSpeechRecognizer(
         await RequestAsync(ResolveSettings(settings), SpeechTask.Dictation, cancellationToken, prepare: true)
             .ConfigureAwait(false);
 
-    public async Task ReleaseAsync(CancellationToken cancellationToken = default)
+    public Task ReleaseAsync(CancellationToken cancellationToken = default) => ReleaseAsync(null, cancellationToken);
+
+    public async Task ReleaseAsync(Predicate<string>? matchesModel, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
@@ -45,6 +47,7 @@ public sealed class ConfigurableSpeechRecognizer(
         try
         {
             operation.Token.ThrowIfCancellationRequested();
+            if (matchesModel is not null && (_configuration is null || !matchesModel(_configuration.ModelId))) return;
             await Task.Run(StopWorker).ConfigureAwait(false);
             LastRuntime = null;
         }
@@ -62,6 +65,7 @@ public sealed class ConfigurableSpeechRecognizer(
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var settings = options.Settings ?? getSettings() ?? new LocalSpeechSettings();
         var engine = ResolveSettings(settings);
+        var maximum = engine.Model.Engine == "qwen_asr" ? settings.QwenSegmentSeconds * SampleRate : MaxSamples;
         var language = string.Equals(options.Language, "auto", StringComparison.OrdinalIgnoreCase)
             ? settings.Language : options.Language;
         var hotwords = options.PreferredTerms?.Where(term => !string.IsNullOrWhiteSpace(term))
@@ -72,7 +76,7 @@ public sealed class ConfigurableSpeechRecognizer(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var remaining = mono16Khz[offset..];
-            var count = SpeechWindow.Split(remaining.Span, MaxSamples);
+            var count = SpeechWindow.Split(remaining.Span, maximum);
             var samples = remaining[..count];
             if (SpeechWindow.HasSignal(samples.Span))
             {
@@ -91,7 +95,10 @@ public sealed class ConfigurableSpeechRecognizer(
                         if (end > start)
                         {
                             yield return new SpeechSegment(startOffset + TimeSpan.FromSeconds(start),
-                                startOffset + TimeSpan.FromSeconds(end), segment.Text.Trim());
+                                startOffset + TimeSpan.FromSeconds(end), segment.Text.Trim())
+                            {
+                                Tokens = ConvertTokens(segment.Tokens, duration, startOffset)
+                            };
                         }
                     }
                 }
@@ -99,6 +106,20 @@ public sealed class ConfigurableSpeechRecognizer(
             offset += count;
         }
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    private static IReadOnlyList<SpeechToken> ConvertTokens(WorkerToken[]? tokens, double duration, TimeSpan offset)
+    {
+        if (tokens is null) return [];
+        var output = new List<SpeechToken>(tokens.Length);
+        foreach (var token in tokens)
+        {
+            if (!double.IsFinite(token.Start) || !double.IsFinite(token.End) ||
+                token.End < token.Start || string.IsNullOrWhiteSpace(token.Text)) continue;
+            output.Add(new SpeechToken(offset + TimeSpan.FromSeconds(Math.Clamp(token.Start, 0, duration)),
+                offset + TimeSpan.FromSeconds(Math.Clamp(token.End, 0, duration)), token.Text));
+        }
+        return output;
     }
 
     private static EngineSettings ResolveSettings(LocalSpeechSettings settings)
@@ -127,26 +148,55 @@ public sealed class ConfigurableSpeechRecognizer(
         try
         {
             token.ThrowIfCancellationRequested();
-            var (workerOptions, revision) = await models.GetWorkerOptionsAsync(model, task, token).ConfigureAwait(false);
+            var (workerOptions, revision) = await models.GetWorkerOptionsAsync(model, settings, task, token).ConfigureAwait(false);
             var initializationOptions = new Dictionary<string, object>();
             switch (model.Engine)
             {
                 case "qwen_asr":
                     initializationOptions["nCtx"] = settings.QwenContextLength;
+                    initializationOptions["chunkSize"] = settings.QwenSegmentSeconds;
+                    initializationOptions["dmlPadTo"] = settings.QwenDirectMlPaddingSeconds;
+                    initializationOptions["vulkanForceFp32"] = settings.QwenVulkanForceFp32;
                     workerOptions["temperature"] = double.IsFinite(settings.Temperature)
                         ? Math.Clamp(settings.Temperature, 0, 2) : 0.4;
                     break;
                 case "fun_asr_nano":
                     initializationOptions["similarThreshold"] = settings.FunHotwordSimilarity;
                     initializationOptions["maxHotwords"] = settings.FunMaxHotwords;
+                    initializationOptions["nPredict"] = settings.FunTokenLimit;
+                    if (settings.FunDecoderThreads > 0) initializationOptions["nThreads"] = settings.FunDecoderThreads;
+                    initializationOptions["dmlPadTo"] = settings.FunDirectMlPaddingSeconds;
+                    initializationOptions["vulkanForceFp32"] = settings.FunVulkanForceFp32;
+                    initializationOptions["enableCtc"] = settings.FunUseCtc;
                     break;
                 case "sensevoice":
                     initializationOptions["topK"] = settings.SenseVoiceCandidateCount;
+                    initializationOptions["dmlPadTo"] = settings.SenseVoiceDirectMlPaddingSeconds;
                     workerOptions["itn"] = settings.InverseTextNormalization;
                     break;
                 case "paraformer":
                     initializationOptions["numThreads"] = settings.ParaformerCpuThreads;
                     break;
+            }
+            var alignerProvider = settings.AlignerEncoder switch
+            {
+                AlignmentEncoderBackend.Cpu => "CPU",
+                AlignmentEncoderBackend.DirectMl => "DML",
+                _ => provider
+            };
+            var alignerUseGpu = settings.AlignerDecoder switch
+            {
+                AlignmentDecoderBackend.Cpu => false,
+                AlignmentDecoderBackend.Vulkan => true,
+                _ => useGpu
+            };
+            if (workerOptions.ContainsKey("alignerModelDirectory"))
+            {
+                workerOptions["alignerOnnxProvider"] = alignerProvider;
+                workerOptions["alignerUseGpu"] = alignerUseGpu;
+                workerOptions["alignerNCtx"] = settings.AlignerContextLength;
+                workerOptions["alignerDmlPadTo"] = settings.AlignerDirectMlPaddingSeconds;
+                workerOptions["alignerIdleSeconds"] = settings.AlignerIdleSeconds;
             }
             var configuration = new WorkerConfiguration(model.Id, revision, provider, useGpu,
                 JsonSerializer.Serialize(initializationOptions));
@@ -215,7 +265,7 @@ public sealed class ConfigurableSpeechRecognizer(
                 var fallback = UsedAccelerationFallback(backend, provider, useGpu);
                 if (reply.AlignerBackend is { } alignerBackend)
                 {
-                    fallback |= UsedAccelerationFallback(alignerBackend, provider, useGpu);
+                    fallback |= UsedAccelerationFallback(alignerBackend, alignerProvider, alignerUseGpu);
                     backend += $" + Qwen3-ForcedAligner ({alignerBackend})";
                 }
                 LastRuntime = new(model.Id, backend, fallback);
@@ -348,5 +398,6 @@ public sealed class ConfigurableSpeechRecognizer(
     private sealed record EngineSettings(LocalSpeechSettings Settings, SpeechModelDefinition Model, string Provider, bool UseGpu);
     private sealed record WorkerConfiguration(string ModelId, string Revision, string Provider, bool UseGpu, string InitializationOptions);
     private sealed record WorkerResponse(WorkerSegment[]? Segments, string? Backend, string? AlignerBackend, string? Error);
-    private sealed record WorkerSegment(double Start, double End, string Text);
+    private sealed record WorkerSegment(double Start, double End, string Text, WorkerToken[]? Tokens);
+    private sealed record WorkerToken(double Start, double End, string Text);
 }

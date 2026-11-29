@@ -37,7 +37,7 @@
     <value>Choose file</value>
   </data>
   <data name="ChooseMedia" xml:space="preserve">
-    <value>Choose an audio or video file</value>
+    <value>Add audio or video files</value>
   </data>
   <data name="Copy" xml:space="preserve">
     <value>Copy</value>
@@ -97,10 +97,10 @@
     <value>Multilingual recognition with an ONNX encoder and a GGUF decoder</value>
   </data>
   <data name="HoldThreshold" xml:space="preserve">
-    <value>Hybrid hold threshold (ms)</value>
+    <value>Hold threshold (ms)</value>
   </data>
   <data name="HoldThresholdHelp" xml:space="preserve">
-    <value>After holding for this long, release to stop recording</value>
+    <value>Time required to recognize a long press</value>
   </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Could not import model files. {0}</value>
@@ -223,8 +223,14 @@
     <value>Last run · {0}{1}</value>
   </data>
   <data name="LatestDictation" xml:space="preserve">
-    <value>Latest dictation</value>
+    <value>Latest dictation details</value>
   </data>
+  <data name="OriginalTranscript" xml:space="preserve"><value>Original transcript</value></data>
+  <data name="SelectedText" xml:space="preserve"><value>Selected text</value></data>
+  <data name="LlmResult" xml:space="preserve"><value>LLM output</value></data>
+  <data name="DeliveredText" xml:space="preserve"><value>Text prepared for insertion</value></data>
+  <data name="DictationStatistics" xml:space="preserve"><value>Dictation statistics</value></data>
+  <data name="AverageDictationDuration" xml:space="preserve"><value>Average recording time</value></data>
   <data name="LicensesDescription" xml:space="preserve">
     <value>The distribution includes licenses for speech components, FFmpeg, and other dependencies. Model publishers provide the terms for model weights</value>
   </data>
@@ -261,6 +267,7 @@
   <data name="ModelFiles" xml:space="preserve">
     <value>Model files</value>
   </data>
+  <data name="ModelTransferProgress" xml:space="preserve"><value>{0} · {1:P0}</value></data>
   <data name="ModelInstalled" xml:space="preserve">
     <value>Model files installed</value>
   </data>
@@ -277,13 +284,13 @@
     <value>Dictation</value>
   </data>
   <data name="NavRoles" xml:space="preserve">
-    <value>Roles</value>
+    <value>Post-processing roles</value>
   </data>
   <data name="NavSettings" xml:space="preserve">
     <value>Settings</value>
   </data>
   <data name="NavSubtitles" xml:space="preserve">
-    <value>File subtitles</value>
+    <value>Subtitle generation</value>
   </data>
   <data name="NavVocabulary" xml:space="preserve">
     <value>Vocabulary</value>
@@ -378,9 +385,6 @@
   <data name="SubtitleProgress" xml:space="preserve">
     <value>Subtitle transcription progress</value>
   </data>
-  <data name="TestRecording" xml:space="preserve">
-    <value>Test recording</value>
-  </data>
   <data name="ThirdPartyLicenses" xml:space="preserve">
     <value>Third-party licenses</value>
   </data>
@@ -403,12 +407,13 @@
     <value>Window background</value>
   </data>
   <data name="RecordingAndInput" xml:space="preserve"><value>Recording and input</value></data>
-  <data name="NavSpeech" xml:space="preserve"><value>Local speech recognition</value></data>
+  <data name="NavSpeech" xml:space="preserve"><value>Speech recognition</value></data>
   <data name="NavProviders" xml:space="preserve"><value>LLM services</value></data>
   <data name="RecordingDevice" xml:space="preserve"><value>Recording device</value></data>
   <data name="RecordingDeviceHelp" xml:space="preserve"><value>Choose the microphone for the next recording</value></data>
   <data name="RecordingDeviceDefault" xml:space="preserve"><value>System default</value></data>
-  <data name="RefreshRecordingDevices" xml:space="preserve"><value>Refresh recording devices</value></data>
+  <data name="MuteMediaDuringDictation" xml:space="preserve"><value>Mute media while dictating</value></data>
+  <data name="MuteMediaDuringDictationHelp" xml:space="preserve"><value>Temporarily mute Windows playback devices while the microphone records</value></data>
   <data name="RecordingDeviceDisconnected" xml:space="preserve"><value>Selected device disconnected</value></data>
   <data name="RecordingDeviceUnavailable" xml:space="preserve"><value>Selected device unavailable</value></data>
   <data name="RecordingDevicesUnavailable" xml:space="preserve"><value>Could not list recording devices. {0}</value></data>
@@ -416,7 +421,7 @@
   <data name="DeliveryAutomatic" xml:space="preserve"><value>Automatic</value></data>
   <data name="DeliveryAutomaticHelp" xml:space="preserve"><value>Choose a compatible method for the focused editor</value></data>
   <data name="DeliveryKeystrokes" xml:space="preserve"><value>Simulate keystrokes</value></data>
-  <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>Send the transcript as keystrokes</value></data>
+  <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>Prefer simulated keystrokes. Use paste if the keystroke method cannot insert the text.</value></data>
   <data name="DeliveryClipboard" xml:space="preserve"><value>Paste from clipboard</value></data>
   <data name="DeliveryClipboardHelp" xml:space="preserve"><value>Send the transcript using the paste shortcut</value></data>
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>Clipboard after pasting</value></data>
@@ -439,12 +444,52 @@
   <data name="CloseAndExit" xml:space="preserve"><value>Exit app</value></data>
   <data name="AddMedia" xml:space="preserve"><value>Add files</value></data>
   <data name="RemoveSelectedFile" xml:space="preserve"><value>Remove selected file</value></data>
-  <data name="MediaQueue" xml:space="preserve"><value>Files to transcribe</value></data>
+  <data name="MediaQueue" xml:space="preserve"><value>File queue</value></data>
   <data name="ExportText" xml:space="preserve"><value>Export transcript as TXT</value></data>
   <data name="ExportCompletedFiles" xml:space="preserve"><value>Export completed files</value></data>
   <data name="TranscribeSelectedAgain" xml:space="preserve"><value>Transcribe selected file again</value></data>
-  <data name="ReleaseModelAfterUse" xml:space="preserve"><value>Release model after use</value></data>
-  <data name="ReleaseModelAfterUseHelp" xml:space="preserve"><value>Frees memory when recognition finishes. The next task loads the model again.</value></data>
+  <data name="SubtitleDropHint" xml:space="preserve"><value>You can also drop media from an app running as administrator</value></data>
+  <data name="SubtitleDropReady" xml:space="preserve"><value>Release to add files</value></data>
+  <data name="PolishFileSubtitles" xml:space="preserve"><value>LLM polish</value></data>
+  <data name="SubtitlePolishSetup" xml:space="preserve"><value>Choose an LLM service for Automatic polishing to use subtitle polishing</value></data>
+  <data name="SubtitleFollowLatest" xml:space="preserve"><value>Follow new subtitles</value></data>
+  <data name="OpenSavedTranscript" xml:space="preserve"><value>Open saved transcript</value></data>
+  <data name="ExportTimeline" xml:space="preserve"><value>Export token timeline (JSON)</value></data>
+  <data name="ExportMerged" xml:space="preserve"><value>Export merged text (TXT)</value></data>
+  <data name="ExportBesideMedia" xml:space="preserve"><value>Export beside source files</value></data>
+  <data name="ReleaseModel" xml:space="preserve"><value>Release speech model</value></data>
+  <data name="ReleaseModelHelp" xml:space="preserve"><value>Choose how long to keep the model in memory after a task finishes</value></data>
+  <data name="ReleaseModelNever" xml:space="preserve"><value>Keep in memory</value></data>
+  <data name="ReleaseModelImmediately" xml:space="preserve"><value>Immediately</value></data>
+  <data name="ReleaseModelDelay" xml:space="preserve"><value>After {0} minutes</value></data>
   <data name="PreloadModel" xml:space="preserve"><value>Preload model at startup</value></data>
   <data name="PreloadModelHelp" xml:space="preserve"><value>Loads the selected model in the background before your first dictation.</value></data>
+  <data name="DictationHistory" xml:space="preserve"><value>Dictation history</value></data>
+  <data name="HistoryRetention" xml:space="preserve"><value>History retention</value></data>
+  <data name="HistoryRetentionHelp" xml:space="preserve"><value>Dictations are saved on this device and deleted after the selected period</value></data>
+  <data name="HistoryOneYear" xml:space="preserve"><value>1 year</value></data>
+  <data name="HistoryOneMonth" xml:space="preserve"><value>1 month</value></data>
+  <data name="HistorySevenDays" xml:space="preserve"><value>7 days</value></data>
+  <data name="HistoryOneDay" xml:space="preserve"><value>1 day</value></data>
+  <data name="HistoryOff" xml:space="preserve"><value>Off</value></data>
+  <data name="DisableHistoryTitle" xml:space="preserve"><value>Turn off dictation history?</value></data>
+  <data name="DisableHistoryConfirmation" xml:space="preserve"><value>This deletes saved dictations from this device and removes history from the dictation page.</value></data>
+  <data name="DisableHistoryAction" xml:space="preserve"><value>Turn off and delete</value></data>
+  <data name="SearchHistory" xml:space="preserve"><value>Search dictation history</value></data>
+  <data name="HistoryDate" xml:space="preserve"><value>Dictation date</value></data>
+  <data name="PreviousHistoryDate" xml:space="preserve"><value>Previous day</value></data>
+  <data name="NextHistoryDate" xml:space="preserve"><value>Next day</value></data>
+  <data name="AllHistoryDates" xml:space="preserve"><value>All dates</value></data>
+  <data name="PreviousHistoryPage" xml:space="preserve"><value>Previous page</value></data>
+  <data name="NextHistoryPage" xml:space="preserve"><value>Next page</value></data>
+  <data name="CopyHistoryEntry" xml:space="preserve"><value>Copy dictation</value></data>
+  <data name="EmptyHistory" xml:space="preserve"><value>No dictations for this date range</value></data>
+  <data name="NoHistoryMatches" xml:space="preserve"><value>No dictations match your search</value></data>
+  <data name="HistoryReadFailed" xml:space="preserve"><value>Could not read dictation history</value></data>
+  <data name="HistorySaveFailed" xml:space="preserve"><value>Could not save this result to dictation history</value></data>
+  <data name="HistoryCleanupFailed" xml:space="preserve"><value>Could not delete expired dictation history</value></data>
+  <data name="HistoryToday" xml:space="preserve"><value>Today</value></data>
+  <data name="StartFileTranscription" xml:space="preserve"><value>Transcribe</value></data>
+  <data name="RetranscribeFile" xml:space="preserve"><value>Transcribe again</value></data>
+  <data name="TranscribeQueue" xml:space="preserve"><value>Transcribe queue</value></data>
 </root>

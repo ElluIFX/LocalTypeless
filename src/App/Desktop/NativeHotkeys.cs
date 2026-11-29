@@ -2,12 +2,14 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using OpenTypeless.Core;
+using Input = OpenTypeless.Desktop.NativeInput.Input;
 
 namespace OpenTypeless.Desktop;
 
 public sealed class NativeHotkeys : IDisposable
 {
     private const byte Escape = 0x1B;
+    private const int ForwardedMouseTag = 0x4F545052;
     private readonly DispatcherQueue _dispatcher;
     private readonly nint _window;
     private readonly HookProc _keyboardProc;
@@ -23,10 +25,15 @@ public sealed class NativeHotkeys : IDisposable
     private readonly uint _threadId;
     private readonly ManualResetEventSlim _stop = new();
     private readonly WindowSubclass _subclass;
+    private readonly Timer _pressTimer;
     private const uint Reinstall = 0x8001;
+    private const uint PressExpired = 0x8002;
     private bool _disposed;
     private bool _suspended;
     private uint _suspensionVersion;
+    private PendingPress? _pendingPress;
+    private int _holdThresholdMilliseconds = AppSettings.DefaultHoldThresholdMilliseconds;
+    private long _editorInputRevision;
 
     public NativeHotkeys(nint hwnd)
     {
@@ -35,6 +42,7 @@ public sealed class NativeHotkeys : IDisposable
         _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("A dispatcher queue is required.");
         _keyboardProc = HandleKeyboard;
         _mouseProc = HandleMouse;
+        _pressTimer = new Timer(_ => PostThreadMessage(_threadId, PressExpired, 0, 0));
         var ready = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
         _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "OpenTypeless shortcuts" };
         _thread.Start();
@@ -50,10 +58,12 @@ public sealed class NativeHotkeys : IDisposable
     }
 
     public event Action<int, bool, long>? Edge;
+    public event Action? HoldPreparing;
     public event Action<uint, bool>? CaptureMouseEdge;
     public event Action<uint, bool>? CaptureKeyboardEdge;
     public event Action<bool>? AvailabilityChanged;
     public event Action? InputReset;
+    internal long EditorInputRevision => Interlocked.Read(ref _editorInputRevision);
 
     public bool IsSuspended
     {
@@ -65,6 +75,7 @@ public sealed class NativeHotkeys : IDisposable
                 if (_suspended == value) return;
                 _suspended = value;
                 _suspensionVersion++;
+                ClearPendingPress();
                 foreach (var binding in _bindings.Values)
                 {
                     binding.Active = false;
@@ -72,6 +83,11 @@ public sealed class NativeHotkeys : IDisposable
                 }
             }
         }
+    }
+
+    public int HoldThresholdMilliseconds
+    {
+        set { lock (_gate) _holdThresholdMilliseconds = value; }
     }
 
     public bool TrySet(int id, Hotkey shortcut, out string? error)
@@ -82,45 +98,27 @@ public sealed class NativeHotkeys : IDisposable
             error = L10n.Get("Core.PrimaryMouseButtonsReserved");
             return false;
         }
-        var keys = new HashSet<byte>();
-        const uint modifierMask = 0xFu;
-        if ((shortcut.Modifiers & ~modifierMask) != 0 || shortcut.Keys.Any(key => key is 0 or > 254))
-        {
-            error = L10n.Get("Desktop.InvalidShortcutKey");
-            return false;
-        }
-
-        foreach (var key in shortcut.Keys) keys.Add(Group((byte)key));
-        if ((shortcut.Modifiers & 1) != 0) keys.Add(0x12);
-        if ((shortcut.Modifiers & 2) != 0) keys.Add(0x11);
-        if ((shortcut.Modifiers & 4) != 0) keys.Add(0x10);
-        if ((shortcut.Modifiers & 8) != 0) keys.Add(0x5B);
-
-        if (keys.Count == 0 || keys.Contains(Escape))
-        {
-            error = L10n.Get("Desktop.ShortcutEscapeReserved");
-            return false;
-        }
+        var keys = shortcut.MatchingKeys().ToHashSet();
 
         lock (_gate)
         {
-            if (_bindings.TryGetValue(id, out var previous) && previous.Keys.SetEquals(keys)) return true;
+            if (_bindings.TryGetValue(id, out var previous) && previous.Mode == shortcut.Mode && previous.Keys.SetEquals(keys)) return true;
             foreach (var (otherId, other) in _bindings)
             {
-                if (otherId == id) continue;
-                if (!other.Keys.IsSubsetOf(keys) && !keys.IsSubsetOf(other.Keys)) continue;
+                if (otherId == id || !Hotkey.ChordsOverlap(keys, other.Keys)) continue;
                 error = L10n.Get("Desktop.ShortcutOverlaps");
                 return false;
             }
 
-            SetBinding(id, keys);
+            SetBinding(id, keys, shortcut.Mode);
             return true;
         }
     }
 
-    private void SetBinding(int id, HashSet<byte> keys)
+    private void SetBinding(int id, HashSet<byte> keys, TriggerMode mode)
     {
-        _bindings[id] = new Binding(keys);
+        if (_pendingPress?.Id == id) ClearPendingPress();
+        _bindings[id] = new Binding(keys, mode);
         UpdateObservedKeys();
         _bindings[id].Blocked = keys.All(IsDown);
     }
@@ -131,7 +129,7 @@ public sealed class NativeHotkeys : IDisposable
         {
             if (_bindings.TryGetValue(id, out var binding) && !binding.IsCancel)
                 throw new ArgumentException("The cancellation ID is already assigned.", nameof(id));
-            if (enabled && binding is null) SetBinding(id, [Escape]);
+            if (enabled && binding is null) SetBinding(id, [Escape], TriggerMode.Toggle);
             else if (!enabled && binding is not null) Remove(id);
         }
     }
@@ -139,7 +137,10 @@ public sealed class NativeHotkeys : IDisposable
     public void Remove(int id)
     {
         lock (_gate)
+        {
+            if (_pendingPress?.Id == id) ClearPendingPress();
             if (_bindings.Remove(id)) UpdateObservedKeys();
+        }
     }
 
     public void Dispose()
@@ -147,7 +148,9 @@ public sealed class NativeHotkeys : IDisposable
         lock (_gate)
         {
             if (_disposed) return;
+            ClearPendingPress();
             _disposed = true;
+            _pressTimer.Dispose();
             _bindings.Clear();
         }
         WTSUnRegisterSessionNotification(_window);
@@ -163,7 +166,7 @@ public sealed class NativeHotkeys : IDisposable
         for (var key = 1; key < 255; key++)
         {
             var observed = key is not (0x10 or 0x11 or 0x12) &&
-                           _bindings.Values.Any(binding => binding.Keys.Contains(Group((byte)key)));
+                           _bindings.Values.Any(binding => binding.Matches((byte)key));
             if (observed && !_observed[key]) _down[key] = (GetAsyncKeyState(key) & 0x8000) != 0;
             else if (!observed) _down[key] = false;
             _observed[key] = observed;
@@ -196,6 +199,7 @@ public sealed class NativeHotkeys : IDisposable
                     do
                     {
                         result = GetMessage(out message, 0, 0, 0);
+                        if (result > 0 && message.Id == PressExpired) ResolvePressTimeout();
                     } while (result > 0 && message.Id != Reinstall);
                     if (result == 0) return;
                     error = Marshal.GetLastWin32Error();
@@ -227,6 +231,7 @@ public sealed class NativeHotkeys : IDisposable
         lock (_gate)
         {
             _suspensionVersion++;
+            ClearPendingPress();
             Array.Clear(_observed);
             Array.Clear(_down);
             Array.Clear(_consumed);
@@ -239,6 +244,7 @@ public sealed class NativeHotkeys : IDisposable
                 binding.Blocked = binding.Keys.All(IsDown);
             }
         }
+        Interlocked.Increment(ref _editorInputRevision);
         _dispatcher.TryEnqueue(() => InputReset?.Invoke());
     }
 
@@ -250,17 +256,18 @@ public sealed class NativeHotkeys : IDisposable
             var flags = Marshal.ReadInt32(data, 8);
             if (key is > 0 and < 255 && (flags & 0x10) == 0)
             {
-                var physical = key switch
-                {
-                    0x10 => Marshal.ReadInt32(data, 4) == 0x36 ? (byte)0xA1 : (byte)0xA0,
-                    0x11 => (flags & 1) != 0 ? (byte)0xA3 : (byte)0xA2,
-                    0x12 => (flags & 1) != 0 ? (byte)0xA5 : (byte)0xA4,
-                    _ => (byte)key
-                };
+                var scan = (ushort)Marshal.ReadInt32(data, 4);
+                var physical = Hotkey.PhysicalKey((byte)key, scan, (flags & 1) != 0);
                 var isDown = message is 0x0100 or 0x0104;
+                var inputFlags = (uint)(flags & 1) | (isDown ? 0u : 2u);
+                var input = scan == 0 || key == 0x13
+                    ? NativeInput.Keyboard(physical, 0, inputFlags)
+                    : NativeInput.Keyboard(0, scan, inputFlags | 8u);
                 lock (_gate)
                     if (!_disposed && (CaptureButton(physical, isDown, _capturedKeyboard, CaptureKeyboardEdge) ||
-                        Process(physical, isDown))) return 1;
+                        Process(physical, isDown, input))) return 1;
+                if (isDown && physical is not (>= 0xA0 and <= 0xA5 or 0x5B or 0x5C))
+                    Interlocked.Increment(ref _editorInputRevision);
             }
         }
 
@@ -269,9 +276,15 @@ public sealed class NativeHotkeys : IDisposable
 
     private nint HandleMouse(int code, nuint message, nint data)
     {
+        if (code == 0 && message is (0x0201 or 0x0202 or 0x0204 or 0x0205) &&
+            (Marshal.ReadInt32(data, 12) & 1) == 0)
+            Interlocked.Increment(ref _editorInputRevision);
         if (code == 0 && message is 0x0207 or 0x0208 or 0x020B or 0x020C)
         {
             var flags = Marshal.ReadInt32(data, 12);
+            // Replayed mouse input can arrive while the forwarding thread holds the input lock.
+            if ((flags & 1) != 0 && Marshal.ReadIntPtr(data, IntPtr.Size == 8 ? 24 : 20) == ForwardedMouseTag)
+                return CallNextHookEx(0, code, message, data);
             byte key = message switch
             {
                 0x0207 or 0x0208 => 4,
@@ -281,8 +294,9 @@ public sealed class NativeHotkeys : IDisposable
             lock (_gate)
             {
                 if (!_disposed && (CaptureButton(key, isDown, _capturedMouse, CaptureMouseEdge) ||
-                    (flags & 1) == 0 && Process(key, isDown))) return 1;
+                    (flags & 1) == 0 && Process(key, isDown, NativeInput.MouseButton(key, isDown)))) return 1;
             }
+            if (isDown && (flags & 1) == 0) Interlocked.Increment(ref _editorInputRevision);
         }
 
         return CallNextHookEx(0, code, message, data);
@@ -309,18 +323,47 @@ public sealed class NativeHotkeys : IDisposable
         return captured || capturing && isDown;
     }
 
-    private bool Process(byte physical, bool isDown)
+    private bool Process(byte physical, bool isDown, Input input)
     {
         var consumed = _consumed[physical];
         if (!isDown) _consumed[physical] = false;
-        if (!_observed[physical] || _down[physical] == isDown) return consumed;
-        _down[physical] = isDown;
+        var changed = _observed[physical] && _down[physical] != isDown;
+        if (changed) _down[physical] = isDown;
         if (_suspended) return consumed;
 
-        var key = Group(physical);
+        PendingPress? forward = null;
+        if (_pendingPress is { } pending)
+        {
+            var complete = pending.Binding.Keys.All(IsDown);
+            if (Stopwatch.GetElapsedTime(pending.Started) >= pending.Threshold)
+            {
+                if (pending.Binding.Mode == TriggerMode.Hold) ActivateHold(pending);
+                else forward = EndPendingPress(pending, complete);
+            }
+            else if (!complete)
+            {
+                EndPendingPress(pending, blocked: false);
+                if (pending.Binding.Mode == TriggerMode.Toggle && MatchesOriginalTarget(pending))
+                    PostEdge(pending.Id, pending.Binding, true);
+                else forward = pending;
+            }
+            else if (isDown && !consumed && !pending.Binding.Matches(physical) &&
+                     physical is not (>= 0xA0 and <= 0xA5 or 0x5B or 0x5C))
+            {
+                // Deliver the withheld press before the key that interrupted the chord.
+                forward = EndPendingPress(pending, blocked: true);
+            }
+        }
+
+        if (changed) consumed = MatchChord(physical, isDown, input, consumed);
+        return forward is null ? consumed : ForwardWithCurrentInput(forward, physical, isDown, input, consumed);
+    }
+
+    private bool MatchChord(byte physical, bool isDown, Input input, bool consumed)
+    {
         foreach (var (id, binding) in _bindings)
         {
-            if (!binding.Keys.Contains(key)) continue;
+            if (!binding.Matches(physical)) continue;
             var allDown = binding.Keys.All(IsDown);
             if (!allDown)
             {
@@ -329,15 +372,107 @@ public sealed class NativeHotkeys : IDisposable
                 binding.Active = false;
                 PostEdge(id, binding, false);
             }
-            else if (!binding.Active && !binding.Blocked && isDown && (binding.IsCancel || !HasExtraModifier(binding.Keys)))
+            else if (!binding.Active && !binding.Blocked && isDown)
             {
+                if (consumed || binding.WaitsForPress && _pendingPress is not null)
+                {
+                    binding.Blocked = true;
+                    continue;
+                }
                 binding.Active = true;
                 _consumed[physical] = consumed = true;
-                PostEdge(id, binding, true);
+                if (binding.WaitsForPress)
+                {
+                    var pending = new PendingPress(id, binding, physical, input, GetForegroundWindow(), NativeInput.TargetWindow(input), Stopwatch.GetTimestamp(),
+                        TimeSpan.FromMilliseconds(_holdThresholdMilliseconds));
+                    _pendingPress = pending;
+                    _pressTimer.Change(_holdThresholdMilliseconds, Timeout.Infinite);
+                    if (binding.Mode == TriggerMode.Hold)
+                        _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
+                        {
+                            lock (_gate)
+                                if (_disposed || !ReferenceEquals(_pendingPress, pending)) return;
+                            HoldPreparing?.Invoke();
+                        });
+                }
+                else PostEdge(id, binding, true);
             }
         }
 
         return consumed;
+    }
+
+    private void ResolvePressTimeout()
+    {
+        lock (_gate)
+        {
+            if (_pendingPress is not { } pending) return;
+            var remaining = pending.Threshold - Stopwatch.GetElapsedTime(pending.Started);
+            if (remaining > TimeSpan.Zero)
+                _pressTimer.Change((int)Math.Ceiling(remaining.TotalMilliseconds), Timeout.Infinite);
+            else if (pending.Binding.Mode == TriggerMode.Hold) ActivateHold(pending);
+            else ReleasePendingPress();
+        }
+    }
+
+    private void ActivateHold(PendingPress pending)
+    {
+        ClearPendingPress();
+        if (!MatchesOriginalTarget(pending))
+        {
+            pending.Binding.Active = false;
+            pending.Binding.Blocked = pending.Binding.Keys.All(IsDown);
+            return;
+        }
+        PostEdge(pending.Id, pending.Binding, true);
+    }
+
+    private void ClearPendingPress()
+    {
+        if (_pendingPress is null) return;
+        _pendingPress = null;
+        _pressTimer.Change(Timeout.Infinite, Timeout.Infinite);
+    }
+
+    private PendingPress EndPendingPress(PendingPress pending, bool blocked)
+    {
+        ClearPendingPress();
+        pending.Binding.Active = false;
+        pending.Binding.Blocked = blocked;
+        return pending;
+    }
+
+    private void ReleasePendingPress()
+    {
+        if (_pendingPress is not { } pending) return;
+        EndPendingPress(pending, pending.Binding.Keys.All(IsDown));
+        if (MatchesOriginalTarget(pending) && NativeInput.Send(Forwarded(pending.Press)) == 1)
+        {
+            Interlocked.Increment(ref _editorInputRevision);
+            _consumed[pending.Physical] = false;
+        }
+    }
+
+    private static bool MatchesOriginalTarget(PendingPress pending) =>
+        pending.Foreground == GetForegroundWindow() && pending.Target == NativeInput.TargetWindow(pending.Press);
+
+    private static Input Forwarded(Input input)
+    {
+        if (input.Type == 0) input.Data.Mouse.Extra = ForwardedMouseTag;
+        return input;
+    }
+
+    private bool ForwardWithCurrentInput(PendingPress pending, byte physical, bool isDown, Input current, bool consumed)
+    {
+        if (!MatchesOriginalTarget(pending)) return consumed;
+        var sameRelease = physical == pending.Physical && !isDown;
+        var press = Forwarded(pending.Press);
+        var sent = sameRelease || !consumed ? NativeInput.Send(press, Forwarded(current)) : NativeInput.Send(press);
+        if (sent == 0) return consumed;
+        Interlocked.Increment(ref _editorInputRevision);
+        _consumed[pending.Physical] = false;
+        if (sameRelease && sent == 1) return false;
+        return consumed || sent == 2;
     }
 
     private void PostEdge(int id, Binding binding, bool isDown)
@@ -353,15 +488,6 @@ public sealed class NativeHotkeys : IDisposable
         });
     }
 
-    private static bool HasExtraModifier(HashSet<byte> keys) => HasExtra(0x10, keys) || HasExtra(0x11, keys) ||
-        HasExtra(0x12, keys) || HasExtra(0x5B, keys);
-
-    private static bool HasExtra(byte modifier, HashSet<byte> keys)
-    {
-        if (keys.Contains(modifier)) return false;
-        return (GetAsyncKeyState(modifier) & 0x8000) != 0 || modifier == 0x5B && (GetAsyncKeyState(0x5C) & 0x8000) != 0;
-    }
-
     private bool IsDown(byte key) => key switch
     {
         0x10 => _down[0xA0] || _down[0xA1],
@@ -371,19 +497,16 @@ public sealed class NativeHotkeys : IDisposable
         _ => _down[key]
     };
 
-    private static byte Group(byte key) => key switch
-    {
-        0xA0 or 0xA1 => 0x10,
-        0xA2 or 0xA3 => 0x11,
-        0xA4 or 0xA5 => 0x12,
-        0x5C => 0x5B,
-        _ => key
-    };
+    private sealed record PendingPress(int Id, Binding Binding, byte Physical, Input Press, nint Foreground, nint Target,
+        long Started, TimeSpan Threshold);
 
-    private sealed class Binding(HashSet<byte> keys)
+    private sealed class Binding(HashSet<byte> keys, TriggerMode mode)
     {
         public HashSet<byte> Keys { get; } = keys;
+        public TriggerMode Mode { get; } = mode;
         public bool IsCancel => Keys.Contains(Escape);
+        public bool WaitsForPress => !IsCancel && Mode is TriggerMode.Hold or TriggerMode.Toggle;
+        public bool Matches(byte physical) => Keys.Contains(physical) || Keys.Contains(Hotkey.ModifierGroup(physical));
         public bool Active { get; set; }
         public bool Blocked { get; set; }
     }

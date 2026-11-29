@@ -131,38 +131,40 @@ public sealed class FileTranscription(ISpeechRecognizer recognizer)
         string path, IReadOnlyList<SpeechSegment> segments, CancellationToken cancellationToken = default, bool overwrite = true) =>
         WriteTranscriptAsync(path, segments, plainText: true, cancellationToken, overwrite);
 
-    private static async Task WriteTranscriptAsync(string path, IReadOnlyList<SpeechSegment> segments,
-        bool plainText, CancellationToken cancellationToken, bool overwrite)
+    private static Task WriteTranscriptAsync(string path, IReadOnlyList<SpeechSegment> segments,
+        bool plainText, CancellationToken cancellationToken, bool overwrite) => WriteOutputAsync(path, async stream =>
+    {
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
+        var index = 1;
+        foreach (var segment in segments)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var text = segment.Text.Trim();
+            if (text.Length == 0) continue;
+            if (plainText)
+            {
+                await writer.WriteLineAsync(text.AsMemory(), cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            var start = Math.Max(0, segment.Start.Ticks / TimeSpan.TicksPerMillisecond);
+            var end = segment.End.Ticks / TimeSpan.TicksPerMillisecond;
+            if (end <= start) continue;
+            await writer.WriteAsync(
+                FormattableString.Invariant($"{index++}\r\n{SrtTime(start)} --> {SrtTime(end)}\r\n{text}\r\n\r\n").AsMemory(),
+                cancellationToken).ConfigureAwait(false);
+        }
+    }, cancellationToken, overwrite);
+
+    internal static async Task WriteOutputAsync(string path, Func<FileStream, Task> write,
+        CancellationToken cancellationToken, bool overwrite)
     {
         var fullPath = Path.GetFullPath(path);
         var temporaryPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".part";
         try
         {
-            await using (var writer = new StreamWriter(temporaryPath, false, new UTF8Encoding(false)))
-            {
-                var index = 1;
-                foreach (var segment in segments)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var text = segment.Text.Trim();
-                    if (text.Length == 0) continue;
-                    if (plainText)
-                    {
-                        await writer.WriteLineAsync(text.AsMemory(), cancellationToken).ConfigureAwait(false);
-                        continue;
-                    }
-                    var start = Math.Max(0, segment.Start.Ticks / TimeSpan.TicksPerMillisecond);
-                    var end = segment.End.Ticks / TimeSpan.TicksPerMillisecond;
-                    if (end <= start)
-                    {
-                        continue;
-                    }
-
-                    await writer.WriteAsync(
-                        FormattableString.Invariant($"{index++}\r\n{SrtTime(start)} --> {SrtTime(end)}\r\n{text}\r\n\r\n").AsMemory(),
-                        cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                bufferSize: 4096, options: FileOptions.Asynchronous))
+                await write(stream).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, fullPath, overwrite);
         }

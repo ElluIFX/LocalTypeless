@@ -7,16 +7,16 @@ using System.Text.RegularExpressions;
 namespace OpenTypeless.Core;
 
 [Flags]
-public enum RoleContext { None = 0, Selection = 1, Clipboard = 2 }
+public enum RoleContext { None = 0, Selection = 1, Clipboard = 2, Hotword = 4 }
 
 public sealed record RoleRoute(RoleSettings? Role, string Input, string OriginalText)
 {
-    public RoleContext Context => RoleRouter.GetRequiredContext(Role);
+    public RoleContext Context => RoleRouter.GetRequestedContext(Role);
 }
 
 public static partial class RoleRouter
 {
-    [GeneratedRegex(@"\{\{(input|selection|clipboard)\}\}", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\{\{(input|selection|clipboard|hotword)\}\}", RegexOptions.CultureInvariant)]
     private static partial Regex Variables();
 
     public static RoleRoute Resolve(AppSettings settings, string transcript, Guid? explicitRoleId = null)
@@ -26,12 +26,12 @@ public static partial class RoleRouter
 
         if (explicitRoleId is Guid roleId)
         {
-            RoleSettings? explicitRole = settings.Roles.FirstOrDefault(role => role.Id == roleId && role.Enabled);
+            RoleSettings? explicitRole = settings.Roles.FirstOrDefault(role => role.Id == roleId && role.Enabled && role.Kind == RoleKind.Custom);
             return CreateRoute(explicitRole, spoken, spoken, settings.Vocabulary);
         }
 
         string normalized = spoken.TrimStart(Separators);
-        var prefixRoles = settings.Roles.Where(role => role.Kind == RoleKind.Custom && role.Enabled)
+        var prefixRoles = settings.Roles.Where(role => role.Enabled && role.Kind == RoleKind.Custom)
             .Select(role => (Role: role, Prefix: NormalizePrefix(role.TriggerPrefix)))
             .Where(item => item.Prefix.Length != 0)
             .OrderByDescending(item => item.Prefix.Length);
@@ -47,10 +47,11 @@ public static partial class RoleRouter
             return CreateRoute(role, payload, spoken, settings.Vocabulary);
         }
 
-        return CreateRoute(FindOrdinaryRole(settings), spoken, spoken, settings.Vocabulary);
+        var polish = settings.Roles.Find(role => role.Kind == RoleKind.Polish && role.Enabled);
+        return CreateRoute(polish, spoken, spoken, settings.Vocabulary);
     }
 
-    public static RoleContext GetRequiredContext(RoleSettings? role)
+    public static RoleContext GetRequestedContext(RoleSettings? role)
     {
         var context = RoleContext.None;
         if (role is null) return context;
@@ -61,6 +62,7 @@ public static partial class RoleRouter
             {
                 "selection" => RoleContext.Selection,
                 "clipboard" => RoleContext.Clipboard,
+                "hotword" => RoleContext.Hotword,
                 _ => RoleContext.None
             };
         }
@@ -68,32 +70,16 @@ public static partial class RoleRouter
         return context;
     }
 
-    internal static string UseFieldReferences(string template) =>
-        Variables().Replace(template, match => $"`{match.Groups[1].Value}`");
-
     internal static string NormalizePrefix(string prefix) => prefix.Trim(Separators);
 
     private static readonly char[] Separators =
         [' ', '\t', '\r', '\n', '\u3000', ',', '，', ':', '：', '.', '。', '、', '!', '！', '?', '？', ';', '；'];
 
-    private static RoleSettings? FindOrdinaryRole(AppSettings settings)
-    {
-        if (settings.PolishEnabled)
-        {
-            RoleSettings? polish = settings.Roles.FirstOrDefault(role => role.Kind == RoleKind.Polish && role.Enabled);
-            if (polish is not null) return polish;
-        }
-
-        return settings.DefaultRoleEnabled
-            ? settings.Roles.FirstOrDefault(role => role.Kind == RoleKind.Default && role.Enabled)
-            : null;
-    }
-
     private static RoleRoute CreateRoute(RoleSettings? role, string payload, string original, List<VocabularyEntry> vocabulary) =>
         new(role, Vocabulary.Apply(payload, vocabulary), original);
 }
 
-public enum RoleOutcome { Raw, Processed, Fallback, Failed }
+public enum RoleOutcome { Raw, Processed, Failed }
 
 public enum RoleRecovery { None, Retry, RecordAgain }
 
@@ -102,14 +88,14 @@ public sealed record RoleResult(string Text, RoleOutcome Outcome, string? Error 
     public RoleRecovery Recovery { get; init; }
 }
 
-public sealed class RolePipeline(HttpClient client, ICredentialStore credentials)
+public sealed class RolePipeline(ProviderClient providerClient, ICredentialStore credentials)
 {
+    public RolePipeline(HttpClient client, ICredentialStore credentials) : this(new ProviderClient(client), credentials) { }
+
     private static readonly JsonSerializerOptions DataJson = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
-
-    private readonly ProviderClient _provider = new(client);
 
     public async Task<RoleResult> ProcessAsync(AppSettings settings, RoleRoute route, string? selection, string? clipboard,
         CancellationToken cancellationToken = default)
@@ -118,53 +104,47 @@ public sealed class RolePipeline(HttpClient client, ICredentialStore credentials
         if (route.Role is not { } role) return new(route.Input, RoleOutcome.Raw);
 
         var context = route.Context;
-        if (context.HasFlag(RoleContext.Selection) && string.IsNullOrWhiteSpace(selection))
-            return Failure(role, route, L10n.Get("Core.RoleSelectionUnavailable"), RoleRecovery.RecordAgain);
-        if (context.HasFlag(RoleContext.Clipboard) && string.IsNullOrWhiteSpace(clipboard))
-            return Failure(role, route, L10n.Get("Core.RoleClipboardUnavailable"), RoleRecovery.RecordAgain);
-        if (context == RoleContext.None && string.IsNullOrWhiteSpace(route.Input))
-            return new(route.OriginalText, RoleOutcome.Failed, L10n.Get("Core.RoleEmptyInput"))
-            {
-                Recovery = RoleRecovery.RecordAgain
-            };
+        selection = context.HasFlag(RoleContext.Selection) ? selection ?? "" : "";
+        clipboard = context.HasFlag(RoleContext.Clipboard) ? clipboard ?? "" : "";
+        if (string.IsNullOrWhiteSpace(route.Input) && string.IsNullOrWhiteSpace(selection) && string.IsNullOrWhiteSpace(clipboard))
+            return Failure(route, L10n.Get("Core.RoleEmptyInput"), RoleRecovery.RecordAgain);
 
         var provider = settings.Providers.Find(provider => provider.Id == role.ProviderId);
-        if (provider is null || string.IsNullOrWhiteSpace(role.Model))
+        if (provider is null || string.IsNullOrWhiteSpace(provider.Model))
         {
-            return Failure(role, route, L10n.Get("Core.RoleModelMissing"));
+            return Failure(route, L10n.Get("Core.RoleModelMissing"));
         }
 
         try
         {
-            string instructions = L10n.Get("Core.RoleDataBoundary") + "\n\n" + RoleRouter.UseFieldReferences(role.Prompt);
-            var fields = new Dictionary<string, string> { ["input"] = route.Input };
-            if (context.HasFlag(RoleContext.Selection)) fields.Add("selection", selection!);
-            if (context.HasFlag(RoleContext.Clipboard)) fields.Add("clipboard", clipboard!);
-            string? apiKey = credentials.Get(provider.Id);
-            string output = await _provider.CompleteRoleAsync(provider, role, instructions,
+            string instructions = L10n.Get("Core.RoleDataBoundary") + "\n\n" + role.Prompt.ReplaceLineEndings("\n");
+            var fields = new Dictionary<string, object> { ["input"] = route.Input };
+            if (context.HasFlag(RoleContext.Selection)) fields.Add("selection", selection);
+            if (context.HasFlag(RoleContext.Clipboard)) fields.Add("clipboard", clipboard);
+            if (context.HasFlag(RoleContext.Hotword)) fields.Add("hotword", Vocabulary.PreferredTerms(settings.Vocabulary));
+            string? apiKey = credentials.Get(provider.CredentialKey);
+            string output = await providerClient.CompleteWithInstructionsAsync(provider, instructions,
                 JsonSerializer.Serialize(fields, DataJson), apiKey, cancellationToken).ConfigureAwait(false);
             return new(output, RoleOutcome.Processed);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Failure(role, route, L10n.Get("Core.RoleProviderTimeout"));
+            return Failure(route, L10n.Get("Core.RoleProviderTimeout"));
         }
         catch (HttpRequestException)
         {
-            return Failure(role, route, L10n.Get("Core.RoleProviderUnreachable"));
+            return Failure(route, L10n.Get("Core.RoleProviderUnreachable"));
         }
         catch (Exception exception) when (exception is CryptographicException or IOException or UnauthorizedAccessException)
         {
-            return Failure(role, route, L10n.Get("Core.RoleProviderReadFailed"));
+            return Failure(route, L10n.Get("Core.RoleProviderReadFailed"));
         }
         catch (Exception exception) when (exception is ProviderException or ArgumentException)
         {
-            return Failure(role, route, exception.Message);
+            return Failure(route, exception.Message);
         }
     }
 
-    private static RoleResult Failure(RoleSettings role, RoleRoute route, string message, RoleRecovery recovery = RoleRecovery.Retry) =>
-        role.Kind is RoleKind.Polish or RoleKind.Default
-            ? new(route.Input, RoleOutcome.Fallback, message) { Recovery = recovery }
-            : new(route.OriginalText, RoleOutcome.Failed, message) { Recovery = recovery };
+    private static RoleResult Failure(RoleRoute route, string message, RoleRecovery recovery = RoleRecovery.Retry) =>
+        new(route.OriginalText, RoleOutcome.Failed, message) { Recovery = recovery };
 }

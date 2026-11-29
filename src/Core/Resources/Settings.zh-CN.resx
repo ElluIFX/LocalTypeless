@@ -37,7 +37,7 @@
     <value>选择文件</value>
   </data>
   <data name="ChooseMedia" xml:space="preserve">
-    <value>选择音频或视频文件</value>
+    <value>添加音频或视频文件</value>
   </data>
   <data name="Copy" xml:space="preserve">
     <value>复制</value>
@@ -97,10 +97,10 @@
     <value>多语言识别，采用 ONNX 编码器与 GGUF 解码器</value>
   </data>
   <data name="HoldThreshold" xml:space="preserve">
-    <value>混合模式长按判定时间（毫秒）</value>
+    <value>长按判定时间（毫秒）</value>
   </data>
   <data name="HoldThresholdHelp" xml:space="preserve">
-    <value>按住达到指定时间后，松开即结束录音</value>
+    <value>按住达到此时间即判定为长按</value>
   </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>无法导入模型文件。{0}</value>
@@ -223,8 +223,14 @@
     <value>上次实际推理 · {0}{1}</value>
   </data>
   <data name="LatestDictation" xml:space="preserve">
-    <value>最近一次听写</value>
+    <value>最近一次听写详情</value>
   </data>
+  <data name="OriginalTranscript" xml:space="preserve"><value>原始转写结果</value></data>
+  <data name="SelectedText" xml:space="preserve"><value>选区内容</value></data>
+  <data name="LlmResult" xml:space="preserve"><value>LLM 处理结果</value></data>
+  <data name="DeliveredText" xml:space="preserve"><value>待输入文本</value></data>
+  <data name="DictationStatistics" xml:space="preserve"><value>听写统计</value></data>
+  <data name="AverageDictationDuration" xml:space="preserve"><value>平均录音时长</value></data>
   <data name="LicensesDescription" xml:space="preserve">
     <value>发行包随附语音组件、FFmpeg 和其他依赖的许可证。模型权重的使用条款由模型发布方提供</value>
   </data>
@@ -261,6 +267,7 @@
   <data name="ModelFiles" xml:space="preserve">
     <value>模型文件</value>
   </data>
+  <data name="ModelTransferProgress" xml:space="preserve"><value>{0} · {1:P0}</value></data>
   <data name="ModelInstalled" xml:space="preserve">
     <value>模型文件已安装</value>
   </data>
@@ -277,13 +284,13 @@
     <value>听写</value>
   </data>
   <data name="NavRoles" xml:space="preserve">
-    <value>角色</value>
+    <value>后处理角色</value>
   </data>
   <data name="NavSettings" xml:space="preserve">
     <value>设置</value>
   </data>
   <data name="NavSubtitles" xml:space="preserve">
-    <value>文件字幕</value>
+    <value>字幕文件生成</value>
   </data>
   <data name="NavVocabulary" xml:space="preserve">
     <value>热词本</value>
@@ -378,9 +385,6 @@
   <data name="SubtitleProgress" xml:space="preserve">
     <value>字幕转写进度</value>
   </data>
-  <data name="TestRecording" xml:space="preserve">
-    <value>试录一段</value>
-  </data>
   <data name="ThirdPartyLicenses" xml:space="preserve">
     <value>第三方许可证</value>
   </data>
@@ -403,12 +407,13 @@
     <value>窗口背景</value>
   </data>
   <data name="RecordingAndInput" xml:space="preserve"><value>录音与输入</value></data>
-  <data name="NavSpeech" xml:space="preserve"><value>本地语音识别</value></data>
+  <data name="NavSpeech" xml:space="preserve"><value>语音识别</value></data>
   <data name="NavProviders" xml:space="preserve"><value>LLM 服务</value></data>
   <data name="RecordingDevice" xml:space="preserve"><value>录音设备</value></data>
   <data name="RecordingDeviceHelp" xml:space="preserve"><value>选择下次录音使用的麦克风</value></data>
   <data name="RecordingDeviceDefault" xml:space="preserve"><value>系统默认</value></data>
-  <data name="RefreshRecordingDevices" xml:space="preserve"><value>刷新录音设备</value></data>
+  <data name="MuteMediaDuringDictation" xml:space="preserve"><value>输入期间静音媒体</value></data>
+  <data name="MuteMediaDuringDictationHelp" xml:space="preserve"><value>录音期间暂时静音 Windows 播放设备</value></data>
   <data name="RecordingDeviceDisconnected" xml:space="preserve"><value>所选设备已断开</value></data>
   <data name="RecordingDeviceUnavailable" xml:space="preserve"><value>所选设备不可用</value></data>
   <data name="RecordingDevicesUnavailable" xml:space="preserve"><value>无法列出录音设备。{0}</value></data>
@@ -416,7 +421,7 @@
   <data name="DeliveryAutomatic" xml:space="preserve"><value>自动</value></data>
   <data name="DeliveryAutomaticHelp" xml:space="preserve"><value>根据当前输入框选择合适的输入方式</value></data>
   <data name="DeliveryKeystrokes" xml:space="preserve"><value>模拟按键</value></data>
-  <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>通过按键输入转写结果</value></data>
+  <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>优先模拟按键，按键方式无法输入时尝试粘贴</value></data>
   <data name="DeliveryClipboard" xml:space="preserve"><value>剪贴板粘贴</value></data>
   <data name="DeliveryClipboardHelp" xml:space="preserve"><value>通过粘贴快捷键输入转写结果</value></data>
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>粘贴后剪贴板</value></data>
@@ -439,12 +444,52 @@
   <data name="CloseAndExit" xml:space="preserve"><value>退出应用</value></data>
   <data name="AddMedia" xml:space="preserve"><value>添加文件</value></data>
   <data name="RemoveSelectedFile" xml:space="preserve"><value>移除所选文件</value></data>
-  <data name="MediaQueue" xml:space="preserve"><value>待转写文件</value></data>
+  <data name="MediaQueue" xml:space="preserve"><value>文件队列</value></data>
   <data name="ExportText" xml:space="preserve"><value>导出 TXT 文稿</value></data>
   <data name="ExportCompletedFiles" xml:space="preserve"><value>导出已完成文件</value></data>
   <data name="TranscribeSelectedAgain" xml:space="preserve"><value>重新转写所选文件</value></data>
-  <data name="ReleaseModelAfterUse" xml:space="preserve"><value>识别完成后释放模型</value></data>
-  <data name="ReleaseModelAfterUseHelp" xml:space="preserve"><value>任务完成后释放内存，下次识别时重新加载模型</value></data>
+  <data name="SubtitleDropHint" xml:space="preserve"><value>也可从以管理员身份运行的应用拖放音视频文件</value></data>
+  <data name="SubtitleDropReady" xml:space="preserve"><value>松开鼠标添加文件</value></data>
+  <data name="PolishFileSubtitles" xml:space="preserve"><value>LLM润色</value></data>
+  <data name="SubtitlePolishSetup" xml:space="preserve"><value>为「自动润色」选择 LLM 服务后即可使用</value></data>
+  <data name="SubtitleFollowLatest" xml:space="preserve"><value>跟随新字幕</value></data>
+  <data name="OpenSavedTranscript" xml:space="preserve"><value>打开已保存的转写</value></data>
+  <data name="ExportTimeline" xml:space="preserve"><value>导出词元时间轴（JSON）</value></data>
+  <data name="ExportMerged" xml:space="preserve"><value>导出合并文本（TXT）</value></data>
+  <data name="ExportBesideMedia" xml:space="preserve"><value>导出到源文件所在目录</value></data>
+  <data name="ReleaseModel" xml:space="preserve"><value>释放识别模型</value></data>
+  <data name="ReleaseModelHelp" xml:space="preserve"><value>设置任务结束后在内存中保留模型的时间</value></data>
+  <data name="ReleaseModelNever" xml:space="preserve"><value>不释放</value></data>
+  <data name="ReleaseModelImmediately" xml:space="preserve"><value>立刻释放</value></data>
+  <data name="ReleaseModelDelay" xml:space="preserve"><value>延迟 {0} 分钟</value></data>
   <data name="PreloadModel" xml:space="preserve"><value>启动时预加载模型</value></data>
   <data name="PreloadModelHelp" xml:space="preserve"><value>应用启动后在后台加载所选模型，减少首次听写等待</value></data>
+  <data name="DictationHistory" xml:space="preserve"><value>听写历史</value></data>
+  <data name="HistoryRetention" xml:space="preserve"><value>历史保存时间</value></data>
+  <data name="HistoryRetentionHelp" xml:space="preserve"><value>听写结果保存在此设备，超过所选期限后自动删除</value></data>
+  <data name="HistoryOneYear" xml:space="preserve"><value>1 年</value></data>
+  <data name="HistoryOneMonth" xml:space="preserve"><value>1 个月</value></data>
+  <data name="HistorySevenDays" xml:space="preserve"><value>7 天</value></data>
+  <data name="HistoryOneDay" xml:space="preserve"><value>1 天</value></data>
+  <data name="HistoryOff" xml:space="preserve"><value>关闭</value></data>
+  <data name="DisableHistoryTitle" xml:space="preserve"><value>关闭听写历史？</value></data>
+  <data name="DisableHistoryConfirmation" xml:space="preserve"><value>关闭会删除此设备上已保存的听写历史，并隐藏听写页的历史区域。</value></data>
+  <data name="DisableHistoryAction" xml:space="preserve"><value>关闭并删除</value></data>
+  <data name="SearchHistory" xml:space="preserve"><value>搜索听写历史</value></data>
+  <data name="HistoryDate" xml:space="preserve"><value>听写日期</value></data>
+  <data name="PreviousHistoryDate" xml:space="preserve"><value>前一天</value></data>
+  <data name="NextHistoryDate" xml:space="preserve"><value>后一天</value></data>
+  <data name="AllHistoryDates" xml:space="preserve"><value>所有日期</value></data>
+  <data name="PreviousHistoryPage" xml:space="preserve"><value>上一页</value></data>
+  <data name="NextHistoryPage" xml:space="preserve"><value>下一页</value></data>
+  <data name="CopyHistoryEntry" xml:space="preserve"><value>复制听写内容</value></data>
+  <data name="EmptyHistory" xml:space="preserve"><value>所选日期范围内无听写记录</value></data>
+  <data name="NoHistoryMatches" xml:space="preserve"><value>未找到匹配的听写记录</value></data>
+  <data name="HistoryReadFailed" xml:space="preserve"><value>无法读取听写历史</value></data>
+  <data name="HistorySaveFailed" xml:space="preserve"><value>本次结果无法保存到听写历史</value></data>
+  <data name="HistoryCleanupFailed" xml:space="preserve"><value>无法清理听写历史</value></data>
+  <data name="HistoryToday" xml:space="preserve"><value>今日</value></data>
+  <data name="StartFileTranscription" xml:space="preserve"><value>开始转写</value></data>
+  <data name="RetranscribeFile" xml:space="preserve"><value>重新转写</value></data>
+  <data name="TranscribeQueue" xml:space="preserve"><value>转写队列</value></data>
 </root>

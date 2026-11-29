@@ -4,16 +4,40 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AdvancedRuntime" xml:space="preserve"><value>Advanced runtime settings</value></data>
+  <data name="AlignerContext" xml:space="preserve"><value>Alignment context (tokens)</value></data>
+  <data name="AlignerContextHelp" xml:space="preserve"><value>Sets how much audio and text the alignment decoder can hold at once. Larger values use more memory.</value></data>
+  <data name="AlignerDecoder" xml:space="preserve"><value>Alignment decoder</value></data>
+  <data name="AlignerEncoder" xml:space="preserve"><value>Alignment encoder</value></data>
+  <data name="AlignerIdle" xml:space="preserve"><value>Aligner idle timeout (seconds)</value></data>
+  <data name="AlignerIdleHelp" xml:space="preserve"><value>Releases the subtitle aligner after this idle period. Set to 0 to keep it loaded until the speech runtime exits.</value></data>
+  <data name="AlignmentTitle" xml:space="preserve"><value>Subtitle alignment settings</value></data>
+  <data name="DirectMlPadding" xml:space="preserve"><value>DirectML padding (seconds)</value></data>
+  <data name="DirectMlPaddingHelp" xml:space="preserve"><value>Pads shorter segments to a fixed length so DirectML can reuse the same input shape. Set to 0 to disable padding. Imported Qwen models with an internal attention mask use their own input shape.</value></data>
+  <data name="FunCtc" xml:space="preserve"><value>CTC hotwords and timestamps</value></data>
+  <data name="FunCtcHelp" xml:space="preserve"><value>Uses Fun-ASR-Nano’s CTC model for hotword matching and native timestamps. Turning it off makes file subtitles depend on Qwen3-ForcedAligner.</value></data>
+  <data name="FunDecoderThreads" xml:space="preserve"><value>Decoder CPU threads</value></data>
+  <data name="FunDecoderThreadsHelp" xml:space="preserve"><value>Sets the number of CPU threads the Fun-ASR-Nano decoder can use. Set to 0 for automatic selection.</value></data>
   <data name="FunMaxHotwords" xml:space="preserve"><value>Maximum hotwords</value></data>
   <data name="FunMaxHotwordsHelp" xml:space="preserve"><value>Limits how many candidates Fun-ASR-Nano sends to its decoder for each audio segment.</value></data>
   <data name="FunSimilarity" xml:space="preserve"><value>Hotword similarity threshold</value></data>
   <data name="FunSimilarityHelp" xml:space="preserve"><value>Lower values allow looser phonetic matches and may admit unrelated hotwords.</value></data>
+  <data name="FunTokenLimit" xml:space="preserve"><value>Maximum output tokens</value></data>
+  <data name="FunTokenLimitHelp" xml:space="preserve"><value>Limits how many tokens the Fun-ASR-Nano decoder can generate per audio segment.</value></data>
   <data name="HelpLabel" xml:space="preserve"><value>Help for {0}</value></data>
+  <data name="MatchRecognition" xml:space="preserve"><value>Use recognition settings</value></data>
+  <data name="OptionalAligner" xml:space="preserve"><value>Optional fallback for subtitle timing</value></data>
   <data name="OutOfRange" xml:space="preserve"><value>{0} must be between {1} and {2}</value></data>
   <data name="ParaformerThreads" xml:space="preserve"><value>CPU threads</value></data>
   <data name="ParaformerThreadsHelp" xml:space="preserve"><value>Controls how many CPU threads Paraformer uses for recognition. Higher values can increase CPU use.</value></data>
   <data name="QwenContext" xml:space="preserve"><value>Context length (tokens)</value></data>
   <data name="QwenContextHelp" xml:space="preserve"><value>Sets the Qwen recognition decoder’s context capacity for audio and text. Larger values require more memory.</value></data>
+  <data name="QwenSegment" xml:space="preserve"><value>Maximum segment (seconds)</value></data>
+  <data name="QwenSegmentHelp" xml:space="preserve"><value>Limits the audio duration Qwen handles in one recognition request. File decoding can supply shorter windows.</value></data>
+  <data name="RuntimeTitle" xml:space="preserve"><value>Inference and memory</value></data>
   <data name="SenseCandidates" xml:space="preserve"><value>Hotword candidates per frame</value></data>
   <data name="SenseCandidatesHelp" xml:space="preserve"><value>Lets SenseVoice consider more lower-ranked token candidates when matching vocabulary terms.</value></data>
+  <data name="UnknownAlignmentBackend" xml:space="preserve"><value>Choose a supported alignment backend</value></data>
+  <data name="VulkanFp32" xml:space="preserve"><value>Vulkan FP32 compatibility</value></data>
+  <data name="VulkanFp32Help" xml:space="preserve"><value>Disables half-precision Vulkan calculations in the speech runtime. This can resolve decoding errors on some GPUs.</value></data>
 </root>

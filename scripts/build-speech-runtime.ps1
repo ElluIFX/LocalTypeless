@@ -40,7 +40,7 @@ try {
     Expand-Archive -LiteralPath $PythonArchive -DestinationPath $stage
     @('python313.zip', '.', 'packages') | Set-Content -LiteralPath (Join-Path $stage 'python313._pth') -Encoding ascii
     Remove-Item -LiteralPath (Join-Path $stage 'pythonw.exe')
-    Copy-Item -LiteralPath (Join-Path $worker 'worker.py') -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $worker 'worker.py'), (Join-Path $worker 'subtitle_alignment.py') -Destination $stage
     $packages = Join-Path $stage 'packages'
     $engineTarget = Join-Path $stage 'core/server/engines'
     $notices = Join-Path $stage 'licenses'

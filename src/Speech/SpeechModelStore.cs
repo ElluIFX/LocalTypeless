@@ -85,13 +85,22 @@ public sealed class SpeechModelStore
         Models.FirstOrDefault(model => model.Id == modelId)
         ?? throw new ArgumentException(L10n.Get("Core.UnknownSpeechModel", modelId), nameof(modelId));
 
-    public bool IsReady(string modelId, SpeechTask task = SpeechTask.Dictation)
-    {
-        var model = GetModel(modelId);
-        return IsModelReady(model)
-            && (model.Engine != "qwen_asr" || task != SpeechTask.File || IsAlignerReady())
-            && (model.Engine != "paraformer" || IsPunctuationReady());
-    }
+    public bool IsReady(string modelId, SpeechTask task = SpeechTask.Dictation) =>
+        IsReady(GetModel(modelId), task, funUseCtc: true);
+
+    public bool IsReady(LocalSpeechSettings settings, SpeechTask task = SpeechTask.Dictation) =>
+        IsReady(GetModel(settings.ModelId), task, settings.FunUseCtc);
+
+    public static bool RequiresAligner(LocalSpeechSettings settings) =>
+        RequiresAligner(GetModel(settings.ModelId), settings.FunUseCtc);
+
+    private bool IsReady(SpeechModelDefinition model, SpeechTask task, bool funUseCtc) =>
+        IsModelReady(model)
+        && (task != SpeechTask.File || !RequiresAligner(model, funUseCtc) || IsAlignerReady())
+        && (model.Engine != "paraformer" || IsPunctuationReady());
+
+    private static bool RequiresAligner(SpeechModelDefinition model, bool funUseCtc) =>
+        model.Engine == "qwen_asr" || model.Engine == "fun_asr_nano" && !funUseCtc;
 
     public bool IsModelReady(string modelId) => IsModelReady(GetModel(modelId));
 
@@ -127,7 +136,7 @@ public sealed class SpeechModelStore
         DownloadPackAsync(Punctuation, progress, cancellationToken);
 
     internal async Task<(Dictionary<string, object> Options, string Revision)> GetWorkerOptionsAsync(
-        SpeechModelDefinition model, SpeechTask task, CancellationToken cancellationToken)
+        SpeechModelDefinition model, LocalSpeechSettings settings, SpeechTask task, CancellationToken cancellationToken)
     {
         var modelFiles = await VerifyInstalledAsync(model.Pack, cancellationToken).ConfigureAwait(false);
         var options = new Dictionary<string, object>
@@ -140,14 +149,19 @@ public sealed class SpeechModelStore
             options["encoderBackendFile"] = modelFiles[1].Name;
             options["decoderFile"] = modelFiles[2].Name;
         }
-        if (task == SpeechTask.File && (model.Engine == "qwen_asr" || model.Engine == "fun_asr_nano" && IsAlignerReady()))
+        if (task == SpeechTask.File && model.Engine is ("qwen_asr" or "fun_asr_nano"))
         {
-            var alignerFiles = await VerifyInstalledAsync(Aligner, cancellationToken).ConfigureAwait(false);
-            options["alignerModelDirectory"] = Aligner.DirectoryName;
-            options["alignerEncoderFrontendFile"] = alignerFiles[0].Name;
-            options["alignerEncoderBackendFile"] = alignerFiles[1].Name;
-            options["alignerDecoderFile"] = alignerFiles[2].Name;
-            options["alignerRevision"] = Revision(alignerFiles);
+            var alignerAvailable = RequiresAligner(model, settings.FunUseCtc) || IsAlignerReady();
+            options["alignerAvailable"] = alignerAvailable;
+            if (alignerAvailable)
+            {
+                var alignerFiles = await VerifyInstalledAsync(Aligner, cancellationToken).ConfigureAwait(false);
+                options["alignerModelDirectory"] = Aligner.DirectoryName;
+                options["alignerEncoderFrontendFile"] = alignerFiles[0].Name;
+                options["alignerEncoderBackendFile"] = alignerFiles[1].Name;
+                options["alignerDecoderFile"] = alignerFiles[2].Name;
+                options["alignerRevision"] = Revision(alignerFiles);
+            }
         }
         if (model.Engine == "paraformer")
         {

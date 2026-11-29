@@ -4,18 +4,21 @@ namespace OpenTypeless.Core;
 
 public sealed record AppSettings
 {
+    public const int DefaultHoldThresholdMilliseconds = 150;
+
     public string InterfaceLanguage { get; init; } = "system";
-    public Hotkey Shortcut { get; init; } = new(0x0003, 0x20);
+    [JsonPropertyName("Shortcut")]
+    public Hotkey? DefaultShortcut { get; init; } = new(0, [0x14], TriggerMode.Hold);
     public List<RoleSettings> Roles { get; init; } = BuiltInRoles.Create();
     public List<ProviderSettings> Providers { get; init; } = [];
     public List<VocabularyEntry> Vocabulary { get; init; } = [];
     public LocalSpeechSettings Speech { get; init; } = new();
-    public bool PolishEnabled { get; init; }
-    public bool DefaultRoleEnabled { get; init; }
+    public HistoryRetention DictationHistoryRetention { get; init; } = HistoryRetention.SevenDays;
     public AppTheme Theme { get; init; }
-    public AppMaterial Material { get; init; }
-    public int HoldThresholdMilliseconds { get; init; } = 350;
+    public AppMaterial Material { get; init; } = AppMaterial.Acrylic;
+    public int HoldThresholdMilliseconds { get; init; } = DefaultHoldThresholdMilliseconds;
     public string? RecordingDeviceId { get; init; }
+    public bool MuteMediaDuringDictation { get; init; }
     public TextDeliveryMode TextDeliveryMode { get; init; }
     public ClipboardAfterPaste ClipboardAfterPaste { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
@@ -31,6 +34,8 @@ public enum ClipboardAfterPaste { Restore, Clear, Keep }
 
 public enum WindowCloseBehavior { HideToTray, Exit }
 
+public enum HistoryRetention { Off, OneDay, SevenDays, OneMonth, OneYear }
+
 public enum TriggerMode { Hold, Toggle, Hybrid }
 
 public sealed class Hotkey : IEquatable<Hotkey>
@@ -44,7 +49,7 @@ public sealed class Hotkey : IEquatable<Hotkey>
     {
         ArgumentNullException.ThrowIfNull(keys);
         if ((modifiers & ~0xFu) != 0) throw new ArgumentException(L10n.Get("Core.InvalidModifiers"), nameof(modifiers));
-        if (modifiers == 0 && keys.Count == 0 || keys.Any(key => key is 0 or > 0xFE or 0x10 or 0x11 or 0x12 or 0x1B or 0x5B or 0x5C or >= 0xA0 and <= 0xA5))
+        if (modifiers == 0 && keys.Count == 0 || keys.Any(key => key is 0 or > 0xFE or 0x10 or 0x11 or 0x12 or 0x1B))
             throw new ArgumentException(L10n.Get("Core.InvalidShortcutKeys"), nameof(keys));
         if (!Enum.IsDefined(mode)) throw new ArgumentException(L10n.Get("Core.InvalidTriggerMode"), nameof(mode));
         Modifiers = modifiers;
@@ -62,9 +67,37 @@ public sealed class Hotkey : IEquatable<Hotkey>
 
     public bool HasSameChord(Hotkey other) => Modifiers == other.Modifiers && _keys.AsSpan().SequenceEqual(other._keys);
 
-    public bool IsChordPrefixOf(Hotkey other) => (Modifiers & other.Modifiers) == Modifiers &&
-        (Modifiers != other.Modifiers || _keys.Length < other._keys.Length) &&
-        _keys.All(key => Array.BinarySearch(other._keys, key) >= 0);
+    public IEnumerable<byte> MatchingKeys()
+    {
+        if ((Modifiers & 1) != 0) yield return 0x12;
+        if ((Modifiers & 2) != 0) yield return 0x11;
+        if ((Modifiers & 4) != 0) yield return 0x10;
+        if ((Modifiers & 8) != 0) yield return 0x5B;
+        foreach (var key in _keys) yield return (byte)key;
+    }
+
+    public static byte PhysicalKey(byte key, uint scanCode, bool extended) => key switch
+    {
+        0x10 => scanCode == 0x36 ? (byte)0xA1 : (byte)0xA0,
+        0x11 => extended ? (byte)0xA3 : (byte)0xA2,
+        0x12 => extended ? (byte)0xA5 : (byte)0xA4,
+        _ => key
+    };
+
+    public static byte ModifierGroup(byte key) => key switch
+    {
+        0xA0 or 0xA1 => 0x10,
+        0xA2 or 0xA3 => 0x11,
+        0xA4 or 0xA5 => 0x12,
+        0x5C => 0x5B,
+        _ => key
+    };
+
+    public static bool ChordsOverlap(IEnumerable<byte> left, IEnumerable<byte> right) =>
+        OverlapsPrefix(left, right) || OverlapsPrefix(right, left);
+
+    private static bool OverlapsPrefix(IEnumerable<byte> shorter, IEnumerable<byte> longer) =>
+        shorter.All(key => longer.Any(other => key == other || key == ModifierGroup(other) || other == ModifierGroup(key)));
 
     public bool Equals(Hotkey? other) => other is not null && Mode == other.Mode && HasSameChord(other);
     public override bool Equals(object? obj) => obj is Hotkey other && Equals(other);
@@ -89,9 +122,18 @@ public sealed class Hotkey : IEquatable<Hotkey>
         if ((Modifiers & 0x0004) != 0) keys.Add("Shift");
         if ((Modifiers & 0x0008) != 0) keys.Add("Win");
 
-        keys.AddRange(_keys.Select(KeyLabel));
+        keys.AddRange(_keys.OrderBy(KeyLabelOrder).Select(KeyLabel));
         return string.Join("+", keys);
     }
+
+    private static int KeyLabelOrder(uint key) => key switch
+    {
+        0xA2 or 0xA3 => 0,
+        0xA4 or 0xA5 => 1,
+        0xA0 or 0xA1 => 2,
+        0x5B or 0x5C => 3,
+        _ => 4
+    };
 
     private static string KeyLabel(uint key) => key switch
         {
@@ -121,6 +163,7 @@ public sealed class Hotkey : IEquatable<Hotkey>
             0x13 => L10n.Get("Core.PauseKey"),
             0x2C => L10n.Get("Core.PrintScreen"),
             0x5D => L10n.Get("Core.MenuKey"),
+            0x5B or 0x5C => "Win",
             0x6A => "Num *",
             0x6B => "Num +",
             0x6D => "Num -",
@@ -128,6 +171,12 @@ public sealed class Hotkey : IEquatable<Hotkey>
             0x6F => "Num /",
             0x90 => L10n.Get("Core.NumLock"),
             0x91 => L10n.Get("Core.ScrollLock"),
+            0xA0 => L10n.Get("Core.LeftShift"),
+            0xA1 => L10n.Get("Core.RightShift"),
+            0xA2 => L10n.Get("Core.LeftCtrl"),
+            0xA3 => L10n.Get("Core.RightCtrl"),
+            0xA4 => L10n.Get("Core.LeftAlt"),
+            0xA5 => L10n.Get("Core.RightAlt"),
             0xA6 => L10n.Get("Core.BrowserBack"),
             0xA7 => L10n.Get("Core.BrowserForward"),
             0xAD => L10n.Get("Core.VolumeMute"),
@@ -167,9 +216,6 @@ public sealed record RoleSettings
     public Hotkey? Shortcut { get; init; }
     public string TriggerPrefix { get; init; } = "";
     public Guid? ProviderId { get; init; }
-    public string Model { get; init; } = "";
-    public double? Temperature { get; init; }
-    public int? MaxOutputTokens { get; init; }
 }
 
 public enum ProviderProtocol { OpenAI, Anthropic }
@@ -180,6 +226,12 @@ public sealed record ProviderSettings
     public string Name { get; init; } = "";
     public ProviderProtocol Protocol { get; init; }
     public string BaseUrl { get; init; } = "https://api.openai.com/v1";
+    public string Model { get; init; } = "";
+    public double? Temperature { get; init; }
+    public double? TopP { get; init; }
+    public int? MaxOutputTokens { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? CredentialId { get; init; }
+    [JsonIgnore]
+    public Guid CredentialKey => CredentialId ?? Id;
 }
-
-public sealed record VocabularyEntry(string Recognition, string Replacement);
