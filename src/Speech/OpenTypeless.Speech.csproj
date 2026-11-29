@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Downloader" Version="7.1.0" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <ProjectReference Include="..\Core\OpenTypeless.Core.csproj" />
   </ItemGroup>

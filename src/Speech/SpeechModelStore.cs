@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -58,8 +59,7 @@ public sealed class SpeechModelStore
             new("Paraformer.zip", 239979687, "A12A3F9791483329441C94AD759CBCF258D7246784A6D368CD3C591ADD4D888B")))
     ]);
 
-    private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
-    private static readonly SemaphoreSlim InstallGate = new(1);
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> InstallGates = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, (long Size, string Sha256)> BundledFiles = new(StringComparer.OrdinalIgnoreCase)
     {
         ["qwen3_asr_encoder_backend.onnx"] = (611276553, "4B0B1E34E8393F29222006AAE0719283B0FF28B61F289B6FF8377B3DDBDA27E3"),
@@ -167,20 +167,25 @@ public sealed class SpeechModelStore
             return null;
         }
 
-        var files = new FileInfo[pack.RequiredFiles.Length];
-        for (var i = 0; i < files.Length; i++)
+        try
         {
-            var matches = new DirectoryInfo(directory).GetFiles(pack.RequiredFiles[i]);
-            if (matches.Length != 1 || !IsModelAsset(matches[0]))
+            var folder = new DirectoryInfo(directory);
+            var files = new FileInfo[pack.RequiredFiles.Length];
+            for (var i = 0; i < files.Length; i++)
             {
-                return null;
+                var matches = folder.GetFiles(pack.RequiredFiles[i]);
+                if (matches.Length != 1 || !IsModelAsset(matches[0])) return null;
+                files[i] = matches[0];
             }
-            files[i] = matches[0];
+            var companionFiles = folder.EnumerateFiles().Where(file =>
+                (file.Extension.ToLowerInvariant() is ".data" or ".onnx_data" or ".bin" || file.Name == "weights")
+                && IsModelAsset(file));
+            return [.. files, .. companionFiles];
         }
-        var companionFiles = new DirectoryInfo(directory).EnumerateFiles().Where(file =>
-            (file.Extension.ToLowerInvariant() is ".data" or ".onnx_data" or ".bin" || file.Name == "weights")
-            && IsModelAsset(file));
-        return [.. files, .. companionFiles];
+        catch (IOException exception) when (exception is DirectoryNotFoundException or FileNotFoundException)
+        {
+            return null;
+        }
     }
 
     private static bool IsModelAsset(FileInfo file) =>
@@ -215,19 +220,10 @@ public sealed class SpeechModelStore
         try
         {
             var archivePath = Path.Combine(staging.FullName, archive.Name);
-            using var response = await Http.GetAsync(ArchiveBaseUrl + archive.Name,
-                HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-            await using (var output = OpenWrite(archivePath))
-            {
-                var digest = await CopyAndHashAsync(input, output, archive.Size,
-                    bytes => progress?.Report(bytes * 0.7 / archive.Size), cancellationToken).ConfigureAwait(false);
-                if (digest != archive.Sha256)
-                {
-                    throw new InvalidDataException(L10n.Get("Core.ModelChecksumFailed", archive.Name));
-                }
-            }
+            await ModelArchiveDownloader.DownloadAsync(ArchiveBaseUrl + archive.Name, archivePath, archive.Size,
+                progress, cancellationToken).ConfigureAwait(false);
+            if (await HashAsync(archivePath, cancellationToken).ConfigureAwait(false) != archive.Sha256)
+                throw new InvalidDataException(L10n.Get("Core.ModelChecksumFailed", archive.Name));
 
             var extracted = Path.Combine(staging.FullName, "extracted");
             Directory.CreateDirectory(extracted);
@@ -264,10 +260,11 @@ public sealed class SpeechModelStore
     private async Task<string> ImportPackAsync(ModelPack pack, string sourceDirectory,
         IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        await InstallGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         var destination = Path.Combine(RootPath, pack.DirectoryName);
+        var gate = InstallGates.GetOrAdd(Path.GetFullPath(destination), static _ => new SemaphoreSlim(1));
         var staging = destination + "." + Guid.NewGuid().ToString("N");
         var backup = staging + ".backup";
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var sourceFiles = FindSourceFiles(pack, sourceDirectory);
@@ -331,7 +328,7 @@ public sealed class SpeechModelStore
             }
             finally
             {
-                InstallGate.Release();
+                gate.Release();
             }
         }
     }
