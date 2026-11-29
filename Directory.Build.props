@@ -1,5 +1,8 @@
 <Project>
   <PropertyGroup>
+    <Version>2026.11.30</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts\.build</ArtifactsPath>
   </PropertyGroup>

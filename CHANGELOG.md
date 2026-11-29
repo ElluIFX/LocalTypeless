@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to OpenTypeless are documented in this file.
+
+The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
+
+## [2026.11.30] - 2026-11-30
+
+### Added
+
+- Local Windows desktop speech-to-text dictation with a passive bottom status overlay, live audio level meter, and focus-safe text delivery.
+- Support for four offline CapsWriter speech recognition engines (Qwen3-ASR, Fun-ASR-Nano, SenseVoice-Small, Paraformer) with DirectML/Vulkan acceleration, CPU fallback, and model package management.
+- Global keyboard and mouse chord bindings with left/right modifier distinction and Hold, Toggle, and Hybrid recording gestures.
+- Customizable post-processing roles with dedicated shortcuts, spoken prefix triggers, built-in auto-polishing, and an in-place AI prompt generator and optimizer with thinking-mode fallback.
+- OpenAI, Anthropic, and Gemini compatible LLM service providers with streaming output, latency/throughput telemetry, token usage counters, and DPAPI-protected credentials.
+- Inline vocabulary manager for preferred terms, aliases, and replacement rules shared across dictation, subtitles, and roles.
+- Batch audio/video subtitle workspace with FFmpeg decoding, live streaming preview, optional per-file and post-transcription LLM polishing, and SRT/TXT export.
+- Dictation history with date browsing and search, usage statistics, system tray integration, login startup management, and English / Simplified Chinese UI localization.
