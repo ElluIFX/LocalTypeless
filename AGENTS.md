@@ -1,55 +1,127 @@
-# OpenTypeless development record
+# OpenTypeless Development Notebook
 
-## Product and interaction decisions
+本文件是项目开发索引，记录长期架构边界、核心不变量、构建方式以及版本发布规范。开始工作前先阅读；架构、长期约束或风险认知变化时同步更新。删除过程性结论和过期实现细节，保持可快速通读。本文件纳入 Git 追踪，仅记录项目自身的公开工程约束，不得包含私人规则、凭据或本地环境信息。
 
-The primary task is inserting local speech recognition results into the original focused text field. Each recording belongs to the binding that started it. Escape cancels the active session. Recording captures the target identity. A focus change leaves the completed text available in the dashboard. The passive status window appears near the bottom of the primary monitor's work area. Its meter follows captured audio. Its label identifies recognition, role processing, cancellation or delivery.
+## 工作约束
 
-Typeless documents toggle dictation, filler removal, final self-corrections and list formatting. Wispr Flow documents cancellation and hands-free entry. The editing prompt is independently written from these observable behaviors. Each role uses the context variables specified in the PRD. [Typeless](https://www.typeless.com/help/quickstart/dictate), [Typeless editing](https://www.typeless.com/), [Wispr Flow](https://docs.wisprflow.ai/articles/6391241694-use-flow-hands-free).
+- 默认使用中文沟通；代码、标识符、注释、提交信息及对外发布文本使用英文或按受众要求保持专业中性。
+- 修改前阅读完整相关调用链、`git status --short`、当前 diff 和目标文件；不得覆盖用户改动或做无关重构。
+- 局部功能和 bugfix 优先精简、优化现有路径；除非现有边界无法承载，不得增加模块、大型状态机或与问题无关的逻辑。
+- 保持 .NET 10 / C# nullable 启用状态、WinUI 3 原生控件规范与既有代码风格；编译不得引入新警告。
+- 每次修改后编译验证，确认改动通过编译；替换并重启 `artifacts/OpenTypeless/OpenTypeless.exe` 供用户测试，除非用户明确要求不要启动或前台环境不允许。
+- 默认以人工功能验证为主。仅在用户明确要求自动测试或无人值守验证时运行自动化测试、UI 自动化或 Windows Sandbox 验证；临时测试产物放入忽略目录并及时清理。
+- 未经用户明确要求不得提交。每个已完成且验证通过的独立功能单独提交，不混入版本推进；普通功能不得修改 `Directory.Build.props` 中的 `<Version>` 或创建 Tag。
+- 所有可见文字使用 `.resx` 资源键，`en-US`（默认）与 `zh-CN` 键集合及复合格式占位符必须一致，修改文案后运行 `pwsh -File ./tests/show-localization.ps1` 校验。
+- 设置页沿用 Glance 的结构规范：页面标题与副标题 + 卡片外粗体分组标题 + `SettingsPageRegistry` 统一注册设置行与折叠子项；同类操作沿用一致的控件布局与语气，中英文同步。
+- 新增或替换图标前核对 Fluent 官方图标码位与语义，仅使用准确传递操作含义的图标。
+- 严禁在日志、异常信息或仓库中记录用户语音转写正文、按键序列、剪贴板内容、自定义提示词或 API 凭据。
 
-The optional main binding is configured in the Dictation card and defaults to holding Caps Lock on a fresh configuration. Each binding owns its keyboard/mouse chord and hold, toggle or hybrid gesture. New bindings distinguish left and right Ctrl, Alt and Shift. Previously saved modifier flags continue to accept either side. A scoped matcher tracks configured inputs. The toggle gesture activates on a confirmed short press and forwards a longer press to the original target. Check an explicit custom shortcut first, then the longest enabled spoken prefix, then opt-in automatic polishing. Ordinary dictation delivers local text by default. A role makes one provider request. Read only context requested by the selected prompt. Keep the latest result in process memory for recovery.
+## 技术栈
 
-## Interface and localization
+- Windows x64 桌面应用，.NET 10 (`net10.0-windows10.0.26100.0`)、WinUI 3（`Microsoft.WindowsAppSDK.WinUI`、`Microsoft.WindowsAppSDK.DWrite`）、Win32 原生互操作；最低 Windows 10 2004 (`10.0.19041.0`)。
+- 单文件自包含发布（`PublishSingleFile=true`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`），内嵌编译后的 XAML/PRI、中英文资源、WinUI 与 .NET 运行时及便携 C++ CRT。
+- 数据存储：SQLite（`Microsoft.Data.Sqlite`）用于听写历史与统计，JSON 用于配置与热词，Windows 当前用户 DPAPI（`System.Security.Cryptography.ProtectedData`）保护模型服务凭据。
+- 音频采集与媒体解码：`NAudio.Wasapi` 采集麦克风音频，外部便携 `ffmpeg.exe` / `ffprobe.exe` 解码音视频文件，`Downloader` 负责模型包分段下载与校验。
+- 本地语音识别运行时：`src/SpeechWorker` 基于便携嵌入式 CPython，通过进程管道与主程序通信，支持四套 CapsWriter 离线识别引擎：
+  - **Qwen3-ASR**（1.7B Q5_K / Q4_K 及本地导入的兼容 0.6B 权重）：ONNX 编码器（DirectML/CPU）+ GGUF 解码器（Vulkan/CPU）；文件字幕额外使用 **Qwen3-ForcedAligner-0.6B** 独立进程对齐时间戳。
+  - **Fun-ASR-Nano**：ONNX 编码器 + CTC + GGUF 解码器，支持热词与时间戳。
+  - **SenseVoice-Small**：ONNX + CTC，支持语言选择、文本规范化、热词与时间戳。
+  - **Paraformer**：`sherpa-onnx` CPU 识别与原生时间戳，配套 CT-Transformer 标点模型。
+- 远程 LLM 后处理与提示词生成：支持 **OpenAI**、**Anthropic**、**Gemini** 三种兼容协议，支持流式输出、首字延迟/吞吐统计、Token 用量累计以及思考模式自动降级。
+- 开源许可证：GNU General Public License v3.0（见根目录 `LICENSE`）；第三方运行时与模型许可集中于 `licenses/` 和 `src/SpeechWorker/licenses/`。
 
-Register navigation destinations in `MainWindow.Navigation.cs`. Register general and speech settings groups, rows and nested sections with `SettingsPageRegistry`. LLM services owns the endpoint, credentials, model and generation options. The subtitle destination owns the interactive file queue, progress and streaming preview. General settings owns appearance, language, input devices, text delivery, shortcut timing and application lifecycle. The hold threshold defaults to 150 ms. The main window defaults to acrylic. Closing defaults to hiding the window in the notification area. Read the Windows login task as the source of truth for startup.
+## 架构索引
 
-Keep English and Simplified Chinese resource keys and composite format arguments in sync. OpenTypeless.Core provides the shared ResourceManager lookup for WinUI, native menu labels, dialogs, errors and first-run roles. On startup the app resolves the stored language or Windows preferences before constructing the views. Persisted names, prompts, trigger phrases and vocabulary belong to the user. Glance's SettingsWindow grouping, bilingual lookup, native acrylic, session-resume handling and package verification informed these choices.
+| 模块 | 职责 | 入口 |
+| --- | --- | --- |
+| `OpenTypeless.Core` | 配置持久化、DPAPI 凭据、历史与统计、角色路由、提示词生成、热词规则、本地化、自动更新与 LLM 协议客户端 | `src/Core/AppSettings.cs`, `RolePipeline.cs`, `ProviderClient.cs`, `PromptGenerator.cs`, `AppUpdater.cs`, `L10n.cs` |
+| `OpenTypeless.Speech` | 模型目录管理与校验、分段下载、WASAPI 录音、FFmpeg 解码、识别调度、时间戳缓冲与 SRT 导出 | `src/Speech/SpeechModelStore.cs`, `ConfigurableSpeechRecognizer.cs`, `FileTranscription.cs`, `MicrophoneRecorder.cs` |
+| `SpeechWorker` | 便携 Python 推理服务、四引擎适配与独立进程强制对齐 | `src/SpeechWorker/server.py`, `worker.py`, `core.py`, `subtitle_alignment.py` |
+| `OpenTypeless` (App) | WinUI 3 主窗口、导航与设置注册、全局输入绑定、状态浮层、选区读取与文本投递、系统托盘 | `src/App/App.xaml.cs`, `MainWindow.xaml.cs`, `SettingsPageRegistry.cs`, `src/App/Desktop/`, `src/App/Editors/` |
+| 构建与发布脚本 | 便携发布、SpeechRuntime 组装、FFmpeg 构建、纯二进制 Release 打包 | `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-speech-runtime.ps1`, `scripts/build-ffmpeg.sh` |
 
-- Follow Glance's settings registry and SettingsWindow for domain-specific pages, group headings outside cards and a dedicated About page. Reuse the same control and action layout for related settings, including primary model and dependency actions. Keep concise descriptions below labels and put longer guidance on a named information button. Use a bold heading font matched to the interface language.
-- Use the WinUI design skill to choose platform controls and confirm properties against the app's restored SDK references. Stretch dialog and expander content to form width. Review the published app at its actual window size, including Light, Dark and a Windows contrast theme. Glance's acrylic and contrast changes are in `44ed582` and `49fe183`.
-- Check saved settings after rebuilding a view or changing the interface language. Glance's `a70c201` fixed a selection that did not refresh when localized choices changed. The first-frame and focus fixes in `cdf74d8` and `eac0253` inform the passive status overlay, which renders its first frame before showing and preserves the foreground editor. Interactive settings controls remain keyboard accessible.
+运行链路：
 
-## Engineering boundaries
+1. 全局输入 Hook（`NativeHotkeys`）按已配置绑定监听键鼠组合，区分左右 Ctrl/Alt/Shift，支持长按说话、点击切换与两者均可三种手势；长按判定默认 `150 ms`。
+2. 录音启动时捕获前台目标窗口与控件身份（`TargetSnapshot`），显示底部被动状态浮层（`StatusOverlay`），音量指示跟随实际采集电平；`Escape` 取消当前会话。
+3. 录音结束后优先按专用快捷键匹配角色，其次按最长句首触发词匹配已启用自定义角色，最后按自动润色开关决定是否进入内置润色角色；普通听写默认直接投递本地转写结果。
+4. 角色仅读取提示词实际引用的上下文变量（`{{input}}`、`{{selection}}`、`{{clipboard}}`、`{{hotword}}`），单次听写最多调用一次 LLM 请求。
+5. 结果就绪后核对原输入目标；焦点一致时按自动/模拟按键/剪贴板粘贴策略投递，焦点变化或异常时将结果保留在听写面板供随时复制恢复。
+6. 字幕工作区通过 FFmpeg 解码队列文件，流式输出本地识别结果与时间戳；支持按文件开启识别时或识别后追加 LLM 润色，并支持单文件与批量导出 SRT/TXT。
 
-- `src/Core` owns settings, current-user DPAPI credentials, counters, role routing, vocabulary, localization and compatible provider protocols.
-- `src/Speech` owns model installation and integrity, microphone samples, media decoding, recognition scheduling, timestamped results and SRT. `src/SpeechWorker` runs the four CapsWriter engines with portable Python and communicates with the application over process pipes. Qwen file subtitles require the separate ForcedAligner. Fun and SenseVoice provide CTC timestamps. Paraformer uses its native timestamps and CT-Transformer punctuation.
-- Keep an initialized speech engine across dictation and file tasks. Run the Qwen aligner in a separate process and release it after ten idle seconds by default. The Windows Sandbox DirectML runtime produced an access violation when the aligner was released in the recognizer process and the recognizer ran again. The model settings independently control startup preload and immediate or delayed release after a task. A new task cancels the pending release.
-- `src/App` owns WinUI, global chord matching, session state, the passive overlay and delivery to the original focused control. Never log captured speech, key sequences, clipboard contents, prompts or credentials. Reset held-key state after session unlock or power resume. Keep the hook callback short and wait on the native message queue when idle.
-- Keep models, audio, credentials and build outputs outside Git. Run application and functional checks in Windows Sandbox. Use a private guest clipboard for editor tests. Preserve the user's host desktop.
+常用入口：
 
-## Build and verification
+- 导航与页面：`src/App/MainWindow.Navigation.cs`, `DictationView.xaml.cs`, `SubtitleView.xaml.cs`, `SettingsView.cs`, `SpeechSettingsView.cs`
+- 编辑对话框：`src/App/Editors/RoleEditor.cs`, `ProviderEditor.cs`, `VocabularyEditor.cs`, `EditorControls.cs`
+- 桌面交互：`src/App/Desktop/NativeHotkeys.cs`, `StatusOverlay.cs`, `LayeredOverlaySurface.cs`, `SelectionAutomation.cs`, `ClipboardPaste.cs`, `NativeInput.cs`, `NativeTray.cs`, `LoginStartup.cs`
+- 本地化资源：`src/Core/Resources/{Core,Desktop,Editor,Settings,SpeechOptions}{,.zh-CN}.resx`
 
-Run `pwsh -File ./scripts/build.ps1` to stop this checkout's running OpenTypeless instance, build and publish Release x64, then launch it. The script uses `artifacts/.build` for temporary MSBuild and packaging files. The published executable and its adjacent `Resources` directory are in `artifacts/OpenTypeless`. The executable embeds the compiled XAML, PRI, English/Chinese resources, WinUI and .NET. Its first launch extracts a private runtime cache. Resolve writable paths from the executable's directory. `Resources/Config` holds settings, statistics, current-user protected credentials and rotating diagnostic logs. Use a temporary directory for Sandbox fixtures and verification output.
+## 核心不变量
 
-The bundled weights are Qwen3-ASR-1.7B Q5_K and Qwen3-ForcedAligner-0.6B. The build verifies the six weight files before including them and preserves local configuration and supplementary models when replacing an installation. `scripts/build-speech-runtime.ps1` takes the CapsWriter 2.6 installation and a pinned CPython embeddable distribution. Rebuild the local media tools with MinGW-w64 and NASM using `scripts/build-ffmpeg.sh`. The build script accepts `-ModelsDirectory`, `-FFmpegPath`, `-CapsWriterPath` and `-CppRuntimeDirectory` as inputs.
+### 异步、状态与资源
 
-## Verification policy
+- UI 线程不得执行模型加载、音频解码、文件哈希校验、网络请求或阻塞式 I/O。
+- 状态浮层渲染首帧后再显示，并全程保持前台编辑器焦点（无激活分层窗口）；关闭或退场后不残留像素。
+- 识别引擎在听写与文件字幕任务间复用；模型预加载开关与任务后释放策略独立控制，新任务开始时取消待执行的空闲释放。
+- Qwen 强制对齐器必须在独立子进程中运行，默认空闲 10 秒后释放，禁止在主识别进程内卸载对齐器后再继续 DirectML 推理。
+- 切换界面语言或重建视图后必须正确刷新本地化选项与已保存状态；首次启动先解析已保存语言或系统首选语言再构建界面。
+- 系统会话解锁或电源恢复后必须重置按键按住状态；低级 Hook 回调必须保持极短执行时间，空闲时等待原生消息队列。
 
-One successful manual check or regression check in Windows Sandbox is sufficient to accept a function or feature. The `tests/` directory may hold manually invoked helpers and batch scripts for operating the application, inspecting results or collecting evidence. Only add or run unit tests, automated test suites or recurring test runs when the user explicitly requests them. Use the published executable for UI work and keep the host desktop available to its user. Close the Sandbox when verification ends. [PRD.md](PRD.md) defines the acceptance criteria. The local `issues.md` tracks current issues.
+### 角色、提示词与文本投递
 
-Review the user journey from a fresh configuration through model selection, dictation recovery, roles and batch subtitle export. Compare against the installed CapsWriter version. Use matching audio, model weights and hardware backends for inference comparisons. Record model preparation, inference, delivery and idle resource usage at their respective boundaries.
+- 角色提示词通过独立系统消息传递规则，通过结构化用户消息传递数据；仅在提示词包含对应 `{{variable}}` 时才采集 `selection` / `clipboard` / `hotword`。
+- 角色编辑器内置的提示词生成与优化功能启用协议对应的思考参数，失败时静默回退至非思考请求；元提示词明确变量会在运行时直接替换为实际正文，禁止用反引号包裹占位符，优化模式保留原结构做最小增量改动。
+- 选区读取优先原生接口与 UIA，回退剪贴板复制路径时必须先备份并在读取后恢复；粘贴后策略（还原、清空、保留）须保护用户在粘贴期间新复制的内容。
+- 所有本地数据、配置、统计、DPAPI 凭据、日志和模型路径均从可执行文件所在目录解析，默认位于同级 `Resources/` 目录。
+- 自动更新通过 GitHub Releases API 检查 `vYYYY.MM.DD[.N]`，严格校验下载域名、文件大小与 SHA-256（优先读取 Release Asset `digest`，回退至 `SHA256SUMS.txt`），通过后台脚本等待退出后原子替换 `OpenTypeless.exe` 并在失败时回滚，全程保留同级 `Resources/` 目录。
 
-## Coverage
+### 依赖、配置与可移植性
 
-- Real Mandarin audio exercised Qwen3-ASR-1.7B Q5_K and Q4_K, Fun-ASR-Nano, SenseVoice and Paraformer with punctuation. Qwen's separate aligner produced media timestamps. The compatible third-party Qwen3-ASR-0.6B import also produced three timed cues in Windows Sandbox. Record the source of this additional conversion separately from the CapsWriter release assets.
-- Real inference on the available AMD hardware exercised DirectML/Vulkan and the CPU path. The OpenAI and Anthropic protocol checks used controlled HTTP responses. NVIDIA hardware and live hosted API credentials remain unverified.
-- Controlled callback input in the guest exercised keyboard/mouse chords, repeated presses, simulated unlock and resume notifications, real hook reinstallation and diagnostic output. Native edit and private clipboard checks cover Unicode replacement, safe restoration and rejecting a changed focused field. Mixed mouse chords should be completed by pressing the mouse button last. Unmodified printable chord prefixes may reach the foreground editor.
-- Chromium 158 and Electron 34 in the isolated guest each accepted a trusted multiline paste into the selected text. Reading the browser DOM confirmed the exact replacement and no additional paste after switching to another textarea in the same window. The guest clipboard was restored. A background guest run with the packaged Qwen, ffprobe and FFmpeg used DirectML and Vulkan and emitted its first cue at 3.298 seconds for the delayed fixture.
-- The release UI exported three cues from the Mandarin fixture. English and Simplified Chinese launches retained the selected theme and material. The settling overlay changed zero pixels outside its capsule bounds and dismissal restored every pixel in the capture. A guest fixture supplied synthetic levels for the meter and checked recording, recognition and role-processing states.
-- Cancelling an active Paraformer import preserved both installed file hashes. Retrying the import and installing its punctuation model restored readiness for dictation and subtitles. The local installation holds eight verified model packs. The default bundled models are the Qwen recognizer and its aligner.
-- Published build `50cd13a` exported an English WAV as two ordered cues using the native save dialog. Paraformer regression audio also verified acronym spacing and nonoverlapping cues. The release ZIP's executable and six bundled Qwen and aligner weight files matched their expected SHA-256 values.
-- The published settings showed the configured login task, removed it when switched off, hid the window for the default close action and exited when the close action was set to exit. The task itself launched the application in the notification area. Guest screenshots cover English, Simplified Chinese, contrast mode and the capsule overlay with Windows animations disabled.
-- WASAPI captured 105,249 samples and 659 level callbacks from a virtual device in guest Session 0. The bundled Qwen recognizer transcribed those samples. The interactive Sandbox session could not open that local virtual endpoint, so the full interactive dictation check needs an interactive guest with an accessible input device.
-- Guest editor checks covered simulated Unicode input and the three post-paste policies, including preservation of a concurrent copy and rejection after a focus change. Ten local HTTP requests verified transcript and context serialization and system instructions for the two provider protocols. Live model behavior requires provider credentials and is outside that evidence.
-- A published candidate selected three files in the native picker and converted both valid inputs. The unreadable file failed independently. One folder selection saved both SRT and TXT for the two completed files. Switching Qwen Q5_K to Q4_K preserved the explicit recognition language.
-- A 7.67-second synthetic fixture with Qwen Q5_K on DirectML and Vulkan ran through both inference paths in Windows Sandbox. The revised worker handled warm dictation in 0.385 seconds and warm subtitles in 0.546 seconds. The CapsWriter reference engine measured 0.41 and 0.57 seconds. Initial isolated alignment increased file inference from 6.23 seconds in the reference lane to 14.47 seconds in the revised lane on the mapped runtime. After the isolated aligner exited, private commit fell from 2638.7 to 1380.9 MiB and the same recognizer handled dictation in 0.407 seconds. These timings cover the engine and worker operations.
-- A 96 DPI guest overlay probe compared the production renderer sources with synthetic audio levels. Stable silence went from 45 ticks and 109.4 ms of process CPU to zero ticks and zero measured CPU over 1.2 seconds. Animated processing used 25 ticks instead of 51 and showed the same measured CPU in that sample. Quiet and delivered pixels matched the baseline, corner pixels matched the original desktop, and dismissal restored the image and retained editor focus.
+- 模型权重、音视频素材、用户凭据、日志与构建产物禁止提交到 Git。
+- Windows 开机启动以实际 Windows 登录计划任务为唯一事实来源。
+- 窗口默认采用亚克力材质，关闭按钮默认最小化到系统托盘。
+
+## 构建、调试与验证
+
+常用命令：
+
+```powershell
+# 完整便携构建（含可执行文件、SpeechRuntime、FFmpeg、默认模型与许可）并启动
+pwsh -File ./scripts/build.ps1
+
+# 仅编译单文件 Release x64 可执行文件（不重新组装 Resources）
+dotnet publish src/App/OpenTypeless.csproj -c Release -r win-x64 --disable-build-servers -p:Platform=x64 -p:PublishProfile=win-x64
+
+# 校验中英文资源键与格式参数一致性
+pwsh -File ./tests/show-localization.ps1
+
+# 生成仅包含二进制与 LICENSE 的版本发布包及 SHA256SUMS.txt
+pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
+```
+
+- 构建临时目录位于 `artifacts/.build`，本地完整运行目录位于 `artifacts/OpenTypeless`，正式发布产物位于 `artifacts/release`。
+- 诊断日志位于 `artifacts/OpenTypeless/Resources/Config`（按大小轮转），严禁写入敏感输入内容。
+
+高风险修改的最小回归范围：
+
+- 全局绑定：单键、组合键、鼠标侧键、左右修饰键区分、三种交互模式、冲突检测以及解锁/唤醒后的按键状态重置。
+- 听写与投递：状态浮层首帧与焦点保持、原生控件与 Chromium/Electron 编辑器投递、焦点切换后的结果恢复、剪贴板还原保护。
+- 角色与 LLM：专用快捷键/句首触发词/自动润色路由、三协议（OpenAI/Anthropic/Gemini）流式输出与用量统计、提示词生成与优化（含思考回退）。
+- 本地识别与字幕：四引擎听写与时间戳、独立对齐器释放、多文件队列失败隔离、识别后追加 LLM 润色、SRT/TXT 导出。
+
+## Git 与 Release
+
+日常开发：
+
+1. 开始前确认工作区和相关调用链；完成后执行 `git diff --check` 与资源键校验。
+2. 一个验证完成的功能对应一个 `feat:`/`fix:`/`refactor:`/`build:`/`docs:`/`chore:` 等提交；用户未要求时不提交。
+3. UI 资源、本地化键与文档必须在对应功能提交中同步完成，不拖到发布阶段。
+
+正式发布：
+
+1. 仅在用户明确要求时推进。版本采用日期格式 `YYYY.MM.DD[.N]`，同步更新 `Directory.Build.props` 中的 `<Version>`、`CHANGELOG.md` 和 `.github/release-notes/vVERSION.md`，单独提交 `chore(release): VERSION`。
+2. Release note 只写本版本用户可感知变更；不堆砌通用模板章节。
+3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过，并生成不含 `Resources` 目录的纯二进制发行包与 `SHA256SUMS.txt`。
+4. 推送 `main`，在 Release 提交上创建 annotated Tag `vVERSION` 并推送。Tag 不移动、不复用，发布失败后使用新修订版本 `YYYY.MM.DD.N`。
+5. 通过 `gh release create` 发布 GitHub Release 并上传 `artifacts/release/` 中的版本资产与 `SHA256SUMS.txt`，公开前核对标题、正文、Tag、资产列表与哈希摘要。
+6. 发布后确认 Release URL、Tag 指向、`main` 同步与本地工作区干净。
