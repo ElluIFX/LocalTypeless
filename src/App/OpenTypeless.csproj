@@ -24,6 +24,7 @@
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <SatelliteResourceLanguages>zh-CN;en-US</SatelliteResourceLanguages>
+    <PublishDir>$(ArtifactsPath)\bundle\</PublishDir>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest"/>
@@ -59,15 +60,5 @@
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       </ResolvedFileToPublish>
     </ItemGroup>
-  </Target>
-  <Target Name="StagePortableExecutable" BeforeTargets="PrepareForPublish" Condition="'$(PublishSingleFile)' == 'true'">
-    <PropertyGroup>
-      <PortableDestination>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))</PortableDestination>
-      <PublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'bundle'))</PublishDir>
-    </PropertyGroup>
-  </Target>
-  <Target Name="AssemblePortableRelease" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
-    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\assemble-release.ps1&quot; -OutputDirectory &quot;$(PortableDestination).&quot; -CompiledExecutable &quot;$(PublishedSingleFilePath)&quot;"
-          EnvironmentVariables="OPENTYPELESS_PUBLISH_MODELS=$(ModelsDirectory);OPENTYPELESS_PUBLISH_CAPSWRITER=$(CapsWriterPath);OPENTYPELESS_PUBLISH_FFMPEG=$(FFmpegPath)"/>
   </Target>
 </Project>

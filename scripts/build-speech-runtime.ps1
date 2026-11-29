@@ -3,7 +3,7 @@
 param(
     [string]$CapsWriterPath = 'C:/GreenSoftware/CapsWriter-Offline',
     [string]$PythonArchive,
-    [ValidateNotNullOrEmpty()][string]$OutputPath = (Join-Path $PSScriptRoot '../artifacts/speech-runtime')
+    [Parameter(Mandatory)][string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +25,7 @@ if ((Get-Item -LiteralPath (Join-Path $internal 'python313.dll')).VersionInfo.Fi
 }
 
 if (-not $PythonArchive) {
-    $cache = Join-Path $PSScriptRoot '../artifacts/speech-runtime-dependencies'
+    $cache = Join-Path $env:LOCALAPPDATA 'OpenTypelessBuildCache'
     New-Item -ItemType Directory -Force -Path $cache | Out-Null
     $PythonArchive = Join-Path $cache 'python-3.13.11-embed-amd64.zip'
     if (-not (Test-Path -LiteralPath $PythonArchive -PathType Leaf)) {
