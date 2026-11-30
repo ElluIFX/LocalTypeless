@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-dictation.png" alt="LocalTypeless Dictation" style="max-width: 92%; border-radius: 8px;">
+  <img src="images/screenshot-dictation.png" alt="LocalTypeless Dictation" style="max-width: 92%; border-radius: 8px;">
 </p>
 
 ## Capabilities
@@ -65,17 +65,17 @@ User-downloaded models (`Resources/Models/`), configuration, SQLite history and 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshot-speech.png" alt="Local Speech Recognition" style="border-radius: 6px;"><br>
+      <img src="images/screenshot-speech.png" alt="Local Speech Recognition" style="border-radius: 6px;"><br>
       <sub><b>Speech Recognition</b> · Four native engines, GPU acceleration, and model packs</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshot-roles.png" alt="Post-Processing Roles" style="border-radius: 6px;"><br>
+      <img src="images/screenshot-roles.png" alt="Post-Processing Roles" style="border-radius: 6px;"><br>
       <sub><b>Post-Processing Roles</b> · Auto-polishing, custom roles, and prompt generator</sub>
     </td>
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <img src="docs/screenshot-subtitles.png" alt="Subtitle Generation" style="max-width: 78%; border-radius: 6px;"><br>
+      <img src="images/screenshot-subtitles.png" alt="Subtitle Generation" style="max-width: 78%; border-radius: 6px;"><br>
       <sub><b>Subtitle Generation</b> · Offline batch transcription, LLM polishing, and SRT / TXT export</sub>
     </td>
   </tr>

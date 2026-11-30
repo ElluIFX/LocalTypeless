@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-dictation.png" alt="LocalTypeless 听写主界面" style="max-width: 92%; border-radius: 8px;">
+  <img src="images/screenshot-dictation.png" alt="LocalTypeless 听写主界面" style="max-width: 92%; border-radius: 8px;">
 </p>
 
 ## 核心功能
@@ -65,17 +65,17 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshot-speech.png" alt="本地语音识别设置" style="border-radius: 6px;"><br>
+      <img src="images/screenshot-speech.png" alt="本地语音识别设置" style="border-radius: 6px;"><br>
       <sub><b>本地语音识别</b> · 四套原生引擎、GPU 加速与模型管理</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshot-roles.png" alt="后处理角色" style="border-radius: 6px;"><br>
+      <img src="images/screenshot-roles.png" alt="后处理角色" style="border-radius: 6px;"><br>
       <sub><b>后处理角色</b> · 自动润色、自定义角色与提示词生成</sub>
     </td>
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <img src="docs/screenshot-subtitles.png" alt="字幕文件生成" style="max-width: 78%; border-radius: 6px;"><br>
+      <img src="images/screenshot-subtitles.png" alt="字幕文件生成" style="max-width: 78%; border-radius: 6px;"><br>
       <sub><b>字幕文件生成</b> · 离线批量音视频转写、LLM 润色与 SRT / TXT 导出</sub>
     </td>
   </tr>
