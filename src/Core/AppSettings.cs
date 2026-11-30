@@ -5,7 +5,9 @@ namespace LocalTypeless.Core;
 public sealed record AppSettings
 {
     public const int DefaultHoldThresholdMilliseconds = 150;
+    public const int CurrentOnboardingVersion = 1;
 
+    public int CompletedOnboardingVersion { get; init; }
     public string InterfaceLanguage { get; init; } = "system";
     [JsonPropertyName("Shortcut")]
     public Hotkey? DefaultShortcut { get; init; } = new(0, [0xA5], TriggerMode.Hybrid);

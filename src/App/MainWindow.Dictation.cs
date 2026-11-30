@@ -481,6 +481,7 @@ public sealed partial class MainWindow
             _hotkeys.SetCancelEnabled(CancelKey, false);
             _phase = L10n.Get("Desktop.DictationReady");
             RefreshHome();
+            ShowPendingOnboarding();
         }
     }
 
@@ -513,6 +514,7 @@ public sealed partial class MainWindow
         EndOverlay(terminal, outcome, action, delayMilliseconds);
         RefreshHome();
         ScheduleSpeechRelease();
+        ShowPendingOnboarding();
     }
 
     private async void EndOverlay(string terminal, OverlayOutcome outcome = OverlayOutcome.Neutral,

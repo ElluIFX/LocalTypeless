@@ -439,6 +439,32 @@
   <data name="ProxyCustom" xml:space="preserve"><value>Custom HTTP proxy</value></data>
   <data name="CustomProxyPlaceholder" xml:space="preserve"><value>http://127.0.0.1:7890</value></data>
   <data name="CustomProxyInvalid" xml:space="preserve"><value>Enter a valid HTTP proxy address, such as http://127.0.0.1:7890</value></data>
+  <data name="OnboardingStepCounter" xml:space="preserve"><value>Step {0} of {1}</value></data>
+  <data name="OnboardingWelcomeTitle" xml:space="preserve"><value>Welcome to LocalTypeless</value></data>
+  <data name="OnboardingModelSubtitle" xml:space="preserve"><value>Download a local speech model to enable offline dictation.</value></data>
+  <data name="OnboardingSelectModel" xml:space="preserve"><value>Speech recognition model</value></data>
+  <data name="OnboardingModelQwenQ5Description" xml:space="preserve"><value>Recommended for high-accuracy multilingual dictation</value></data>
+  <data name="OnboardingModelQwenQ4Description" xml:space="preserve"><value>Multilingual recognition with a smaller download than Q5_K</value></data>
+  <data name="OnboardingModelFunAsrDescription" xml:space="preserve"><value>Lightweight multilingual recognition with hotword support</value></data>
+  <data name="OnboardingModelSenseVoiceDescription" xml:space="preserve"><value>Fast recognition with selectable languages, including Cantonese</value></data>
+  <data name="OnboardingModelParaformerDescription" xml:space="preserve"><value>Lightweight Chinese and English recognition with automatic punctuation</value></data>
+  <data name="OnboardingModelReady" xml:space="preserve"><value>Model is ready</value></data>
+  <data name="OnboardingDownloadModel" xml:space="preserve"><value>Download model</value></data>
+  <data name="OnboardingDownloading" xml:space="preserve"><value>Downloading and verifying… {0}%</value></data>
+  <data name="OnboardingSkipForNow" xml:space="preserve"><value>Skip for now</value></data>
+  <data name="OnboardingNext" xml:space="preserve"><value>Next</value></data>
+  <data name="OnboardingBack" xml:space="preserve"><value>Back</value></data>
+  <data name="OnboardingLlmTitle" xml:space="preserve"><value>Set up AI polishing (optional)</value></data>
+  <data name="OnboardingLlmSubtitle" xml:space="preserve"><value>Optionally connect an LLM for auto-polishing, or skip for offline dictation only.</value></data>
+  <data name="OnboardingApiKeyPlaceholder" xml:space="preserve"><value>Paste your API key</value></data>
+  <data name="OnboardingSkipLlm" xml:space="preserve"><value>Skip (offline only)</value></data>
+  <data name="OnboardingTestAndEnable" xml:space="preserve"><value>Test &amp; enable polishing</value></data>
+  <data name="OnboardingDoneTitle" xml:space="preserve"><value>You’re all set</value></data>
+  <data name="OnboardingDoneWithPolish" xml:space="preserve"><value>Connected to {0}. Automatic polishing is now enabled for your dictations.</value></data>
+  <data name="OnboardingDoneOfflineOnly" xml:space="preserve"><value>Auto-polishing is off. You can add an LLM service anytime.</value></data>
+  <data name="OnboardingQuickTipTitle" xml:space="preserve"><value>Quick start</value></data>
+  <data name="OnboardingQuickTipBody" xml:space="preserve"><value>Press {0} anywhere to start dictating.</value></data>
+  <data name="OnboardingFinish" xml:space="preserve"><value>Get started</value></data>
   <data name="ClipboardRestore" xml:space="preserve"><value>Restore previous contents</value></data>
   <data name="ClipboardClear" xml:space="preserve"><value>Clear clipboard</value></data>
   <data name="ClipboardKeep" xml:space="preserve"><value>Keep transcript</value></data>

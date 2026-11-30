@@ -297,9 +297,43 @@ public sealed partial class MainWindow
         ApplyProtocolDefaults(current.Protocol, updateBaseUrl: false);
         protocol.SelectionChanged += (_, _) => ApplyProtocolDefaults(SelectedProtocol(), updateBaseUrl: true);
 
+        var presetButtons = new BadgeWrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
+        foreach (var preset in ProviderPresets.All)
+        {
+            var captured = preset;
+            var chip = new Button
+            {
+                Content = captured.Name,
+                Padding = new Thickness(10, 4, 10, 4),
+                MinHeight = 28,
+                CornerRadius = new CornerRadius(14)
+            };
+            chip.Click += (_, _) =>
+            {
+                name.Text = captured.Name;
+                protocol.SelectedIndex = captured.Protocol switch
+                {
+                    ProviderProtocol.Anthropic => 1,
+                    ProviderProtocol.Gemini => 2,
+                    _ => 0
+                };
+                baseUrl.Text = captured.BaseUrl;
+                model.Text = captured.DefaultModel;
+                if (captured.RequiresApiKey) password.Focus(FocusState.Programmatic);
+            };
+            presetButtons.Children.Add(chip);
+        }
+        var presetHint = EditorText(L10n.Get("Editor.PresetProvidersHelp"), secondary: true);
+        presetHint.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        var presetBlock = new StackPanel
+        {
+            Spacing = 6,
+            Children = { EditorText(L10n.Get("Editor.PresetProviders")), presetHint, presetButtons }
+        };
+
         var connectionSection = EditorDialogSection(
             "\uE909", BadgeTone.Teal, L10n.Get("Editor.SectionConnection"),
-            identity, baseUrlGroup, model, keyField);
+            presetBlock, identity, baseUrlGroup, model, keyField);
         var generationSection = EditorDialogSection(
             "\uE9E9", BadgeTone.Info, L10n.Get("Editor.SectionGeneration"),
             paramsGroup);

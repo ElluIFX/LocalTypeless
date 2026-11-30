@@ -439,6 +439,32 @@
   <data name="ProxyCustom" xml:space="preserve"><value>自定义 HTTP 代理</value></data>
   <data name="CustomProxyPlaceholder" xml:space="preserve"><value>http://127.0.0.1:7890</value></data>
   <data name="CustomProxyInvalid" xml:space="preserve"><value>请输入有效的 HTTP 代理地址，例如 http://127.0.0.1:7890</value></data>
+  <data name="OnboardingStepCounter" xml:space="preserve"><value>第 {0} / {1} 步</value></data>
+  <data name="OnboardingWelcomeTitle" xml:space="preserve"><value>欢迎使用 LocalTypeless</value></data>
+  <data name="OnboardingModelSubtitle" xml:space="preserve"><value>选择并下载本地语音模型即可离线听写。</value></data>
+  <data name="OnboardingSelectModel" xml:space="preserve"><value>选择本地语音模型</value></data>
+  <data name="OnboardingModelQwenQ5Description" xml:space="preserve"><value>推荐用于高精度多语言听写</value></data>
+  <data name="OnboardingModelQwenQ4Description" xml:space="preserve"><value>支持多语言识别，下载包比 Q5_K 更小</value></data>
+  <data name="OnboardingModelFunAsrDescription" xml:space="preserve"><value>轻量多语言识别，支持热词</value></data>
+  <data name="OnboardingModelSenseVoiceDescription" xml:space="preserve"><value>识别速度快，可指定粤语等语种</value></data>
+  <data name="OnboardingModelParaformerDescription" xml:space="preserve"><value>轻量中英双语识别，支持自动标点</value></data>
+  <data name="OnboardingModelReady" xml:space="preserve"><value>模型已就绪</value></data>
+  <data name="OnboardingDownloadModel" xml:space="preserve"><value>下载模型</value></data>
+  <data name="OnboardingDownloading" xml:space="preserve"><value>正在下载并校验… {0}%</value></data>
+  <data name="OnboardingSkipForNow" xml:space="preserve"><value>稍后下载</value></data>
+  <data name="OnboardingNext" xml:space="preserve"><value>下一步</value></data>
+  <data name="OnboardingBack" xml:space="preserve"><value>上一步</value></data>
+  <data name="OnboardingLlmTitle" xml:space="preserve"><value>配置 AI 润色服务（可选）</value></data>
+  <data name="OnboardingLlmSubtitle" xml:space="preserve"><value>可选配置 LLM 用于自动润色，跳过则仅离线转写。</value></data>
+  <data name="OnboardingApiKeyPlaceholder" xml:space="preserve"><value>粘贴 API 密钥</value></data>
+  <data name="OnboardingSkipLlm" xml:space="preserve"><value>跳过（仅离线转写）</value></data>
+  <data name="OnboardingTestAndEnable" xml:space="preserve"><value>检测并启用润色</value></data>
+  <data name="OnboardingDoneTitle" xml:space="preserve"><value>准备就绪</value></data>
+  <data name="OnboardingDoneWithPolish" xml:space="preserve"><value>已成功连接 {0}，自动润色角色已为你开启。</value></data>
+  <data name="OnboardingDoneOfflineOnly" xml:space="preserve"><value>已关闭自动润色，之后可随时在 LLM 服务页配置。</value></data>
+  <data name="OnboardingQuickTipTitle" xml:space="preserve"><value>快速开始</value></data>
+  <data name="OnboardingQuickTipBody" xml:space="preserve"><value>在任意输入框按下 {0} 即可开始说话。</value></data>
+  <data name="OnboardingFinish" xml:space="preserve"><value>开始使用</value></data>
   <data name="ClipboardRestore" xml:space="preserve"><value>还原原有内容</value></data>
   <data name="ClipboardClear" xml:space="preserve"><value>清空剪贴板</value></data>
   <data name="ClipboardKeep" xml:space="preserve"><value>保留转写结果</value></data>

@@ -35,6 +35,8 @@ public sealed partial class MainWindow : Window
     private int _nextRoleId = 100;
     private bool _capturingKey, _quitting, _allowClose, _shortcutsPaused, _persistentGlobalWarning;
     private ShortcutField? _captureField;
+    private OnboardingDialog? _onboardingDialog;
+    private bool _onboardingPending;
     private AppSettings Settings { get; set; }
     private XamlRoot DialogRoot => Layout.XamlRoot;
     private DictationStatistics _totals;
@@ -106,7 +108,7 @@ public sealed partial class MainWindow : Window
         _hotkeys.Edge += OnHotkey;
         _hotkeys.HoldPreparing += () =>
         {
-            if (!_quitting && !_capturingKey && !_retrying && _active is null)
+            if (!_quitting && !_capturingKey && !_retrying && _active is null && _onboardingDialog is null)
                 _overlay.PrepareRecordingFrame(L10n.Get("Desktop.Recording"));
         };
         _hotkeys.InputReset += () =>
@@ -145,6 +147,66 @@ public sealed partial class MainWindow : Window
         _ = StartAutomaticUpdateCheckAsync();
         WarmProviderDns(Settings);
         ScheduleMemoryTrim(aggressive: true, delayMs: 5000);
+        if (!Environment.GetCommandLineArgs().Skip(1).Contains("--startup", StringComparer.OrdinalIgnoreCase))
+            Layout.Loaded += ShowOnboardingWhenLoaded;
+    }
+
+    private void ShowOnboardingWhenLoaded(object sender, RoutedEventArgs args)
+    {
+        Layout.Loaded -= ShowOnboardingWhenLoaded;
+        _ = MaybeShowOnboardingAsync();
+    }
+
+    private async Task MaybeShowOnboardingAsync()
+    {
+        if (_quitting || _onboardingDialog is not null || Settings.CompletedOnboardingVersion >= AppSettings.CurrentOnboardingVersion)
+            return;
+
+        if (Layout.XamlRoot is not { } root)
+        {
+            Layout.Loaded -= ShowOnboardingWhenLoaded;
+            Layout.Loaded += ShowOnboardingWhenLoaded;
+            return;
+        }
+
+        if (_active is not null || _retrying)
+        {
+            _onboardingPending = true;
+            return;
+        }
+
+        _onboardingPending = false;
+        try
+        {
+            _onboardingDialog = new OnboardingDialog(_models, _provider, Store.Credentials, () => Settings, SaveSettings)
+            {
+                XamlRoot = root,
+                RequestedTheme = Layout.RequestedTheme
+            };
+            StartupShortcuts();
+            await _onboardingDialog.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Failure("onboarding.show", ex);
+        }
+        finally
+        {
+            _onboardingDialog = null;
+        }
+
+        if (_quitting) return;
+        StartupShortcuts();
+        RefreshHome();
+        RefreshSettings();
+        RefreshPage();
+        _ = PrepareSpeechAtStartupAsync();
+    }
+
+    private void ShowPendingOnboarding()
+    {
+        if (_onboardingPending && AppWindow.IsVisible)
+            _ = MaybeShowOnboardingAsync();
     }
 
     private static void WarmProviderDns(AppSettings settings)
@@ -174,6 +236,7 @@ public sealed partial class MainWindow : Window
             presenter.Restore();
         Activate();
         SetForegroundWindow(_hwnd);
+        _ = MaybeShowOnboardingAsync();
     }
 
     private void NavigationModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
@@ -229,7 +292,7 @@ public sealed partial class MainWindow : Window
 
     private IEnumerable<(int Id, Hotkey Key, Guid? Role)> Bindings(AppSettings settings)
     {
-        if (_shortcutsPaused) yield break;
+        if (_shortcutsPaused || _onboardingDialog is not null) yield break;
         if (settings.DefaultShortcut is { } shortcut) yield return (MainKey, shortcut, null);
         foreach (var role in settings.Roles.Where(r => r.Kind == RoleKind.Custom && r.Enabled && r.Shortcut is not null))
         {
@@ -319,7 +382,8 @@ public sealed partial class MainWindow : Window
             case TrayCommand.Speech:
             case TrayCommand.Settings:
                 Reveal();
-                ShowDestination(command == TrayCommand.Speech ? Destination.Speech : Destination.Settings);
+                if (_onboardingDialog is null)
+                    ShowDestination(command == TrayCommand.Speech ? Destination.Speech : Destination.Settings);
                 break;
             case TrayCommand.CopyLatest:
                 if (_active is null) CopyLatestDictation();
@@ -341,6 +405,7 @@ public sealed partial class MainWindow : Window
         _quitting = true;
         ResetSpeechIdleTime();
         _closing.Cancel();
+        _onboardingDialog?.Hide();
         _historyMaintenance?.Stop();
         CancelSession();
         _fileCancel?.Cancel();

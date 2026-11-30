@@ -160,4 +160,6 @@
   <data name="PromptGenSuccess" xml:space="preserve"><value>Prompt updated. Review and save when ready.</value></data>
   <data name="PromptGenNoService" xml:space="preserve"><value>Add an LLM service first before generating prompts</value></data>
   <data name="PromptPlaceholder" xml:space="preserve"><value>Enter role instructions here. Reference {{input}}, {{selection}}, {{clipboard}}, or {{hotword}} as needed, or click Generate prompt above.</value></data>
+  <data name="PresetProviders" xml:space="preserve"><value>Quick presets</value></data>
+  <data name="PresetProvidersHelp" xml:space="preserve"><value>Click to fill endpoint and default model</value></data>
 </root>
