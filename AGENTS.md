@@ -19,26 +19,31 @@
 ## 技术栈
 
 - Windows x64 桌面应用，.NET 10 (`net10.0-windows10.0.26100.0`)、WinUI 3（`Microsoft.WindowsAppSDK.WinUI`、`Microsoft.WindowsAppSDK.DWrite`）、Win32 原生互操作；最低 Windows 10 2004 (`10.0.19041.0`)。
-- 单文件自包含发布（`PublishSingleFile=true`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`、`PublishTrimmed=true`、`TrimMode=partial`），内嵌编译后的 XAML/PRI、中英文资源、WinUI 与 .NET 运行时及便携 C++ CRT。
-- 数据存储：SQLite（`Microsoft.Data.Sqlite`）用于听写历史与统计，JSON 用于配置与热词，Windows 当前用户 DPAPI（`System.Security.Cryptography.ProtectedData`）保护模型服务凭据。
-- 音频采集与媒体解码：`NAudio.Wasapi` 采集麦克风音频，外部便携 `ffmpeg.exe` / `ffprobe.exe` 解码音视频文件，`Downloader` 负责模型包分段下载与校验。
-- 本地语音识别运行时：`src/SpeechWorker` 基于便携嵌入式 CPython，通过进程管道与主程序通信，支持四套 CapsWriter 离线识别引擎：
-  - **Qwen3-ASR**（1.7B Q5_K / Q4_K 及本地导入的兼容 0.6B 权重）：ONNX 编码器（DirectML/CPU）+ GGUF 解码器（Vulkan/CPU）；文件字幕额外使用 **Qwen3-ForcedAligner-0.6B** 独立进程对齐时间戳。
-  - **Fun-ASR-Nano**：ONNX 编码器 + CTC + GGUF 解码器，支持热词与时间戳。
-  - **SenseVoice-Small**：ONNX + CTC，支持语言选择、文本规范化、热词与时间戳。
-  - **Paraformer**：`sherpa-onnx` CPU 识别与原生时间戳，配套 CT-Transformer 标点模型。
+- 多进程非单文件自包含分发（`PublishSingleFile=false`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`），三个独立可执行文件共享同一根目录的 .NET 10 / WinUI 3 运行时与便携 C++ CRT：
+  - **`OpenTypeless.exe`**（普通权限 `asInvoker`）：WinUI 3 主进程、系统托盘、状态浮层、录音采集、LLM 后处理以及子进程监督保活。
+  - **`OpenTypeless.InputHost.exe`**（自提权 `runas`，用户拒绝 UAC 时自动降级为普通权限继续服务）：独立全局键鼠 Hook 进程，经按用户与会话隔离的命名管道与主进程通信，支持 500 ms 双向心跳保活，断连或父进程退出时立即卸载 Hook 并退出。
+  - **`OpenTypeless.SpeechHost.exe`**（普通权限）：独立原生语音识别与强制对齐宿主，采用二进制 `float32` PCM 帧管道通信。
+  - **`OpenTypeless.LlamaHost.exe`**（普通权限，纯 C++）：独立 GGUF Vulkan/CPU 解码与对齐宿主，彻底隔离 Vulkan 与 DirectML / .NET 进程上下文，经二进制管道由 `SpeechHost` 调用。
+- 数据存储：SQLite（`Microsoft.Data.Sqlite`）用于听写历史与统计，JSON 用于配置与热词，Windows 当前用户 DPAPI（`System.Security.Cryptography.ProtectedData`）保护模型服务凭据。`Resources/` 目录不随发行包分发，仅在运行期存放用户下载的 `Models/` 与自动生成的 `Config/` 和日志。
+- 音频采集与媒体解码：`NAudio.Wasapi` 采集麦克风音频，同级 `FFmpeg/` 目录中的便携 `ffmpeg.exe` / `ffprobe.exe` 解码音视频文件，`Downloader` 负责模型包分段下载与校验。
+- 全原生本地语音识别运行时：无 Python 依赖，通过 C# P/Invoke 直接调用程序根目录下的 24 个原生 DLL（`onnxruntime.dll`、`DirectML.dll`、`llama.dll`、`ggml*.dll`、`sherpa-onnx-c-api.dll`），支持四套离线识别引擎：
+  - **Qwen3-ASR**（1.7B Q5_K / Q4_K 及本地导入的兼容 0.6B 权重）：ONNX 编码器（DirectML/CPU）+ GGUF 解码器（Vulkan/CPU，异常自动降级 CPU）；文件字幕额外使用 `OpenTypeless.SpeechHost.exe --aligner-worker` 独立进程运行 **Qwen3-ForcedAligner-0.6B** 对齐时间戳。
+  - **Fun-ASR-Nano**：ONNX 编码器 + CTC + GGUF 解码器，支持热词与 Needleman-Wunsch 时间戳对齐。
+  - **SenseVoice-Small**：ONNX + CTC + 纯 C# SentencePiece 词表解析，支持语言选择、文本规范化与时间戳。
+  - **Paraformer**：`sherpa-onnx` C API CPU 识别与原生时间戳，配套 CT-Transformer 标点模型（复用同一份 DirectML 版 `onnxruntime.dll`）。
 - 远程 LLM 后处理与提示词生成：支持 **OpenAI**、**Anthropic**、**Gemini** 三种兼容协议，支持流式输出、首字延迟/吞吐统计、Token 用量累计以及思考模式自动降级。
-- 开源许可证：GNU General Public License v3.0（见根目录 `LICENSE`）；第三方运行时与模型许可集中于 `licenses/` 和 `src/SpeechWorker/licenses/`。
+- 开源许可证：GNU General Public License v3.0（见根目录 `LICENSE`）；第三方运行时与模型许可集中于 `licenses/`，构建时复制到程序根目录 `Licenses/`。
 
 ## 架构索引
 
 | 模块 | 职责 | 入口 |
 | --- | --- | --- |
-| `OpenTypeless.Core` | 配置持久化、DPAPI 凭据、历史与统计、角色路由、提示词生成、热词规则、本地化、自动更新与 LLM 协议客户端 | `src/Core/AppSettings.cs`, `RolePipeline.cs`, `ProviderClient.cs`, `PromptGenerator.cs`, `AppUpdater.cs`, `L10n.cs` |
-| `OpenTypeless.Speech` | 模型目录管理与校验、分段下载、WASAPI 录音、FFmpeg 解码、识别调度、时间戳缓冲与 SRT 导出 | `src/Speech/SpeechModelStore.cs`, `ConfigurableSpeechRecognizer.cs`, `FileTranscription.cs`, `MicrophoneRecorder.cs` |
-| `SpeechWorker` | 便携 Python 推理服务、四引擎适配与独立进程强制对齐 | `src/SpeechWorker/server.py`, `worker.py`, `core.py`, `subtitle_alignment.py` |
-| `OpenTypeless` (App) | WinUI 3 主窗口、导航与设置注册、全局输入绑定、状态浮层、选区读取与文本投递、系统托盘 | `src/App/App.xaml.cs`, `MainWindow.xaml.cs`, `SettingsPageRegistry.cs`, `src/App/Desktop/`, `src/App/Editors/` |
-| 构建与发布脚本 | 便携发布、SpeechRuntime 组装、FFmpeg 构建、含运行时的便携 Release 打包 | `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-speech-runtime.ps1`, `scripts/build-ffmpeg.sh` |
+| `OpenTypeless.Core` | 配置持久化、DPAPI 凭据、历史与统计、角色路由、提示词生成、热词规则、本地化、自动更新、InputHost 管道协议与 LLM 客户端 | `src/Core/AppSettings.cs`, `RolePipeline.cs`, `ProviderClient.cs`, `AppUpdater.cs`, `InputHostProtocol.cs`, `L10n.cs` |
+| `OpenTypeless.Speech` | 模型目录管理与校验、分段下载、WASAPI 录音、FFmpeg 解码、纯 C# 字幕对齐与四套全原生推理引擎 | `src/Speech/SpeechModelStore.cs`, `ConfigurableSpeechRecognizer.cs`, `src/Speech/Native/` |
+| `OpenTypeless.SpeechHost` | 普通权限独立语音推理与 `--aligner-worker` 强制对齐宿主进程 | `src/SpeechHost/Program.cs` |
+| `OpenTypeless.InputHost` | 自提权全局键鼠 Hook 宿主进程与命名管道客户端 | `src/InputHost/Program.cs`, `src/InputHost/InputHookEngine.cs` |
+| `OpenTypeless` (App) | 普通权限 WinUI 3 主窗口、导航与设置注册、InputHost 保活监督、状态浮层、选区读取与文本投递、系统托盘 | `src/App/Program.cs`, `MainWindow.xaml.cs`, `src/App/Desktop/InputHostSupervisor.cs`, `src/App/Desktop/NativeHotkeys.cs` |
+| 构建与发布脚本 | 三进程自包含发布、24-DLL 原生运行库组装、FFmpeg 构建与不含 `Resources/` 的便携 Release 打包 | `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-native-runtime.ps1`, `scripts/build-ffmpeg.sh` |
 
 运行链路：
 
@@ -73,7 +78,7 @@
 - 角色编辑器内置的提示词生成与优化功能启用协议对应的思考参数，失败时静默回退至非思考请求；元提示词明确变量会在运行时直接替换为实际正文，禁止用反引号包裹占位符，优化模式保留原结构做最小增量改动。
 - 选区读取优先原生接口与 UIA，回退剪贴板复制路径时必须先备份并在读取后恢复；粘贴后策略（还原、清空、保留）须保护用户在粘贴期间新复制的内容。
 - 所有本地数据、配置、统计、DPAPI 凭据、日志和模型路径均从可执行文件所在目录解析，默认位于同级 `Resources/` 目录。
-- 自动更新通过 GitHub Releases API 检查 `vYYYY.MM.DD[.N]`，严格校验下载域名、文件大小与 SHA-256（优先读取 Release Asset `digest`，回退至 `SHA256SUMS.txt`），通过后台脚本等待退出后原子替换 `OpenTypeless.exe` 并在失败时回滚，全程保留同级 `Resources/` 目录。
+- 自动更新通过 GitHub Releases API 检查 `vYYYY.MM.DD[.N]`，严格校验下载域名、文件大小与 SHA-256（优先读取 Release Asset `digest`，回退至 `SHA256SUMS.txt`），通过后台脚本等待主进程及子进程退出后覆盖程序根目录文件并在失败时回滚，全程跳过并保留同级 `Resources/` 目录。
 
 ### 依赖、配置与可移植性
 
@@ -81,17 +86,10 @@
 - Windows 开机启动以实际 Windows 登录计划任务为唯一事实来源。
 - 窗口默认采用亚克力材质，关闭按钮默认最小化到系统托盘。
 
-### IL 裁剪风险、补全规则与回退策略
+### 多进程打包与沙盒回归规则
 
-- 发布默认启用 `PublishTrimmed=true` 与 `TrimMode=partial`（裁剪 .NET BCL 及标记为可裁剪的 SDK 程序集，保留项目自身与未标注的第三方程序集），同时显式保持 `BuiltInComInteropSupport=true`（供 `NAudio.Wasapi`、`LoginStartup`、UIA 与 CoreAudio COM 互操作使用）和 `JsonSerializerIsReflectionEnabledByDefault=true`。
-- 已知必须保留的裁剪根：
-  - `src/App/OpenTypeless.csproj` 中通过 `<TrimmerRootAssembly>` 保留 `Microsoft.WinUI`、`WinRT.Runtime`、`Microsoft.InteractiveExperiences.Projection`，避免 WinUI 3 XAML 解析期抛出 `COMException 0x80004005`。
-  - `src/App/TrimmerRoots.xml` 通过 `<TrimmerRootDescriptor>` 完整保留 `System.Runtime.InteropServices.ComTypes.*` 全部方法，防止 COM 虚表槽位被裁剪移位导致 `LoginStartup` 等 `dynamic`/COM 调用触发 `0xc0000005` 访问冲突。
-- 后续新增 NuGet 依赖、反射调用、COM/WinRT 互操作、`dynamic`、XAML `MarkupExtension` 或新的序列化类型时：
-  - 先检查 `dotnet publish` 输出的 `IL2xxx` / `IL3xxx` 裁剪警告；
-  - 若运行期出现 `MissingMethodException`、`TypeLoadException`、`NotSupportedException`、`COMException 0x80004005` 或 COM 访问冲突，优先在 `src/App/TrimmerRoots.xml` 精确添加 `<type fullname="..." preserve="all" />`，或在 `src/App/OpenTypeless.csproj` 追加 `<TrimmerRootAssembly>`；
-  - **发布前强制沙盒回归**：凡涉及依赖升级、发布配置、COM/WinRT 调用、序列化或新增页面/弹窗的改动，发版前使用 `windows-sandbox-automation` 将新发布的单文件 `OpenTypeless.exe` 推送至 Windows Sandbox，遍历全部主页面、设置页（验证录音设备列表与开机启动开关正常就绪）及编辑弹窗，并确认 `Resources/Config/diagnostics.log` 零错误记录。
-- **极端情况快速回退**：若出现难以定位的裁剪兼容性故障需要紧急止损，将 `src/App/OpenTypeless.csproj` 中的 `<PublishTrimmed>true</PublishTrimmed>` 改回 `false` 即可无损恢复为未裁剪自包含发布（无需改动业务代码，保留或移除 `TrimmerRoot*` 项均无副作用）。
+- 三进程（`OpenTypeless.exe`、`OpenTypeless.InputHost.exe`、`OpenTypeless.SpeechHost.exe`）共享同一根目录下的未裁剪自包含 .NET 10 与 WinUI 3 运行时，避免跨进程共享 BCL 引发的裁剪缺失风险，同时保持 `BuiltInComInteropSupport=true` 与 `JsonSerializerIsReflectionEnabledByDefault=true`。
+- **发布前强制沙盒回归**：凡涉及依赖升级、发布配置、COM/WinRT 调用、序列化、多进程监督或新增页面/弹窗的改动，发版前使用 `windows-sandbox-automation` 将不含 `Resources/` 的新发布目录推送至 Windows Sandbox，验证普通权限启动、`InputHost` 自动拉起与管道连接、各主页面与设置页就绪、退出后零孤儿进程，并确认 `Resources/Config/diagnostics.log` 零错误记录。
 
 ## 构建、调试与验证
 

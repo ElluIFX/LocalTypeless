@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
@@ -187,11 +188,7 @@ public sealed partial class MainWindow
         if (CurrentDestination == Destination.Speech) RefreshSettingsModelState();
     }
 
-    private static bool SpeechRuntimeFilesPresent()
-    {
-        var folder = Path.Combine(PortableResources.DirectoryPath, "SpeechRuntime");
-        return File.Exists(Path.Combine(folder, "python.exe")) && File.Exists(Path.Combine(folder, "worker.py"));
-    }
+    private static bool SpeechRuntimeFilesPresent() => ConfigurableSpeechRecognizer.IsNativeRuntimeAvailable();
 
     private string? DictationReadinessIssue(bool modelReady)
     {
@@ -299,11 +296,14 @@ public sealed partial class MainWindow
             var options = new SpeechOptions(PreferredTerms: Vocabulary.PreferredTerms(session.Settings.Vocabulary),
                 Settings: session.Settings.Speech);
             var spoken = new StringBuilder();
+            var inferenceWatch = Stopwatch.StartNew();
             await foreach (var segment in _recognizer.RecognizeAsync(samples, options, token))
             {
                 if (spoken.Length > 0 && NeedsSpace(spoken[^1], segment.Text[0])) spoken.Append(' ');
                 spoken.Append(segment.Text);
             }
+            inferenceWatch.Stop();
+            var inferenceMs = inferenceWatch.ElapsedMilliseconds;
             token.ThrowIfCancellationRequested();
             if (spoken.Length == 0) { terminal = L10n.Get("Desktop.NoSpeech"); return; }
             var route = RoleRouter.Resolve(session.Settings, spoken.ToString(), session.RoleId);
@@ -322,7 +322,10 @@ public sealed partial class MainWindow
                 DiagnosticLog.Write("dictation.selection", selection.ClipboardInputRevision is null
                     ? selection.Status.ToString() : $"{selection.Status} Clipboard");
             }
+            var polishWatch = route.Role is not null ? Stopwatch.StartNew() : null;
             var result = await _roles.ProcessAsync(session.Settings, route, selection?.Text, clipboard, token);
+            polishWatch?.Stop();
+            long? polishMs = polishWatch?.ElapsedMilliseconds;
             token.ThrowIfCancellationRequested();
             string badge;
             DictationOutcomeTone outcomeTone;
@@ -381,8 +384,11 @@ public sealed partial class MainWindow
                 };
             }
             var duration = TimeSpan.FromSeconds(samples.Length / 16000d);
+            var runtime = _recognizer.LastRuntime;
             _latestDictation = new(DateTimeOffset.UtcNow, duration, route.OriginalText, selection?.Text, route.Role?.Name,
-                result.Text, result.Outcome == RoleOutcome.Processed, badge, outcomeTone, status);
+                result.Text, result.Outcome == RoleOutcome.Processed, badge, outcomeTone, status, inferenceMs, polishMs,
+                runtime?.RequestedBackend, runtime?.Trace?.ActualBackend ?? runtime?.Backend,
+                runtime?.UsedAccelerationFallback == true, runtime?.FallbackReason);
             _home.ShowDetails(_latestDictation);
             _retry = result.Recovery == RoleRecovery.Retry && route.Role is not null
                 ? new(session.Id, route.Role.Id, route.Input, route.OriginalText, selection?.Text, clipboard) : null;
@@ -434,7 +440,9 @@ public sealed partial class MainWindow
             { Inform(L10n.Get("Desktop.EnableRoleBeforeRetry"), InfoBarSeverity.Warning); return; }
             SetPhase(L10n.Get("Desktop.ProcessingRole", role.Name), overlayText: L10n.Get("Desktop.Polishing"), cancellable: true);
             var route = new RoleRoute(role, retry.Input, retry.Original);
+            var polishWatch = Stopwatch.StartNew();
             var result = await _roles.ProcessAsync(Settings, route, retry.Selection, retry.Clipboard, cancellation.Token);
+            polishWatch.Stop();
             cancellation.Token.ThrowIfCancellationRequested();
             var status = L10n.Get(result.Outcome == RoleOutcome.Processed ? "Desktop.PreviewComplete" : "Desktop.RoleFailed");
             if (_latestDictation is { } latest)
@@ -446,7 +454,8 @@ public sealed partial class MainWindow
                     Polished = result.Outcome == RoleOutcome.Processed,
                     BadgeText = status,
                     Tone = result.Outcome == RoleOutcome.Processed ? DictationOutcomeTone.Success : DictationOutcomeTone.Error,
-                    NoticeText = result.Error
+                    NoticeText = result.Error,
+                    PolishMs = polishWatch.ElapsedMilliseconds
                 };
                 _home.ShowDetails(_latestDictation);
             }

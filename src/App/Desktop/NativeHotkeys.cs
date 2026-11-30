@@ -21,11 +21,12 @@ public sealed class NativeHotkeys : IDisposable
     private readonly bool[] _capturedMouse = new bool[7];
     private readonly bool[] _capturedKeyboard = new bool[256];
     private readonly object _gate = new();
-    private readonly Thread _thread;
+    private readonly InputHostSupervisor? _inputHost;
+    private readonly Thread? _thread;
     private readonly uint _threadId;
     private readonly ManualResetEventSlim _stop = new();
     private readonly WindowSubclass _subclass;
-    private readonly Timer _pressTimer;
+    private readonly Timer? _pressTimer;
     private const uint Reinstall = 0x8001;
     private const uint PressExpired = 0x8002;
     private bool _disposed;
@@ -42,15 +43,28 @@ public sealed class NativeHotkeys : IDisposable
         _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("A dispatcher queue is required.");
         _keyboardProc = HandleKeyboard;
         _mouseProc = HandleMouse;
-        _pressTimer = new Timer(_ => PostThreadMessage(_threadId, PressExpired, 0, 0));
-        var ready = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "OpenTypeless shortcuts" };
-        _thread.Start();
-        _threadId = ready.Task.GetAwaiter().GetResult();
+
+        var hostExe = Path.Combine(AppContext.BaseDirectory, "OpenTypeless.InputHost.exe");
+        if (File.Exists(hostExe))
+        {
+            _inputHost = new InputHostSupervisor(hostExe, hwnd, BuildHostSyncCommand, HandleHostEvent);
+        }
+        else
+        {
+            _pressTimer = new Timer(_ => PostThreadMessage(_threadId, PressExpired, 0, 0));
+            var ready = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "OpenTypeless shortcuts" };
+            _thread.Start();
+            _threadId = ready.Task.GetAwaiter().GetResult();
+        }
+
         _subclass = new WindowSubclass(hwnd, (message, wParam, _) =>
         {
             if ((message == 0x0218 && wParam == 18) || (message == 0x02B1 && wParam == 8))
-                PostThreadMessage(_threadId, Reinstall, 0, 0);
+            {
+                if (_inputHost is not null) _inputHost.Send(new InputHostCommand("reinstall"));
+                else PostThreadMessage(_threadId, Reinstall, 0, 0);
+            }
             return null;
         });
         if (!WTSRegisterSessionNotification(hwnd, 0))
@@ -82,12 +96,17 @@ public sealed class NativeHotkeys : IDisposable
                     binding.Blocked = binding.Keys.All(IsDown);
                 }
             }
+            _inputHost?.Send(new InputHostCommand("sync", IsSuspended: value));
         }
     }
 
     public int HoldThresholdMilliseconds
     {
-        set { lock (_gate) _holdThresholdMilliseconds = value; }
+        set
+        {
+            lock (_gate) _holdThresholdMilliseconds = value;
+            _inputHost?.Send(new InputHostCommand("sync", HoldThresholdMilliseconds: value));
+        }
     }
 
     public bool TrySet(int id, Hotkey shortcut, out string? error)
@@ -111,8 +130,9 @@ public sealed class NativeHotkeys : IDisposable
             }
 
             SetBinding(id, keys, shortcut.Mode);
-            return true;
         }
+        SyncHostBindings();
+        return true;
     }
 
     private void SetBinding(int id, HashSet<byte> keys, TriggerMode mode)
@@ -132,15 +152,22 @@ public sealed class NativeHotkeys : IDisposable
             if (enabled && binding is null) SetBinding(id, [Escape], TriggerMode.Toggle);
             else if (!enabled && binding is not null) Remove(id);
         }
+        _inputHost?.Send(new InputHostCommand("sync", CancelId: id, CancelEnabled: enabled));
     }
 
     public void Remove(int id)
     {
+        var removed = false;
         lock (_gate)
         {
             if (_pendingPress?.Id == id) ClearPendingPress();
-            if (_bindings.Remove(id)) UpdateObservedKeys();
+            if (_bindings.Remove(id))
+            {
+                UpdateObservedKeys();
+                removed = true;
+            }
         }
+        if (removed) SyncHostBindings();
     }
 
     public void Dispose()
@@ -150,15 +177,78 @@ public sealed class NativeHotkeys : IDisposable
             if (_disposed) return;
             ClearPendingPress();
             _disposed = true;
-            _pressTimer.Dispose();
+            _pressTimer?.Dispose();
             _bindings.Clear();
         }
         WTSUnRegisterSessionNotification(_window);
         _subclass.Dispose();
+        _inputHost?.Dispose();
         _stop.Set();
-        PostThreadMessage(_threadId, 0x0012, 0, 0);
-        _thread.Join();
+        if (_thread is not null)
+        {
+            PostThreadMessage(_threadId, 0x0012, 0, 0);
+            _thread.Join();
+        }
         _stop.Dispose();
+    }
+
+    private InputHostCommand BuildHostSyncCommand()
+    {
+        lock (_gate)
+        {
+            var dtos = _bindings.Select(kv => new InputHostBindingDto(kv.Key, [.. kv.Value.Keys], kv.Value.Mode)).ToArray();
+            return new InputHostCommand("sync", Bindings: dtos, HoldThresholdMilliseconds: _holdThresholdMilliseconds, IsSuspended: _suspended);
+        }
+    }
+
+    private void SyncHostBindings()
+    {
+        if (_inputHost is not null)
+            _inputHost.Send(BuildHostSyncCommand());
+    }
+
+    private void HandleHostEvent(InputHostEvent evt)
+    {
+        if (_disposed) return;
+        switch (evt.Type)
+        {
+            case "pong":
+            case "editorInputRevision":
+                if (evt.Revision > 0)
+                    Interlocked.Exchange(ref _editorInputRevision, evt.Revision);
+                break;
+            case "edge":
+                _dispatcher.TryEnqueue(() =>
+                {
+                    if (!_disposed && !IsSuspended)
+                        Edge?.Invoke(evt.Id, evt.Down, evt.Timestamp);
+                });
+                break;
+            case "holdPreparing":
+                _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
+                {
+                    if (!_disposed) HoldPreparing?.Invoke();
+                });
+                break;
+            case "captureMouseEdge":
+                _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
+                {
+                    if (!_disposed && IsSuspended) CaptureMouseEdge?.Invoke(evt.Key, evt.Down);
+                });
+                break;
+            case "captureKeyboardEdge":
+                _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
+                {
+                    if (!_disposed && IsSuspended) CaptureKeyboardEdge?.Invoke(evt.Key, evt.Down);
+                });
+                break;
+            case "availabilityChanged":
+                _dispatcher.TryEnqueue(() => AvailabilityChanged?.Invoke(evt.Available));
+                break;
+            case "inputReset":
+                _dispatcher.TryEnqueue(() => InputReset?.Invoke());
+                break;
+        }
     }
 
     private void UpdateObservedKeys()
@@ -386,7 +476,7 @@ public sealed class NativeHotkeys : IDisposable
                     var pending = new PendingPress(id, binding, physical, input, GetForegroundWindow(), NativeInput.TargetWindow(input), Stopwatch.GetTimestamp(),
                         TimeSpan.FromMilliseconds(_holdThresholdMilliseconds));
                     _pendingPress = pending;
-                    _pressTimer.Change(_holdThresholdMilliseconds, Timeout.Infinite);
+                    _pressTimer?.Change(_holdThresholdMilliseconds, Timeout.Infinite);
                     if (binding.Mode == TriggerMode.Hold)
                         _dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
                         {
@@ -409,7 +499,7 @@ public sealed class NativeHotkeys : IDisposable
             if (_pendingPress is not { } pending) return;
             var remaining = pending.Threshold - Stopwatch.GetElapsedTime(pending.Started);
             if (remaining > TimeSpan.Zero)
-                _pressTimer.Change((int)Math.Ceiling(remaining.TotalMilliseconds), Timeout.Infinite);
+                _pressTimer?.Change((int)Math.Ceiling(remaining.TotalMilliseconds), Timeout.Infinite);
             else if (pending.Binding.Mode == TriggerMode.Hold) ActivateHold(pending);
             else ReleasePendingPress();
         }
@@ -431,7 +521,7 @@ public sealed class NativeHotkeys : IDisposable
     {
         if (_pendingPress is null) return;
         _pendingPress = null;
-        _pressTimer.Change(Timeout.Infinite, Timeout.Infinite);
+        _pressTimer?.Change(Timeout.Infinite, Timeout.Infinite);
     }
 
     private PendingPress EndPendingPress(PendingPress pending, bool blocked)

@@ -110,8 +110,25 @@ public sealed partial class DictationView : UserControl
         EmptyDetails.Visibility = Visibility.Collapsed;
         Details.Visibility = Visibility.Visible;
         var time = details.RecordedAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
-        var duration = FormatDuration(details.AudioDuration);
-        DetailsMetadata.Text = $"{time} · {duration}";
+        var parts = new List<string>(5) { time, L10n.Get("Desktop.DetailAudioDuration", FormatDuration(details.AudioDuration)) };
+        if (details.InferenceMs is { } inferenceMs)
+            parts.Add(L10n.Get("Desktop.DetailInferenceMs", inferenceMs));
+        if (details.ActualBackend is { Length: > 0 } actualBackend)
+            parts.Add(actualBackend);
+        if (details.PolishMs is { } polishMs)
+            parts.Add(L10n.Get("Desktop.DetailPolishMs", polishMs));
+        DetailsMetadata.Text = string.Join(" · ", parts);
+        if (details.FallbackOccurred && !string.IsNullOrWhiteSpace(details.RequestedBackend) && !string.IsNullOrWhiteSpace(details.ActualBackend))
+        {
+            DetailsFallbackText.Text = string.IsNullOrWhiteSpace(details.FallbackReason)
+                ? L10n.Get("Desktop.DetailFallbackNotice", details.RequestedBackend, details.ActualBackend)
+                : L10n.Get("Desktop.DetailFallbackNoticeWithReason", details.RequestedBackend, details.ActualBackend, details.FallbackReason);
+            DetailsFallbackBanner.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DetailsFallbackBanner.Visibility = Visibility.Collapsed;
+        }
         if (details.Role is { Length: > 0 } role)
         {
             DetailsRoleText.Text = role;
@@ -209,4 +226,6 @@ public sealed record HistoryRow(string Time, string Text, bool ShowDivider = tru
 internal enum DictationOutcomeTone { Success, Warning, Error, Neutral }
 
 internal sealed record DictationDetails(DateTimeOffset RecordedAt, TimeSpan AudioDuration, string Transcript, string? Selection,
-    string? Role, string Text, bool Polished, string BadgeText, DictationOutcomeTone Tone, string? NoticeText = null);
+    string? Role, string Text, bool Polished, string BadgeText, DictationOutcomeTone Tone, string? NoticeText = null,
+    long? InferenceMs = null, long? PolishMs = null,
+    string? RequestedBackend = null, string? ActualBackend = null, bool FallbackOccurred = false, string? FallbackReason = null);

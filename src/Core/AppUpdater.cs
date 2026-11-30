@@ -321,34 +321,42 @@ public static class AppUpdater
 
         try
         {
-            string? stagedExe = null;
-            string? stagedLicense = null;
+            var payloadDir = Path.Combine(stageDir, "payload");
+            Directory.CreateDirectory(payloadDir);
 
             using (var archive = ZipFile.OpenRead(zipPath))
             {
                 foreach (var entry in archive.Entries)
                 {
                     if (string.IsNullOrEmpty(entry.Name)) continue;
-                    var normalized = entry.FullName.Replace('\\', '/');
+                    var normalized = entry.FullName.Replace('\\', '/').TrimStart('/');
                     if (normalized.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(normalized))
                         return false;
 
-                    if (string.Equals(entry.Name, "OpenTypeless.exe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var dest = Path.Combine(stageDir, "OpenTypeless.exe");
-                        entry.ExtractToFile(dest, overwrite: true);
-                        stagedExe = dest;
-                    }
-                    else if (string.Equals(entry.Name, "LICENSE", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var dest = Path.Combine(stageDir, "LICENSE");
-                        entry.ExtractToFile(dest, overwrite: true);
-                        stagedLicense = dest;
-                    }
+                    // Strip optional single top-level OpenTypeless/ prefix in release archives
+                    var relative = normalized.StartsWith("OpenTypeless/", StringComparison.OrdinalIgnoreCase)
+                        ? normalized["OpenTypeless/".Length..]
+                        : normalized;
+                    if (string.IsNullOrWhiteSpace(relative)) continue;
+
+                    // Never overwrite user Resources/ (Models, Config, logs)
+                    if (relative.StartsWith("Resources/", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(relative, "Resources", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var dest = Path.GetFullPath(Path.Combine(payloadDir, relative));
+                    if (!dest.StartsWith(Path.GetFullPath(payloadDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        return false;
+
+                    var parent = Path.GetDirectoryName(dest);
+                    if (!string.IsNullOrEmpty(parent))
+                        Directory.CreateDirectory(parent);
+                    entry.ExtractToFile(dest, overwrite: true);
                 }
             }
 
-            if (stagedExe is null || !File.Exists(stagedExe) || new FileInfo(stagedExe).Length == 0)
+            var stagedExe = Path.Combine(payloadDir, "OpenTypeless.exe");
+            if (!File.Exists(stagedExe) || new FileInfo(stagedExe).Length == 0)
                 return false;
 
             var scriptPath = Path.Combine(stageDir, "apply-update.ps1");
@@ -356,8 +364,7 @@ public static class AppUpdater
 param(
     [int] $ProcessId,
     [string] $TargetExe,
-    [string] $StagedExe,
-    [string] $StagedLicense,
+    [string] $PayloadDir,
     [string] $ZipPath,
     [string] $StageDir
 )
@@ -370,6 +377,19 @@ try {
         $null = $proc.WaitForExit(15000)
     }
 } catch {}
+
+$targetDir = Split-Path -Parent $TargetExe
+foreach ($childName in @('OpenTypeless.InputHost', 'OpenTypeless.SpeechHost', 'OpenTypeless.LlamaHost')) {
+    try {
+        Get-Process -Name $childName -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and $_.Path.StartsWith($targetDir, [StringComparison]::OrdinalIgnoreCase)
+        } | ForEach-Object {
+            if (-not $_.WaitForExit(3000)) {
+                try { $_.Kill() } catch {}
+            }
+        }
+    } catch {}
+}
 
 Start-Sleep -Milliseconds 300
 
@@ -384,9 +404,18 @@ for ($attempt = 1; $attempt -le 20; $attempt++) {
         if (Test-Path -LiteralPath $TargetExe) {
             Move-Item -LiteralPath $TargetExe -Destination $backupExe -Force
         }
-        Move-Item -LiteralPath $StagedExe -Destination $TargetExe -Force
-        $replaced = $true
-        break
+
+        Get-ChildItem -LiteralPath $PayloadDir -Force | ForEach-Object {
+            if ($_.Name -ieq 'Resources') { return }
+            $dest = Join-Path $targetDir $_.Name
+            Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force
+        }
+
+        if (Test-Path -LiteralPath $TargetExe) {
+            $replaced = $true
+            break
+        }
+        throw 'Target executable missing after copy.'
     } catch {
         if ((Test-Path -LiteralPath $backupExe) -and -not (Test-Path -LiteralPath $TargetExe)) {
             try { Move-Item -LiteralPath $backupExe -Destination $TargetExe -Force } catch {}
@@ -395,19 +424,12 @@ for ($attempt = 1; $attempt -le 20; $attempt++) {
     }
 }
 
-if ($replaced) {
-    if (Test-Path -LiteralPath $backupExe) {
-        Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
-    }
-    if ($StagedLicense -and (Test-Path -LiteralPath $StagedLicense)) {
-        $targetDir = Split-Path -Parent $TargetExe
-        try { Copy-Item -LiteralPath $StagedLicense -Destination (Join-Path $targetDir 'LICENSE') -Force } catch {}
-    }
+if ($replaced -and (Test-Path -LiteralPath $backupExe)) {
+    Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
 }
 
-$workDir = Split-Path -Parent $TargetExe
 try {
-    Start-Process -FilePath $TargetExe -WorkingDirectory $workDir
+    Start-Process -FilePath $TargetExe -WorkingDirectory $targetDir
 } catch {}
 
 Start-Sleep -Seconds 2
@@ -435,10 +457,8 @@ Remove-Item -LiteralPath $StageDir -Recurse -Force -ErrorAction SilentlyContinue
             startInfo.ArgumentList.Add(currentProcessId.ToString());
             startInfo.ArgumentList.Add("-TargetExe");
             startInfo.ArgumentList.Add(currentExecutablePath);
-            startInfo.ArgumentList.Add("-StagedExe");
-            startInfo.ArgumentList.Add(stagedExe);
-            startInfo.ArgumentList.Add("-StagedLicense");
-            startInfo.ArgumentList.Add(stagedLicense ?? "");
+            startInfo.ArgumentList.Add("-PayloadDir");
+            startInfo.ArgumentList.Add(payloadDir);
             startInfo.ArgumentList.Add("-ZipPath");
             startInfo.ArgumentList.Add(zipPath);
             startInfo.ArgumentList.Add("-StageDir");

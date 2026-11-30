@@ -15,7 +15,9 @@ public sealed record FfmpegTools(string FfmpegPath, string FfprobePath)
 
         var searchPath = Environment.GetEnvironmentVariable("PATH") ?? "";
         var folders = searchPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Prepend(Path.Combine(PortableResources.DirectoryPath, "FFmpeg"));
+            .Prepend(Path.Combine(PortableResources.DirectoryPath, "FFmpeg"))
+            .Prepend(Path.Combine(AppContext.BaseDirectory, "FFmpeg"))
+            .Prepend(AppContext.BaseDirectory);
         foreach (var folder in folders)
         {
             if (!Path.IsPathFullyQualified(folder))

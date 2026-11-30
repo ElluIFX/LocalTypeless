@@ -68,6 +68,7 @@ public sealed partial class MainWindow : Window
         try { _totals = _statistics.Load(); }
         catch (Exception ex) { _totals = new(0, 0, TimeSpan.Zero); startupWarning = L10n.Get("Editor.StatisticsLoad", ex.Message); }
         _recognizer = new(_models, () => Settings.Speech);
+        _recognizer.TraceLogged += DiagnosticLog.Write;
         _provider = new(_http, RecordProviderUsage);
         _roles = new(_provider, Store.Credentials);
         _hotkeys = new(_hwnd);

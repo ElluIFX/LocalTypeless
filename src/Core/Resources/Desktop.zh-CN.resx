@@ -15,6 +15,9 @@
   <data name="DurationSeconds" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="DurationMinutes" xml:space="preserve"><value>{0} 分</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} 小时 {1} 分</value></data>
+  <data name="DetailAudioDuration" xml:space="preserve"><value>音频 {0}</value></data>
+  <data name="DetailInferenceMs" xml:space="preserve"><value>推理 {0} ms</value></data>
+  <data name="DetailPolishMs" xml:space="preserve"><value>润色 {0} ms</value></data>
   <data name="ModelReady" xml:space="preserve"><value>已就绪</value></data>
   <data name="ModelComponentsMissing" xml:space="preserve"><value>缺少所需组件</value></data>
   <data name="ModelMissing" xml:space="preserve"><value>缺少模型文件</value></data>
@@ -45,7 +48,7 @@
   <data name="StatisticsSaveFailed" xml:space="preserve"><value>结果已保留，统计保存失败。{0}</value></data>
   <data name="RecordingCancelled" xml:space="preserve"><value>已取消</value></data>
   <data name="EngineUnavailable" xml:space="preserve"><value>识别引擎不可用</value></data>
-  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>请完整解压发行包，确认 Resources/SpeechRuntime 内含语音识别组件</value></data>
+  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>请完整解压发行包，确认程序目录内含本地语音识别运行库</value></data>
   <data name="DictationFailed" xml:space="preserve"><value>听写失败</value></data>
   <data name="DictationFailedDetail" xml:space="preserve"><value>听写失败。{0}</value></data>
   <data name="RoleDeleted" xml:space="preserve"><value>角色已删除，原文可供复制</value></data>
@@ -129,4 +132,6 @@
   <data name="OverlayModelInstalling" xml:space="preserve"><value>安装模型中…</value></data>
   <data name="OverlayRuntimeMissing" xml:space="preserve"><value>引擎不可用</value></data>
   <data name="OverlayPreparing" xml:space="preserve"><value>加载模型中…</value></data>
+  <data name="DetailFallbackNotice" xml:space="preserve"><value>加速已降级：请求 {0} → 实际 {1}</value></data>
+  <data name="DetailFallbackNoticeWithReason" xml:space="preserve"><value>加速已降级：请求 {0} → 实际 {1}（{2}）</value></data>
 </root>

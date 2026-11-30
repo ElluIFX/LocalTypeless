@@ -65,7 +65,7 @@ if (Test-Path -LiteralPath $stagingDirectory) {
 $null = New-Item -ItemType Directory -Path $releaseDirectory -Force
 $null = New-Item -ItemType Directory -Path $stagingDirectory -Force
 
-Write-Host "Publishing OpenTypeless $version ($Platform, with SpeechRuntime and FFmpeg)..."
+Write-Host "Publishing OpenTypeless $version ($Platform, multi-process native runtime + FFmpeg, no Resources/)..."
 $project = Join-Path $repository 'src/App/OpenTypeless.csproj'
 $publishArgs = @(
     'publish', $project,
@@ -81,10 +81,37 @@ if ($CppRuntimeDirectory) {
 }
 & dotnet.exe @publishArgs
 if ($LASTEXITCODE -ne 0) {
-    throw "dotnet publish failed with exit code $LASTEXITCODE."
+    throw "dotnet publish (App) failed with exit code $LASTEXITCODE."
 }
 if (-not (Test-Path -LiteralPath $bundleExecutable -PathType Leaf)) {
     throw "Published executable not found at $bundleExecutable."
+}
+
+$inputBundle = Join-Path $workDirectory 'bundle-input'
+$speechBundle = Join-Path $workDirectory 'bundle-speech'
+& dotnet.exe publish (Join-Path $repository 'src/InputHost/OpenTypeless.InputHost.csproj') `
+    --configuration Release --runtime "win-$Platform" --disable-build-servers "-p:Platform=$Platform" -o $inputBundle
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish (InputHost) failed with exit code $LASTEXITCODE." }
+
+& dotnet.exe publish (Join-Path $repository 'src/SpeechHost/OpenTypeless.SpeechHost.csproj') `
+    --configuration Release --runtime "win-$Platform" --disable-build-servers "-p:Platform=$Platform" -o $speechBundle
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish (SpeechHost) failed with exit code $LASTEXITCODE." }
+
+$llamaSrc = Join-Path $repository 'src/LlamaHost/main.cpp'
+$llamaOut = Join-Path $speechBundle 'OpenTypeless.LlamaHost.exe'
+$llamaObj = Join-Path $workDirectory 'LlamaHost.obj'
+$vcvarsCandidates = @(
+    'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat',
+    'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat',
+    'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat',
+    'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat',
+    'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
+)
+$vcvars = $vcvarsCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $vcvars) { throw 'Visual Studio C++ Build Tools (vcvars64.bat) not found for OpenTypeless.LlamaHost.exe.' }
+& cmd.exe /c "call `"$vcvars`" >nul 2>&1 && cl.exe /nologo /std:c++17 /W3 /EHsc /O2 /Fe:`"$llamaOut`" /Fo:`"$llamaObj`" `"$llamaSrc`""
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $llamaOut -PathType Leaf)) {
+    throw "LlamaHost compilation failed with exit code $LASTEXITCODE."
 }
 
 function Copy-Notices([string] $Destination) {
@@ -116,37 +143,36 @@ function Copy-Notices([string] $Destination) {
 
 $packageName = "OpenTypeless-$version-win-$Platform"
 $packageRoot = Join-Path $stagingDirectory $packageName
-$resourcesRoot = Join-Path $packageRoot 'Resources'
-$null = New-Item -ItemType Directory -Path $resourcesRoot -Force
+$null = New-Item -ItemType Directory -Path $packageRoot -Force
 
-Copy-Item -LiteralPath $bundleExecutable -Destination (Join-Path $packageRoot 'OpenTypeless.exe') -Force
+Copy-Item -Path (Join-Path $workDirectory 'bundle\*') -Destination $packageRoot -Recurse -Force
+foreach ($extraBundle in @($inputBundle, $speechBundle)) {
+    Get-ChildItem -LiteralPath $extraBundle -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object {
+        $dest = Join-Path $packageRoot $_.Name
+        if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'OpenTypeless.*') {
+            Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
+        }
+    }
+}
+Get-ChildItem -LiteralPath $packageRoot -Filter '*.pdb' -Recurse -File | Remove-Item -Force -ErrorAction SilentlyContinue
+
 $licensePath = Join-Path $repository 'LICENSE'
 if (Test-Path -LiteralPath $licensePath -PathType Leaf) {
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageRoot 'LICENSE') -Force
 }
 
 Write-Host "Bundling FFmpeg..."
-$mediaDir = New-Item -ItemType Directory -Path (Join-Path $resourcesRoot 'FFmpeg') -Force
+$mediaDir = New-Item -ItemType Directory -Path (Join-Path $packageRoot 'FFmpeg') -Force
 Copy-Item -LiteralPath $FFmpegPath, $ffprobePath -Destination $mediaDir.FullName -Force
 Get-ChildItem -LiteralPath $ffmpegDirectory -File -Filter '*.dll' |
     Where-Object Name -Match '^(av(codec|device|filter|format|util)|sw(resample|scale)|postproc|libwinpthread)-\d+\.dll$' |
     Copy-Item -Destination $mediaDir.FullName -Force
 
 Write-Host "Bundling third-party licenses..."
-Copy-Notices (Join-Path $resourcesRoot 'Licenses')
+Copy-Notices (Join-Path $packageRoot 'Licenses')
 
-Write-Host "Bundling SpeechRuntime..."
-$speechRuntimeDest = Join-Path $resourcesRoot 'SpeechRuntime'
-if (Test-Path -LiteralPath $CapsWriterPath -PathType Container) {
-    & (Join-Path $PSScriptRoot 'build-speech-runtime.ps1') -CapsWriterPath $CapsWriterPath -OutputPath $speechRuntimeDest | Out-Null
-} else {
-    $existingRuntime = Join-Path $installedResources 'SpeechRuntime'
-    if (-not (Test-Path -LiteralPath (Join-Path $existingRuntime 'python.exe') -PathType Leaf)) {
-        throw "SpeechRuntime was not found. Provide -CapsWriterPath or run scripts/build.ps1 first."
-    }
-    Copy-Item -LiteralPath $existingRuntime -Destination $speechRuntimeDest -Recurse -Force
-    Get-ChildItem -LiteralPath $speechRuntimeDest -Directory -Recurse -Filter '__pycache__' | Remove-Item -Recurse -Force
-}
+Write-Host "Bundling native speech runtime DLLs..."
+& (Join-Path $PSScriptRoot 'build-native-runtime.ps1') -OutputPath $packageRoot
 
 $archivePath = Join-Path $releaseDirectory "$packageName.zip"
 Write-Host "Creating archive $archivePath..."

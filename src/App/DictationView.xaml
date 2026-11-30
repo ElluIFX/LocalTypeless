@@ -104,6 +104,14 @@
         </StackPanel>
        </Border>
       </StackPanel>
+      <Border x:Name="DetailsFallbackBanner" Style="{StaticResource BadgeWarningBorder}" Padding="12,8" CornerRadius="8"
+              HorizontalAlignment="Stretch" Visibility="Collapsed">
+       <StackPanel Orientation="Horizontal" Spacing="8">
+        <FontIcon Glyph="&#xE7BA;" Style="{StaticResource BadgeWarningIcon}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="DetailsFallbackText" Style="{StaticResource BadgeWarningText}" TextWrapping="Wrap"
+                   FontWeight="Normal" VerticalAlignment="Center"/>
+       </StackPanel>
+      </Border>
       <Grid x:Name="DetailsPanelsGrid" ColumnSpacing="12" RowSpacing="12">
        <Border x:Name="TranscriptPanel" Style="{StaticResource DetailTile}">
         <StackPanel Spacing="8">

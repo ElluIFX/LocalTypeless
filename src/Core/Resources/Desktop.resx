@@ -15,6 +15,9 @@
   <data name="DurationSeconds" xml:space="preserve"><value>{0} s</value></data>
   <data name="DurationMinutes" xml:space="preserve"><value>{0} min</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="DetailAudioDuration" xml:space="preserve"><value>Audio {0}</value></data>
+  <data name="DetailInferenceMs" xml:space="preserve"><value>ASR {0} ms</value></data>
+  <data name="DetailPolishMs" xml:space="preserve"><value>Polish {0} ms</value></data>
   <data name="ModelReady" xml:space="preserve"><value>Ready</value></data>
   <data name="ModelComponentsMissing" xml:space="preserve"><value>Required components missing</value></data>
   <data name="ModelMissing" xml:space="preserve"><value>Model files missing</value></data>
@@ -45,7 +48,7 @@
   <data name="StatisticsSaveFailed" xml:space="preserve"><value>The result is available to copy. Could not save statistics. {0}</value></data>
   <data name="RecordingCancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="EngineUnavailable" xml:space="preserve"><value>Speech engine unavailable</value></data>
-  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>Extract the full release archive and check that Resources/SpeechRuntime contains the speech runtime</value></data>
+  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>Extract the full release archive and check that the native speech runtime libraries are present beside OpenTypeless.exe</value></data>
   <data name="DictationFailed" xml:space="preserve"><value>Dictation failed</value></data>
   <data name="DictationFailedDetail" xml:space="preserve"><value>Dictation failed. {0}</value></data>
   <data name="RoleDeleted" xml:space="preserve"><value>The role was deleted. You can copy the original text.</value></data>
@@ -129,4 +132,6 @@
   <data name="OverlayModelInstalling" xml:space="preserve"><value>Installing model…</value></data>
   <data name="OverlayRuntimeMissing" xml:space="preserve"><value>Engine unavailable</value></data>
   <data name="OverlayPreparing" xml:space="preserve"><value>Loading model…</value></data>
+  <data name="DetailFallbackNotice" xml:space="preserve"><value>Acceleration fell back: requested {0} → actual {1}</value></data>
+  <data name="DetailFallbackNoticeWithReason" xml:space="preserve"><value>Acceleration fell back: requested {0} → actual {1} ({2})</value></data>
 </root>
