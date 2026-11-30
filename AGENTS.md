@@ -38,7 +38,7 @@
 | `OpenTypeless.Speech` | 模型目录管理与校验、分段下载、WASAPI 录音、FFmpeg 解码、识别调度、时间戳缓冲与 SRT 导出 | `src/Speech/SpeechModelStore.cs`, `ConfigurableSpeechRecognizer.cs`, `FileTranscription.cs`, `MicrophoneRecorder.cs` |
 | `SpeechWorker` | 便携 Python 推理服务、四引擎适配与独立进程强制对齐 | `src/SpeechWorker/server.py`, `worker.py`, `core.py`, `subtitle_alignment.py` |
 | `OpenTypeless` (App) | WinUI 3 主窗口、导航与设置注册、全局输入绑定、状态浮层、选区读取与文本投递、系统托盘 | `src/App/App.xaml.cs`, `MainWindow.xaml.cs`, `SettingsPageRegistry.cs`, `src/App/Desktop/`, `src/App/Editors/` |
-| 构建与发布脚本 | 便携发布、SpeechRuntime 组装、FFmpeg 构建、纯二进制 Release 打包 | `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-speech-runtime.ps1`, `scripts/build-ffmpeg.sh` |
+| 构建与发布脚本 | 便携发布、SpeechRuntime 组装、FFmpeg 构建、含运行时的便携 Release 打包 | `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-speech-runtime.ps1`, `scripts/build-ffmpeg.sh` |
 
 运行链路：
 
@@ -107,7 +107,7 @@ dotnet publish src/App/OpenTypeless.csproj -c Release -r win-x64 --disable-build
 # 校验中英文资源键与格式参数一致性
 pwsh -File ./tests/show-localization.ps1
 
-# 生成仅包含二进制与 LICENSE 的版本发布包及 SHA256SUMS.txt
+# 生成含 SpeechRuntime、FFmpeg 与 Licenses（不含 Models 与 Config）的版本发布包及 SHA256SUMS.txt
 pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
 ```
 
@@ -133,7 +133,7 @@ pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
 
 1. 仅在用户明确要求时推进。版本采用日期格式 `YYYY.MM.DD[.N]`，同步更新 `Directory.Build.props` 中的 `<Version>`、`CHANGELOG.md` 和 `.github/release-notes/vVERSION.md`，单独提交 `chore(release): VERSION`。
 2. Release note 只写本版本用户可感知变更；不堆砌通用模板章节。
-3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过，并生成不含 `Resources` 目录的纯二进制发行包与 `SHA256SUMS.txt`。
+3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过，并生成含 `OpenTypeless.exe`、`LICENSE` 及 `Resources/{SpeechRuntime,FFmpeg,Licenses}`（不含 `Models` 与 `Config`）的便携发行包与 `SHA256SUMS.txt`。
 4. 推送 `main`，在 Release 提交上创建 annotated Tag `vVERSION` 并推送。Tag 不移动、不复用，发布失败后使用新修订版本 `YYYY.MM.DD.N`。
 5. 通过 `gh release create` 发布 GitHub Release 并上传 `artifacts/release/` 中的版本资产与 `SHA256SUMS.txt`，公开前核对标题、正文、Tag、资产列表与哈希摘要。
 6. 发布后确认 Release URL、Tag 指向、`main` 同步与本地工作区干净。
