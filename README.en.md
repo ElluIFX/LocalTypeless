@@ -42,16 +42,16 @@ Hold a shortcut to speak and release for instant local transcription; use a spok
 
 ## Highlights
 
-- Four built-in local speech engines (Qwen3-ASR, Fun-ASR-Nano, SenseVoice-Small, Paraformer) with DirectML / Vulkan GPU acceleration and automatic CPU fallback
-- Bind single keys, chords, or mouse side buttons with left/right modifier distinction across Hold, Toggle, and Hybrid modes
-- Focus-preserving status overlay with live audio meter, automatic / keystroke / clipboard-restoring text delivery, and optional post-delivery send key
-- Built-in auto-polishing and custom AI roles loading selection, clipboard, and vocabulary context on demand, with an in-place AI prompt generator
-- Native OpenAI, Anthropic, and Gemini streaming over HTTP/2 keep-alive with DNS caching, plus separate Direct / System / Custom HTTP proxy settings for model downloads and LLM calls
-- Centralized vocabulary and ordered replacement rules shared across dictation, roles, and subtitles
-- Offline batch audio/video subtitle workspace with on-demand official FFmpeg download into `Resources/FFmpeg/` (or automatic reuse from `PATH`), forced alignment, optional LLM polishing, and SRT / TXT export
-- **Fully native multi-process architecture with zero Python runtime dependency, isolating input hooks, speech inference, and GGUF decoding**
-- **Low idle memory footprint for non-inference processes; main app runs as normal privilege while only the input host elevates on demand**
-- **Portable `Resources/` layout keeping models, settings, history, and DPAPI-encrypted credentials intact across SHA-256 verified updates**
+- Multiple local speech pipelines including `Qwen3-ASR`, with native DirectML / Vulkan GPU acceleration
+- Flexible shortcut bindings with Hold, Toggle, and other trigger modes
+- Polished recording status overlay with flexible text delivery modes
+- Auto-polishing and custom AI roles with built-in AI prompt generation and refinement
+- Native OpenAI, Anthropic, and Gemini streaming with network optimizations for minimal latency
+- Centralized vocabulary and replacement rules seamlessly applied across dictation, roles, and subtitles
+- Built-in offline batch audio/video subtitle workspace with forced alignment, optional LLM polishing, and SRT / TXT export
+- **Fully native multi-process architecture with zero Python runtime dependency**
+- **Optimized low-memory footprint for idle processes, with input hooks and speech inference completely isolated**
+- **Ready to use without installation — download resources on demand, portable by design, with manual and automatic updates**
 
 ## Usage
 
