@@ -19,7 +19,7 @@
 ## 技术栈
 
 - Windows x64 桌面应用，.NET 10 (`net10.0-windows10.0.26100.0`)、WinUI 3（`Microsoft.WindowsAppSDK.WinUI`、`Microsoft.WindowsAppSDK.DWrite`）、Win32 原生互操作；最低 Windows 10 2004 (`10.0.19041.0`)。
-- 单文件自包含发布（`PublishSingleFile=true`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`），内嵌编译后的 XAML/PRI、中英文资源、WinUI 与 .NET 运行时及便携 C++ CRT。
+- 单文件自包含发布（`PublishSingleFile=true`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`、`PublishTrimmed=true`、`TrimMode=partial`），内嵌编译后的 XAML/PRI、中英文资源、WinUI 与 .NET 运行时及便携 C++ CRT。
 - 数据存储：SQLite（`Microsoft.Data.Sqlite`）用于听写历史与统计，JSON 用于配置与热词，Windows 当前用户 DPAPI（`System.Security.Cryptography.ProtectedData`）保护模型服务凭据。
 - 音频采集与媒体解码：`NAudio.Wasapi` 采集麦克风音频，外部便携 `ffmpeg.exe` / `ffprobe.exe` 解码音视频文件，`Downloader` 负责模型包分段下载与校验。
 - 本地语音识别运行时：`src/SpeechWorker` 基于便携嵌入式 CPython，通过进程管道与主程序通信，支持四套 CapsWriter 离线识别引擎：
@@ -80,6 +80,18 @@
 - 模型权重、音视频素材、用户凭据、日志与构建产物禁止提交到 Git。
 - Windows 开机启动以实际 Windows 登录计划任务为唯一事实来源。
 - 窗口默认采用亚克力材质，关闭按钮默认最小化到系统托盘。
+
+### IL 裁剪风险、补全规则与回退策略
+
+- 发布默认启用 `PublishTrimmed=true` 与 `TrimMode=partial`（裁剪 .NET BCL 及标记为可裁剪的 SDK 程序集，保留项目自身与未标注的第三方程序集），同时显式保持 `BuiltInComInteropSupport=true`（供 `NAudio.Wasapi`、`LoginStartup`、UIA 与 CoreAudio COM 互操作使用）和 `JsonSerializerIsReflectionEnabledByDefault=true`。
+- 已知必须保留的裁剪根：
+  - `src/App/OpenTypeless.csproj` 中通过 `<TrimmerRootAssembly>` 保留 `Microsoft.WinUI`、`WinRT.Runtime`、`Microsoft.InteractiveExperiences.Projection`，避免 WinUI 3 XAML 解析期抛出 `COMException 0x80004005`。
+  - `src/App/TrimmerRoots.xml` 通过 `<TrimmerRootDescriptor>` 完整保留 `System.Runtime.InteropServices.ComTypes.*` 全部方法，防止 COM 虚表槽位被裁剪移位导致 `LoginStartup` 等 `dynamic`/COM 调用触发 `0xc0000005` 访问冲突。
+- 后续新增 NuGet 依赖、反射调用、COM/WinRT 互操作、`dynamic`、XAML `MarkupExtension` 或新的序列化类型时：
+  - 先检查 `dotnet publish` 输出的 `IL2xxx` / `IL3xxx` 裁剪警告；
+  - 若运行期出现 `MissingMethodException`、`TypeLoadException`、`NotSupportedException`、`COMException 0x80004005` 或 COM 访问冲突，优先在 `src/App/TrimmerRoots.xml` 精确添加 `<type fullname="..." preserve="all" />`，或在 `src/App/OpenTypeless.csproj` 追加 `<TrimmerRootAssembly>`；
+  - **发布前强制沙盒回归**：凡涉及依赖升级、发布配置、COM/WinRT 调用、序列化或新增页面/弹窗的改动，发版前使用 `windows-sandbox-automation` 将新发布的单文件 `OpenTypeless.exe` 推送至 Windows Sandbox，遍历全部主页面、设置页（验证录音设备列表与开机启动开关正常就绪）及编辑弹窗，并确认 `Resources/Config/diagnostics.log` 零错误记录。
+- **极端情况快速回退**：若出现难以定位的裁剪兼容性故障需要紧急止损，将 `src/App/OpenTypeless.csproj` 中的 `<PublishTrimmed>true</PublishTrimmed>` 改回 `false` 即可无损恢复为未裁剪自包含发布（无需改动业务代码，保留或移除 `TrimmerRoot*` 项均无副作用）。
 
 ## 构建、调试与验证
 

@@ -14,7 +14,10 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
-    <PublishTrimmed>false</PublishTrimmed>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -27,6 +30,10 @@
     <PublishDir>$(ArtifactsPath)\bundle\</PublishDir>
   </PropertyGroup>
   <ItemGroup>
+    <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
+    <TrimmerRootAssembly Include="Microsoft.WinUI" />
+    <TrimmerRootAssembly Include="WinRT.Runtime" />
+    <TrimmerRootAssembly Include="Microsoft.InteractiveExperiences.Projection" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957"/>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0"/>

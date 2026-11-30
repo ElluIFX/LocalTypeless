@@ -1,0 +1,8 @@
+<linker>
+  <assembly fullname="System.Private.CoreLib">
+    <type fullname="System.Runtime.InteropServices.ComTypes.*" preserve="all" />
+  </assembly>
+  <assembly fullname="System.Runtime.InteropServices">
+    <type fullname="System.Runtime.InteropServices.ComTypes.*" preserve="all" />
+  </assembly>
+</linker>
