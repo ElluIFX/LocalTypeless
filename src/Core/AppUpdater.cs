@@ -44,6 +44,8 @@ public static class AppUpdater
     public const string LatestReleasePageUrl = "https://github.com/ElluIFX/LocalTypeless/releases/latest";
     private const long MaximumDownloadBytes = 512L * 1024 * 1024;
     private const int MaximumMetadataBytes = 128 * 1024;
+    private const int MaximumAssetRedirects = 3;
+    private const string ReleaseAssetHost = "release-assets.githubusercontent.com";
 
     public static long GetIntervalSeconds(UpdateCheckFrequency frequency) => frequency switch
     {
@@ -138,7 +140,7 @@ public static class AppUpdater
             var normalizedLatest = NormalizeVersion(latestTag);
             var expectedAssetName = $"LocalTypeless-{normalizedLatest}-win-x64.zip";
             UpdateAsset? asset = null;
-            string? checksumsUrl = null;
+            Uri? checksumsUri = null;
             string? candidateUrl = null;
             long candidateSize = 0;
 
@@ -153,10 +155,9 @@ public static class AppUpdater
                         ? urlProp.GetString() ?? ""
                         : "";
 
-                    if (string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) &&
-                        url.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
                     {
-                        checksumsUrl = url;
+                        checksumsUri = GetReleaseDownloadUri(url);
                         continue;
                     }
 
@@ -173,7 +174,7 @@ public static class AppUpdater
                     var size = entry.TryGetProperty("size", out var sizeProp) && sizeProp.TryGetInt64(out var parsedSize)
                         ? parsedSize
                         : 0;
-                    if (!url.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase) ||
+                    if (GetReleaseDownloadUri(url) is null ||
                         size < 1 || size > MaximumDownloadBytes)
                     {
                         break;
@@ -194,9 +195,9 @@ public static class AppUpdater
                 }
             }
 
-            if (asset is null && candidateUrl is not null && checksumsUrl is not null)
+            if (asset is null && candidateUrl is not null && checksumsUri is not null)
             {
-                var sha = await TryFetchChecksumAsync(http, checksumsUrl, expectedAssetName, currentVersion, cancellationToken);
+                var sha = await TryFetchChecksumAsync(http, checksumsUri, expectedAssetName, currentVersion, cancellationToken);
                 if (sha is not null)
                     asset = new UpdateAsset(normalizedLatest, expectedAssetName, candidateUrl, sha, candidateSize);
             }
@@ -219,7 +220,7 @@ public static class AppUpdater
         IProgress<(long Downloaded, long Total)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        if (!asset.DownloadUrl.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase) ||
+        if (GetReleaseDownloadUri(asset.DownloadUrl) is not { } downloadUri ||
             !IsValidSha256(asset.Sha256) ||
             asset.Size < 1 || asset.Size > MaximumDownloadBytes)
         {
@@ -227,15 +228,13 @@ public static class AppUpdater
         }
 
         var updatesRoot = Path.Combine(Path.GetTempPath(), "LocalTypeless", "Updates");
-        Directory.CreateDirectory(updatesRoot);
         var finalPath = Path.Combine(updatesRoot, asset.FileName);
         var partPath = finalPath + ".part";
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
-            request.Headers.UserAgent.ParseAdd($"LocalTypeless/{asset.Version}");
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            Directory.CreateDirectory(updatesRoot);
+            using var response = await SendReleaseAssetAsync(http, downloadUri, asset.Version, cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
 
@@ -246,10 +245,9 @@ public static class AppUpdater
             using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             long downloaded = 0;
 
-            try
+            await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var target = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
-                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await using var target = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
                 var buffer = new byte[81920];
                 while (true)
                 {
@@ -263,46 +261,28 @@ public static class AppUpdater
                     progress?.Report((downloaded, Math.Max(totalBytes, downloaded)));
                 }
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                TryDeleteFile(partPath);
-                return new UpdateDownloadResult(UpdateDownloadStatus.Cancelled);
-            }
-            catch (IOException)
-            {
-                TryDeleteFile(partPath);
-                return new UpdateDownloadResult(UpdateDownloadStatus.FileFailed);
-            }
-
             var actualHash = Convert.ToHexString(hasher.GetHashAndReset()).ToLowerInvariant();
             if (downloaded != asset.Size || !string.Equals(actualHash, asset.Sha256, StringComparison.OrdinalIgnoreCase))
-            {
-                TryDeleteFile(partPath);
                 return new UpdateDownloadResult(UpdateDownloadStatus.IntegrityFailed);
-            }
 
             File.Move(partPath, finalPath, overwrite: true);
             return new UpdateDownloadResult(UpdateDownloadStatus.Succeeded, finalPath);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            TryDeleteFile(partPath);
             return new UpdateDownloadResult(UpdateDownloadStatus.Cancelled);
-        }
-        catch (HttpRequestException)
-        {
-            TryDeleteFile(partPath);
-            return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
         }
         catch (IOException)
         {
-            TryDeleteFile(partPath);
             return new UpdateDownloadResult(UpdateDownloadStatus.FileFailed);
         }
         catch
         {
-            TryDeleteFile(partPath);
             return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
+        }
+        finally
+        {
+            TryDeleteFile(partPath);
         }
     }
 
@@ -423,6 +403,7 @@ try {
 
     $null = [IO.Directory]::CreateDirectory($backupDir)
     for ($attempt = 1; $attempt -le 20; $attempt++) {
+        $restartAttempted = $false
         try {
             foreach ($name in $backupComponents) {
                 if (Test-Path -LiteralPath (Join-Path $targetDir $name)) {
@@ -432,8 +413,17 @@ try {
                     Move-Component $payloadDir $targetDir $name
                 }
             }
-            $launcher = Start-Process -FilePath $TargetExe -WorkingDirectory $targetDir -PassThru
-            if ($launcher.WaitForExit(1000) -and $launcher.ExitCode -ne 0) {
+            $restartAttempted = $true
+            $launcher = Start-Process -FilePath $TargetExe -ArgumentList '--update-restart' -WorkingDirectory $targetDir -PassThru
+            if (-not $launcher.WaitForExit(10000)) {
+                try { $launcher.Kill() } catch {}
+                if (-not $launcher.WaitForExit(3000)) {
+                    $removeStage = $false
+                    exit 1
+                }
+                throw 'Updated application launcher timed out.'
+            }
+            if ($launcher.ExitCode -ne 0) {
                 throw 'Updated application launcher failed.'
             }
             exit 0
@@ -451,6 +441,7 @@ try {
                 }
             }
             if (-not $removeStage) { exit 1 }
+            if ($restartAttempted) { break }
             Start-Sleep -Milliseconds 300
         }
     }
@@ -507,18 +498,48 @@ try {
         }
     }
 
+    private static Uri? GetReleaseDownloadUri(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.AbsoluteUri.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase) ? uri : null;
+
+    private static bool IsTrustedAssetRedirect(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+        (uri.IdnHost.Equals(ReleaseAssetHost, StringComparison.OrdinalIgnoreCase) ||
+         uri.AbsoluteUri.StartsWith(ReleaseDownloadPrefix, StringComparison.OrdinalIgnoreCase));
+
+    private static async Task<HttpResponseMessage> SendReleaseAssetAsync(
+        HttpClient http, Uri uri, string version, CancellationToken cancellationToken)
+    {
+        for (var redirects = 0; ; redirects++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.UserAgent.ParseAdd($"LocalTypeless/{NormalizeVersion(version)}");
+            var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (response.StatusCode is not (HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect or
+                HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect))
+                return response;
+
+            using (response)
+            {
+                if (redirects >= MaximumAssetRedirects || response.Headers.Location is not { } location ||
+                    !Uri.TryCreate(uri, location, out var target) || !IsTrustedAssetRedirect(target))
+                    throw new HttpRequestException("The update asset redirected outside the allowed download route.");
+
+                uri = target;
+            }
+        }
+    }
+
     private static async Task<string?> TryFetchChecksumAsync(
         HttpClient http,
-        string checksumsUrl,
+        Uri checksumsUri,
         string fileName,
         string currentVersion,
         CancellationToken cancellationToken)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, checksumsUrl);
-            request.Headers.UserAgent.ParseAdd($"LocalTypeless/{NormalizeVersion(currentVersion)}");
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await SendReleaseAssetAsync(http, checksumsUri, currentVersion, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
             var text = await ReadBoundedTextAsync(response.Content, MaximumMetadataBytes, cancellationToken);
             if (text is null) return null;
@@ -535,6 +556,10 @@ try {
                     return hash;
             }
             return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
