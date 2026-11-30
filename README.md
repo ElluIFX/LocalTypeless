@@ -29,99 +29,55 @@
 </p>
 
 <p align="center">
-需要润色、翻译或按选区改写时，可通过专用快捷键或句首触发词直接调用自定义 AI 角色，结果自动回到原光标位置
+需要润色、翻译或按选区改写时，可通过专用快捷键或句首触发词调用自定义 AI 角色，结果自动回到原光标位置
 </p>
 
 <p align="center">
-内置批量音视频字幕工作区，支持流式预览、可选 LLM 润色以及 SRT / TXT 一键导出
+内置批量音视频字幕工作区，支持流式预览、可选 LLM 润色与 SRT / TXT 导出
 </p>
 
-## 工作流总览
-
-```mermaid
-flowchart LR
-    A["全局快捷键 / 鼠标侧键"] --> B["WASAPI 录音 + 底部无焦点状态浮层"]
-    B --> C["本地离线语音识别<br/>Qwen3-ASR / Fun-ASR-Nano / SenseVoice / Paraformer"]
-    C --> D["热词本纠正"]
-    D --> E{"角色路由"}
-    E -->|"普通听写"| F["焦点安全投递<br/>原生控件 / 模拟按键 / 剪贴板粘贴"]
-    E -->|"专用键 / 句首触发词 / 自动润色"| G["LLM 角色处理<br/>OpenAI / Anthropic / Gemini"]
-    G --> F
-
-    H["音视频文件队列"] --> I["FFmpeg 解码 + 本地识别与时间戳"]
-    I --> J["可选 LLM 字幕润色"]
-    J --> K["导出 SRT / TXT"]
-```
+<p align="center">
+  <img src="docs/screenshot-dictation.png" alt="OpenTypeless 听写主界面" style="max-width: 92%; border-radius: 8px;">
+</p>
 
 ## 软件特色
 
-- **纯本地离线语音识别**：支持四套 CapsWriter 离线识别引擎，优先利用 DirectML / Vulkan GPU 加速，不可用时自动回退 CPU，可在设置页直接下载、导入与管理模型包。
-- **灵活的全局输入绑定**：支持单键、多键组合、鼠标中键/侧键及键鼠组合，区分左右 Ctrl / Alt / Shift，提供长按说话、点击切换与两者均可三种手势。
-- **安静可靠的无焦点浮层与投递**：录音与识别期间在屏幕底部显示抗锯齿状态浮层与实时音量指示，不抢占当前编辑器焦点；支持自动、模拟按键与剪贴板粘贴三种投递策略，并保护剪贴板原有内容。
-- **可定制的后处理角色系统**：支持内置自动润色与任意自定义角色，可绑定独立快捷键或句首触发词，按需读取选区、剪贴板与热词上下文；角色编辑器内置 **AI 提示词生成与优化**（支持模型思考模式及静默回退）。
-- **多协议 LLM 服务管理**：原生兼容 **OpenAI**、**Anthropic** 与 **Google Gemini** 协议，支持流式响应、首字延迟/吞吐统计与 Token 用量累计，API 凭据使用 Windows 当前用户 DPAPI 加密保存。
-- **热词本与替换规则**：在单页内直接管理专有首选词、别名与有序替换规则，同步生效于实时听写、文件字幕与角色上下文。
-- **离线音视频字幕工作区**：拖入或批量添加音视频文件，通过 FFmpeg 解码并流式预览带时间戳的字幕，支持在识别时或识别后追加 LLM 润色，并支持单文件与批量导出 SRT / TXT。
-- **原生 WinUI 3 与自动更新**：支持浅色/深色/跟随系统主题与云母/亚克力材质、中英文界面切换、听写历史检索与统计，以及保留 `Resources` 目录的内置自动更新。
+- **纯本地离线语音识别**：支持 Qwen3-ASR、Fun-ASR-Nano、SenseVoice-Small 与 Paraformer 四套离线识别引擎，支持 DirectML / Vulkan GPU 加速与 CPU 自动回退，内置模型包管理。
+- **灵活的全局输入绑定**：支持单键、组合键与鼠标侧键，区分左右修饰键，提供长按说话、点击切换与两者均可三种模式。
+- **无焦点状态浮层与安全投递**：底部抗锯齿状态浮层与实时音量指示不抢占原应用焦点；支持自动、模拟按键与剪贴板粘贴，保护原有剪贴板。
+- **可定制的后处理角色与提示词生成**：支持内置自动润色与自定义角色，按需读取选区、剪贴板与热词上下文；内置 AI 提示词生成与优化。
+- **多协议 LLM 服务**：原生支持 OpenAI、Anthropic 与 Google Gemini，提供流式输出、延迟与吞吐统计、Token 累计及 DPAPI 凭据加密。
+- **热词本与替换规则**：集中管理专有首选词、别名与有序替换规则，同步作用于实时听写、字幕转写与角色处理。
+- **离线音视频字幕生成**：拖入音视频即可本地转写并流式预览时间轴，支持追加 LLM 润色与批量导出 SRT / TXT。
+- **原生 WinUI 3 与自动更新**：支持浅色/深色主题、云母/亚克力材质、中英文界面、听写历史统计与保留 `Resources` 的自动更新。
 
-## 本地语音识别引擎
+## 界面一览
 
-| 引擎 | 推理架构 | 硬件加速 | 时间戳与字幕对齐 |
-| --- | --- | --- | --- |
-| **Qwen3-ASR**（默认） | ONNX 编码器 + GGUF 解码器（1.7B Q5_K / Q4_K，支持本地导入 0.6B） | DirectML / Vulkan / CPU | 独立进程 `Qwen3-ForcedAligner-0.6B` 对齐 |
-| **Fun-ASR-Nano** | ONNX 编码器 + CTC + GGUF 解码器 | DirectML / Vulkan / CPU | 支持 CTC 热词与原生时间戳 |
-| **SenseVoice-Small** | ONNX + CTC | DirectML / CPU | 支持语言选择、文本规范化、热词与时间戳 |
-| **Paraformer** | `sherpa-onnx` + CT-Transformer 标点模型 | CPU | 原生时间戳与自动标点 |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshot-speech.png" alt="本地语音识别设置" style="border-radius: 6px;"><br>
+      <sub><b>本地语音识别</b> · 多引擎、GPU 加速与模型管理</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshot-roles.png" alt="后处理角色" style="border-radius: 6px;"><br>
+      <sub><b>后处理角色</b> · 自动润色、自定义角色与提示词生成</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/screenshot-subtitles.png" alt="字幕文件生成" style="max-width: 78%; border-radius: 6px;"><br>
+      <sub><b>字幕文件生成</b> · 离线批量音视频转写、LLM 润色与 SRT / TXT 导出</sub>
+    </td>
+  </tr>
+</table>
 
-## 全局手势与上下文变量
+## 致谢
 
-### 录制手势
+本地离线语音识别引擎、模型封装与强制对齐方案基于开源项目 [CapsWriter-Offline](https://github.com/HaujetZhao/CapsWriter-Offline)，特此致谢。
 
-| 交互模式 | 开始录音 | 结束录音 |
-| --- | --- | --- |
-| **长按说话（Hold）** | 按住绑定组合达到长按判定时长（默认 `150 ms`） | 松开任一按键；短于判定时长时原按键照常生效 |
-| **点击切换（Toggle）** | 短按并松开绑定组合 | 再次短按同一组合 |
-| **两者均可（Hybrid）** | 按下完整组合立即开始录音 | 长按松开直接结束；短按松开保持录音，再次点击结束 |
+## 下载与许可
 
-### 角色提示词变量
+从 [Releases](https://github.com/ElluIFX/OpenTypeless/releases) 下载适用于 Windows 10 2004 / Windows 11 (x64) 的单文件版本。
 
-OpenTypeless 仅在角色提示词中实际出现对应变量时才采集相应上下文：
-
-| 变量 | 说明 |
-| --- | --- |
-| `{{input}}` | 本次语音转写正文（若通过句首触发词进入角色，已自动去除触发词） |
-| `{{selection}}` | 触发听写时原应用中的选中文本 |
-| `{{clipboard}}` | 触发听写时系统剪贴板中的文本 |
-| `{{hotword}}` | 热词本中已启用的首选词列表（JSON 数组） |
-
-## 使用与更新
-
-- **下载程序**：从 [Releases](https://github.com/ElluIFX/OpenTypeless/releases) 下载 `OpenTypeless-<version>-win-x64.zip` 并解压运行。
-- **关于发行包内容**：GitHub Releases 仅分发轻量的单文件二进制程序 `OpenTypeless.exe` 与 `LICENSE`，**不包含**体积较大的 `Resources/` 目录（模型权重、Python 语音运行时与 FFmpeg）。
-  - 升级现有目录时，直接替换 `OpenTypeless.exe` 或使用「关于 → 软件更新」内置自动更新即可，同级 `Resources/` 中的模型、配置、凭据与历史记录会完整保留。
-  - 首次从源码构建完整便携运行环境（含 `SpeechRuntime`、FFmpeg 与默认模型），请参考下方构建命令。
-- **系统要求**：Windows 10 2004 (`10.0.19041`) 或 Windows 11 x64。
-
-## 从源码构建
-
-需要 .NET 10 SDK 与 PowerShell 7：
-
-```powershell
-# 仅编译单文件 Release x64 二进制（输出至 artifacts/.build/bundle/OpenTypeless.exe）
-dotnet publish src/App/OpenTypeless.csproj -c Release -r win-x64 --disable-build-servers -p:Platform=x64 -p:PublishProfile=win-x64
-
-# 组装完整便携运行目录（含 SpeechRuntime、FFmpeg、默认模型与许可）并启动
-pwsh -File ./scripts/build.ps1
-
-# 校验中英文资源键一致性
-pwsh -File ./tests/show-localization.ps1
-
-# 生成纯二进制 Release 压缩包与 SHA256SUMS.txt
-pwsh -File ./scripts/release.ps1 -ExpectedTag v2026.11.30
-```
-
-## 开源许可
-
-遵循 [GNU General Public License v3.0](LICENSE) 开源。功能建议与问题反馈请提交至 [Issues](https://github.com/ElluIFX/OpenTypeless/issues)。
-
-> 提交问题时，可在「关于 → 诊断日志」打开日志目录附带相关诊断信息；日志默认不记录转写正文与凭据，提交前仍建议自行核对。
+遵循 [GNU General Public License v3.0](LICENSE) 开源。需求与问题反馈请提交至 [Issues](https://github.com/ElluIFX/OpenTypeless/issues)。
