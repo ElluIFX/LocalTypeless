@@ -111,13 +111,6 @@ public sealed partial class MainWindow
         if (_latestDictation is { Text.Length: > 0 } latest) DesktopClipboard.WriteText(latest.Text, _hwnd);
     }
 
-    private void CopyLatestFromOverlay()
-    {
-        if (_latestDictation is not { Text.Length: > 0 } latest) return;
-        DesktopClipboard.WriteText(latest.Text, _hwnd);
-        EndOverlay(L10n.Get("Desktop.OverlayCopied"), OverlayOutcome.Success, delayMilliseconds: 850);
-    }
-
     private void RefreshHome()
     {
         UpdatePageActionState();
@@ -257,7 +250,7 @@ public sealed partial class MainWindow
         {
             _overlayVersion++;
             _phase = L10n.Get("Desktop.RecordingCancelled");
-            _overlay.Show(_phase, listening: false, working: false, outcome: OverlayOutcome.Neutral, action: OverlayAction.None);
+            _overlay.Show(_phase, working: false);
             RefreshHome();
         }
     }
@@ -269,7 +262,7 @@ public sealed partial class MainWindow
         var token = session.Cancel.Token;
         string terminal = L10n.Get("Desktop.DictationEnded");
         var terminalOutcome = OverlayOutcome.Neutral;
-        var terminalAction = OverlayAction.None;
+        string? terminalPreview = null;
         int? terminalDelay = null;
         try
         {
@@ -365,9 +358,9 @@ public sealed partial class MainWindow
                 if (!delivered && delivery != TextDeliveryResult.DeliveryUnconfirmed) token.ThrowIfCancellationRequested();
                 if (!delivered) DiagnosticLog.Write("dictation.delivery", $"{session.Settings.TextDeliveryMode} {delivery}");
                 terminal = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.OverlayInputFailed");
-                terminalOutcome = delivered ? OverlayOutcome.Success : OverlayOutcome.Warning;
-                terminalAction = !delivered && result.Text.Length > 0 ? OverlayAction.Copy : OverlayAction.None;
-                terminalDelay = delivered ? 850 : result.Text.Length > 0 ? 3600 : 1400;
+                terminalOutcome = delivered ? OverlayOutcome.Success : OverlayOutcome.InputFailed;
+                terminalPreview = delivered ? null : result.Text;
+                terminalDelay = delivered ? 850 : session.Settings.InputFailureOverlaySeconds * 1000;
                 badge = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.ResultInputFailed");
                 outcomeTone = delivery == TextDeliveryResult.Delivered ? DictationOutcomeTone.Success
                     : delivered ? DictationOutcomeTone.Warning : DictationOutcomeTone.Warning;
@@ -424,7 +417,8 @@ public sealed partial class MainWindow
                 try { await pending; }
                 catch (Exception) { /* The recording path reports preparation failures. */ }
             }
-            CompleteSession(session, terminal, terminalOutcome, terminalAction, terminalDelay);
+            CompleteSession(session, terminal, terminalOutcome,
+                terminalOutcome == OverlayOutcome.InputFailed ? terminalPreview : null, terminalDelay);
         }
     }
 
@@ -494,12 +488,12 @@ public sealed partial class MainWindow
         if (recording) _meterTimer.Start();
         else _meterTimer.Stop();
         if (showOverlay)
-            _overlay.Show(overlayText ?? phase, recording, action: cancellable ? OverlayAction.Cancel : OverlayAction.None);
+            _overlay.Show(overlayText ?? phase, recording, cancellable: cancellable);
         RefreshHome();
     }
 
     private void CompleteSession(Dictation session, string terminal, OverlayOutcome outcome = OverlayOutcome.Neutral,
-        OverlayAction action = OverlayAction.None, int? delayMilliseconds = null)
+        string? preview = null, int? delayMilliseconds = null)
     {
         _listening = false;
         _meterTimer.Stop();
@@ -511,19 +505,22 @@ public sealed partial class MainWindow
         session.Cancel.Dispose();
         _phase = L10n.Get("Desktop.DictationReady");
         _home.SetRecording(false);
-        EndOverlay(terminal, outcome, action, delayMilliseconds);
+        EndOverlay(terminal, outcome, preview, delayMilliseconds);
         RefreshHome();
         ScheduleSpeechRelease();
         ShowPendingOnboarding();
     }
 
     private async void EndOverlay(string terminal, OverlayOutcome outcome = OverlayOutcome.Neutral,
-        OverlayAction action = OverlayAction.None, int? delayMilliseconds = null)
+        string? preview = null, int? delayMilliseconds = null)
     {
         int version = ++_overlayVersion;
-        _overlay.Show(terminal, false, false, outcome, action);
+        var waitForPointer = preview is not null;
+        _overlay.Show(terminal, working: false, outcome: outcome, preview: preview);
         var delay = delayMilliseconds ?? (outcome == OverlayOutcome.Success ? 850 : 1400);
         await Task.Delay(delay);
+        while (version == _overlayVersion && !_quitting && waitForPointer && _overlay.IsPointerOver())
+            await Task.Delay(50);
         if (version == _overlayVersion && !_quitting) _overlay.Hide();
     }
 }

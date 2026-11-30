@@ -81,7 +81,6 @@ public sealed partial class MainWindow : Window
         _tray = new(_hwnd, DispatcherQueue);
         _overlay = new(DispatcherQueue);
         _overlay.CancelRequested += CancelSession;
-        _overlay.CopyRequested += CopyLatestFromOverlay;
         _meterTimer = DispatcherQueue.CreateTimer();
         _speechReleaseTimer = DispatcherQueue.CreateTimer();
         _speechReleaseTimer.IsRepeating = false;

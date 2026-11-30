@@ -5,6 +5,7 @@ namespace LocalTypeless.Core;
 public sealed record AppSettings
 {
     public const int DefaultHoldThresholdMilliseconds = 150;
+    public const int MaximumInputFailureOverlaySeconds = int.MaxValue / 1000;
     public const int CurrentOnboardingVersion = 1;
 
     public int CompletedOnboardingVersion { get; init; }
@@ -22,6 +23,11 @@ public sealed record AppSettings
     public string? RecordingDeviceId { get; init; }
     public bool MuteMediaDuringDictation { get; init; }
     public TextDeliveryMode TextDeliveryMode { get; init; }
+    public int InputFailureOverlaySeconds
+    {
+        get;
+        init => field = Math.Clamp(value, 1, MaximumInputFailureOverlaySeconds);
+    } = 5;
     public ClipboardAfterPaste ClipboardAfterPaste { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Hotkey? PostDeliveryKey { get; init; }

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
@@ -11,18 +12,25 @@ using Windows.UI.ViewManagement;
 
 namespace LocalTypeless.Desktop;
 
-internal enum OverlayOutcome { Neutral, Success, Warning, Error }
-internal enum OverlayAction { None, Cancel, Copy }
+internal enum OverlayOutcome { Neutral, Success, Warning, Error, InputFailed }
 
 internal sealed class StatusOverlay : IDisposable
 {
+    private enum OverlayAction { None, Cancel, Copy }
+
     private const float Height = 44;
     private const float CollapsedHeight = 32;
     private const float CollapsedWidth = 64;
     private const float MinimumWidth = 96;
     private const float MaximumWidth = 376;
-    private const float CancelButtonSize = 22;
-    private const float CancelRightMargin = 11;
+    private const float ActionButtonSize = 22;
+    private const float ActionRightMargin = 11;
+    private const float ActionLabelPadding = 88;
+    private const float PreviewPadding = 12;
+    private const float PreviewHeaderHeight = 34;
+    private const float PreviewMinimumHeight = 64;
+    private const float PreviewCornerRadius = 13;
+    private const float PreviewAspectRatio = 1.5f;
     private const int ShadowInset = 16;
     private const int BottomMargin = 18;
     private const int ShadowLayers = 12;
@@ -47,12 +55,19 @@ internal sealed class StatusOverlay : IDisposable
         Trimming = StringTrimming.EllipsisCharacter,
         FormatFlags = StringFormatFlags.NoWrap
     };
+    private readonly Font _previewFont;
+    private readonly StringFormat _previewLayout = new(StringFormat.GenericDefault)
+    {
+        Trimming = StringTrimming.EllipsisCharacter,
+        FormatFlags = StringFormatFlags.LineLimit
+    };
     private readonly GraphicsPath _outline = new();
     private readonly GraphicsPath _detail = new();
     private readonly SolidBrush[] _shadow = Enumerable.Range(0, ShadowLayers)
         .Select(index => new SolidBrush(Color.FromArgb(2 + index * 2, Color.Black))).ToArray();
     private readonly SolidBrush _fill = new(Color.Transparent);
     private readonly SolidBrush _ink = new(Color.Transparent);
+    private readonly SolidBrush _previewInk = new(Color.Transparent);
     private readonly SolidBrush _accent = new(Color.Transparent);
     private readonly Pen _border = new(Color.Transparent);
     private readonly Pen _indicator = new(Color.Transparent, 1.55f)
@@ -68,23 +83,26 @@ internal sealed class StatusOverlay : IDisposable
         LineJoin = LineJoin.Round
     };
     private Color _successColor, _warningColor, _errorColor, _neutralColor;
-    private Color _cancelFillRest, _cancelFillHover, _cancelFillPressed, _cancelGlyphColor;
+    private Color _actionFillRest, _actionFillHover, _actionFillPressed, _actionGlyphColor;
 
     private LayeredOverlaySurface? _surface;
     private Point _origin;
     private float _scale = 1;
+    private int _maximumPreviewWidth;
+    private float _minimumPreviewWidth;
     private RectangleF _capsule;
-    private RectangleF _cancelButtonRect;
+    private RectangleF _actionButtonRect;
     private ElementTheme _theme;
     private AppMaterial _material;
     private string _text = "";
+    private string? _preview;
     private bool _visible, _recording, _working, _dismissing;
     private OverlayAction _action;
     private bool HasAction => _action != OverlayAction.None;
     private bool _clickThrough = true;
-    private bool _cancelHovered, _cancelPressed, _trackingLeave;
-    private float _cancelProgress;
-    private long _cancelAnimStart;
+    private bool _actionHovered, _actionPressed, _trackingLeave, _copied;
+    private float _actionProgress;
+    private long _actionAnimStart;
     private OverlayOutcome _outcome;
     private bool _recordingFrameReady;
     private bool _animate, _contrast, _backgroundValid, _environmentUpdateQueued;
@@ -96,10 +114,12 @@ internal sealed class StatusOverlay : IDisposable
     private double _duration;
 
     public event Action? CancelRequested;
-    public event Action? CopyRequested;
 
     public StatusOverlay(DispatcherQueue dispatcher)
     {
+        _previewFont = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+            ? new Font(_labelFont.FontFamily, 13, FontStyle.Bold, GraphicsUnit.Pixel)
+            : new Font("Segoe UI Semibold", 13, FontStyle.Regular, GraphicsUnit.Pixel);
         const uint popup = 0x80000000;
         const uint extendedStyle = BaseExtendedStyle | WsExTransparent;
         _window = CreateWindowEx(extendedStyle, "STATIC", L10n.Get("Desktop.OverlayTitle"), popup,
@@ -111,7 +131,7 @@ internal sealed class StatusOverlay : IDisposable
             _subclass = new WindowSubclass(_window, (message, wParam, lParam) =>
             {
                 if (message == 0x0084) // WM_NCHITTEST
-                    return HasAction && _visible && !_dismissing && IsScreenPointInCancelButton(lParam) ? 1 : -1;
+                    return HasAction && _visible && !_dismissing && IsScreenPointInActionButton(lParam) ? 1 : -1;
                 if (message == 0x0021) return 3; // MA_NOACTIVATE
                 if (message == 0x0020 && HasAction && ((int)(lParam & 0xFFFF) == 1)) // WM_SETCURSOR on HTCLIENT
                 {
@@ -120,11 +140,11 @@ internal sealed class StatusOverlay : IDisposable
                 }
                 if (message == 0x0200 && HasAction) // WM_MOUSEMOVE
                 {
-                    var hovered = IsClientPointInCancelButton(lParam);
+                    var hovered = IsClientPointInActionButton(lParam);
                     if (hovered && !_trackingLeave) TrackMouseLeave();
-                    if (hovered != _cancelHovered)
+                    if (hovered != _actionHovered)
                     {
-                        _cancelHovered = hovered;
+                        _actionHovered = hovered;
                         Render();
                     }
                     return 0;
@@ -132,40 +152,55 @@ internal sealed class StatusOverlay : IDisposable
                 if (message == 0x02A3) // WM_MOUSELEAVE
                 {
                     _trackingLeave = false;
-                    if (_cancelHovered || _cancelPressed)
+                    if (_actionHovered)
                     {
-                        _cancelHovered = false;
-                        _cancelPressed = false;
+                        _actionHovered = false;
                         Render();
                     }
                     return 0;
                 }
                 if (message == 0x0201 && HasAction) // WM_LBUTTONDOWN
                 {
-                    if (IsClientPointInCancelButton(lParam))
+                    if (IsClientPointInActionButton(lParam))
                     {
-                        _cancelPressed = true;
+                        _actionHovered = _actionPressed = true;
                         SetCapture(_window);
                         Render();
                     }
                     return 0;
                 }
-                if (message == 0x0202 && _cancelPressed) // WM_LBUTTONUP
+                if (message == 0x0202 && _actionPressed) // WM_LBUTTONUP
                 {
                     var currentAction = _action;
-                    var invoke = currentAction != OverlayAction.None && IsClientPointInCancelButton(lParam);
-                    _cancelPressed = false;
-                    _cancelHovered = false;
+                    var preview = _preview;
+                    _actionHovered = IsClientPointInActionButton(lParam);
+                    _actionPressed = false;
                     ReleaseCapture();
-                    if (invoke)
+                    if (_actionHovered)
                     {
                         dispatcher.TryEnqueue(() =>
                         {
+                            if (!_visible || _dismissing || _action != currentAction) return;
                             if (currentAction == OverlayAction.Cancel) CancelRequested?.Invoke();
-                            else if (currentAction == OverlayAction.Copy) CopyRequested?.Invoke();
+                            else if (preview is not null && ReferenceEquals(_preview, preview) &&
+                                DesktopClipboard.WriteText(preview, _window))
+                            {
+                                _copied = true;
+                                if (Render())
+                                {
+                                    SetWindowText(_window, L10n.Get("Desktop.OverlayCopied"));
+                                    NotifyWinEvent(0x800C, _window, 0, 0);
+                                }
+                            }
                         });
                     }
-                    else Render();
+                    Render();
+                    return 0;
+                }
+                if (message == 0x0215 && _actionPressed) // WM_CAPTURECHANGED
+                {
+                    _actionPressed = false;
+                    Render();
                     return 0;
                 }
                 if ((_visible || _recordingFrameReady) && !_environmentUpdateQueued &&
@@ -202,45 +237,38 @@ internal sealed class StatusOverlay : IDisposable
         if (_visible || _recordingFrameReady || !RefreshEnvironment()) return;
         _text = text;
         _recording = true;
-        _current = new(GetWidth(), Height, 1);
+        _current = GetTargetMotion();
         _recordingFrameReady = Render();
         _recording = false;
     }
 
     public void Show(string text, bool listening = false, bool working = true, OverlayOutcome outcome = OverlayOutcome.Neutral,
-        OverlayAction action = OverlayAction.None)
+        bool cancellable = false, string? preview = null)
     {
+        if (listening || string.IsNullOrWhiteSpace(preview)) preview = null;
         var alreadyVisible = _visible;
         var changedText = text != _text;
-        var changedOutcome = outcome != _outcome;
-        var nextAction = listening ? OverlayAction.None : action;
-        var changedAction = nextAction != _action;
+        var changedPreview = preview != _preview;
+        var nextAction = preview is not null ? OverlayAction.Copy :
+            !listening && cancellable ? OverlayAction.Cancel : OverlayAction.None;
+        var changedAction = nextAction != _action || changedPreview;
         var revealPreparedFrame = !alreadyVisible && listening && !changedText && nextAction == OverlayAction.None && _recordingFrameReady;
         _recordingFrameReady = false;
         _text = text;
+        _preview = preview;
         if (_recording != listening) ResetMeter();
         _recording = listening;
-        _working = !listening && working;
+        _working = !listening && working && preview is null;
         _outcome = outcome;
         _dismissing = false;
         _visible = true;
         if (changedAction)
         {
             _action = nextAction;
-            _cancelHovered = false;
-            _cancelPressed = false;
-            _trackingLeave = false;
+            _copied = false;
+            _minimumPreviewWidth = alreadyVisible && preview is not null ? _current.Width + PreviewPadding : 0;
+            ResetActionPointer();
             SetClickThrough(!HasAction);
-            if (HasAction)
-            {
-                _cancelAnimStart = _animate ? Stopwatch.GetTimestamp() : 0;
-                _cancelProgress = _animate ? 0f : 1f;
-            }
-            else
-            {
-                _cancelAnimStart = 0;
-                _cancelProgress = 0f;
-            }
         }
         if (revealPreparedFrame)
         {
@@ -251,12 +279,17 @@ internal sealed class StatusOverlay : IDisposable
         }
         if (!alreadyVisible) _current = new(CollapsedWidth, CollapsedHeight, 0);
         if (!RefreshEnvironment()) return;
-        if (changedText || changedOutcome || changedAction) _backgroundValid = false;
-        if (changedText || !alreadyVisible) SetWindowText(_window, text);
-        MoveTo(new(GetWidth(), Height, 1), alreadyVisible ? 210 : 230);
+        if (changedAction)
+        {
+            _actionAnimStart = HasAction && _animate ? Stopwatch.GetTimestamp() : 0;
+            _actionProgress = HasAction && !_animate ? 1f : 0f;
+        }
+        var announce = changedText || changedPreview || !alreadyVisible;
+        if (announce) SetWindowText(_window, text);
+        MoveTo(GetTargetMotion(), alreadyVisible ? 210 : 230);
         if (!_visible) return;
         if (!alreadyVisible) ShowWindow(_window, 4); // SW_SHOWNOACTIVATE
-        if (changedText || !alreadyVisible) NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
+        if (announce) NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
     }
 
     public void SetLevel(float level)
@@ -270,14 +303,18 @@ internal sealed class StatusOverlay : IDisposable
     public void Hide()
     {
         if (!_visible || _dismissing) return;
-        _recording = _working = _cancelHovered = _cancelPressed = _trackingLeave = false;
+        _recording = _working = false;
         _action = OverlayAction.None;
-        _cancelAnimStart = 0;
-        _cancelProgress = 0;
+        ResetActionPointer();
+        _actionAnimStart = 0;
+        _actionProgress = 0;
         SetClickThrough(true);
         _dismissing = true;
         MoveTo(new(CollapsedWidth, CollapsedHeight, 0), 165);
     }
+
+    public bool IsPointerOver() => _visible && !_dismissing && GetCursorPos(out var cursor) &&
+        _outline.IsVisible((cursor.X - _origin.X) / _scale, (cursor.Y - _origin.Y) / _scale);
 
     private void MoveTo(Motion target, int milliseconds)
     {
@@ -328,17 +365,17 @@ internal sealed class StatusOverlay : IDisposable
             _peakLevel = 0;
             _meterUpdated = now;
         }
-        if (HasAction && _cancelAnimStart != 0)
+        if (HasAction && _actionAnimStart != 0)
         {
-            var progress = _animate ? Math.Clamp((float)(Stopwatch.GetElapsedTime(_cancelAnimStart, now).TotalMilliseconds / 180.0), 0f, 1f) : 1f;
+            var progress = _animate ? Math.Clamp((float)(Stopwatch.GetElapsedTime(_actionAnimStart, now).TotalMilliseconds / 180.0), 0f, 1f) : 1f;
             if (progress >= 1f)
             {
-                _cancelAnimStart = 0;
-                _cancelProgress = 1f;
+                _actionAnimStart = 0;
+                _actionProgress = 1f;
             }
             else
             {
-                _cancelProgress = 1f - MathF.Pow(1f - progress, 3f);
+                _actionProgress = 1f - MathF.Pow(1f - progress, 3f);
             }
             redraw = true;
         }
@@ -353,12 +390,12 @@ internal sealed class StatusOverlay : IDisposable
 
     private void ScheduleFrame()
     {
-        if (!_visible || (_started == 0 && _cancelAnimStart == 0 && !(_working && _animate) && !MeterNeedsFrame))
+        if (!_visible || (_started == 0 && _actionAnimStart == 0 && !(_working && _animate) && !MeterNeedsFrame))
         {
             _timer.Stop();
             return;
         }
-        var interval = _started == 0 && _cancelAnimStart == 0 ? ActivityFrame : MotionFrame;
+        var interval = _started == 0 && _actionAnimStart == 0 ? ActivityFrame : MotionFrame;
         if (_timer.IsRunning && _timer.Interval == interval) return;
         _timer.Stop();
         _timer.Interval = interval;
@@ -366,18 +403,62 @@ internal sealed class StatusOverlay : IDisposable
         _timer.Start();
     }
 
-    private float GetWidth()
+    private Motion GetTargetMotion()
     {
         using var bitmap = new Bitmap(1, 1);
         using var graphics = Graphics.FromImage(bitmap);
-        return Math.Clamp((float)Math.Ceiling(graphics.MeasureString(_text, _labelFont, PointF.Empty, _textLayout).Width)
-            + (_recording ? 96 : HasAction ? 88 : 58), MinimumWidth, MaximumWidth);
+        var labelWidth = MathF.Ceiling(graphics.MeasureString(_text, _labelFont, PointF.Empty, _textLayout).Width);
+        if (_preview is not { } preview)
+        {
+            var padding = _recording ? 96 : HasAction ? ActionLabelPadding : 58;
+            return new(Math.Clamp(labelWidth + padding, MinimumWidth, MaximumWidth), Height, 1);
+        }
+
+        graphics.PageUnit = GraphicsUnit.Pixel;
+        graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        graphics.ScaleTransform(_scale, _scale);
+        var minimum = Math.Max(_minimumPreviewWidth, labelWidth + ActionLabelPadding + PreviewPadding);
+        var width = Math.Min(_maximumPreviewWidth, (int)MathF.Ceiling(minimum));
+        var maximum = _maximumPreviewWidth;
+        // Find a width that fits the preview within the height limit.
+        while (width < maximum)
+        {
+            var candidate = (width + maximum) / 2;
+            var area = GetPreviewTextBounds(new RectangleF(0, 0, candidate, GetMaximumPreviewHeight(candidate)));
+            graphics.MeasureString(preview, _previewFont, area.Size, _previewLayout, out var fitted, out _);
+            if (fitted < preview.Length) width = candidate + 1;
+            else maximum = candidate;
+        }
+
+        var maximumHeight = GetMaximumPreviewHeight(width);
+        var textArea = GetPreviewTextBounds(new RectangleF(0, 0, width, maximumHeight));
+        var measured = graphics.MeasureString(preview, _previewFont, textArea.Size, _previewLayout, out var characters, out _);
+        var height = characters == preview.Length
+            ? Math.Clamp(MathF.Ceiling(measured.Height) + PreviewHeaderHeight + PreviewPadding, PreviewMinimumHeight, maximumHeight)
+            : maximumHeight;
+        return new(width, height, 1);
     }
+
+    private static float GetMaximumPreviewHeight(float width) => Math.Max(PreviewMinimumHeight, width / PreviewAspectRatio);
+
+    private static RectangleF GetPreviewTextBounds(RectangleF card) => new(
+        card.Left + PreviewPadding, card.Top + PreviewHeaderHeight,
+        Math.Max(0, card.Width - 2 * PreviewPadding), Math.Max(0, card.Height - PreviewHeaderHeight - PreviewPadding));
 
     private void RefreshVisibleEnvironment()
     {
         _recordingFrameReady = false;
-        if (_visible && RefreshEnvironment()) Tick(redraw: true);
+        if (!_visible || !RefreshEnvironment()) return;
+        if (_preview is not null && !_dismissing)
+        {
+            var target = GetTargetMotion();
+            if (target != _to)
+            {
+                MoveTo(target, 210);
+                return;
+            }
+        }
+        Tick(redraw: true);
     }
 
     private bool RefreshEnvironment()
@@ -389,8 +470,11 @@ internal sealed class StatusOverlay : IDisposable
             if (!GetMonitorInfo(monitor, ref bounds)) throw new Win32Exception(Marshal.GetLastWin32Error());
             var dpi = GetDpiForWindow(_window);
             _scale = dpi == 0 ? 1f : dpi / 96f;
-            var size = new Size((int)Math.Ceiling((MaximumWidth + 2 * ShadowInset) * _scale),
-                (int)Math.Ceiling((Height + 2 * ShadowInset) * _scale));
+            _maximumPreviewWidth = Math.Max(1, (int)((bounds.Monitor.Right - bounds.Monitor.Left) / (8 * _scale)));
+            var width = _preview is null ? Math.Max(MaximumWidth, _current.Width) : _maximumPreviewWidth;
+            var height = Math.Max(_current.Height, _preview is null ? Height : GetMaximumPreviewHeight(width));
+            var size = new Size((int)Math.Ceiling((width + 2 * ShadowInset) * _scale),
+                (int)Math.Ceiling((height + 2 * ShadowInset) * _scale));
             if (_surface?.Size != size)
             {
                 _surface?.Dispose();
@@ -401,23 +485,27 @@ internal sealed class StatusOverlay : IDisposable
                 bounds.Work.Bottom - size.Height - (int)Math.Round((BottomMargin - ShadowInset) * _scale));
             _animate = _appearance.AnimationsEnabled;
             _contrast = _accessibility.HighContrast;
-            var dark = _theme == ElementTheme.Dark || (_theme == ElementTheme.Default &&
+            var inputFailed = _outcome == OverlayOutcome.InputFailed;
+            var dark = inputFailed || _theme == ElementTheme.Dark || (_theme == ElementTheme.Default &&
                 FromSystemColor(UIColorType.Background).GetBrightness() < 0.5);
-            var fill = _contrast ? FromSystemColor(UIColorType.Background) : dark ? Color.FromArgb(30, 35, 37) : Color.FromArgb(247, 250, 249);
+            var fill = _contrast ? FromSystemColor(UIColorType.Background) : inputFailed ? Color.FromArgb(74, 45, 9) :
+                dark ? Color.FromArgb(30, 35, 37) : Color.FromArgb(247, 250, 249);
             var ink = _contrast ? FromSystemColor(UIColorType.Foreground) : dark ? Color.FromArgb(244, 248, 247) : Color.FromArgb(24, 30, 31);
-            var accent = _contrast ? ink : dark ? Color.FromArgb(94, 234, 212) : Color.FromArgb(15, 118, 110);
+            _warningColor = _contrast ? ink : dark ? Color.FromArgb(247, 200, 74) : Color.FromArgb(182, 108, 0);
+            var labelInk = inputFailed ? _warningColor : ink;
+            var accent = inputFailed || _contrast ? labelInk : dark ? Color.FromArgb(94, 234, 212) : Color.FromArgb(15, 118, 110);
             _fill.Color = !_contrast && _material == AppMaterial.Acrylic ? Color.FromArgb(244, fill) : fill;
-            _ink.Color = ink;
+            _ink.Color = labelInk;
+            _previewInk.Color = _contrast ? ink : Color.White;
             _accent.Color = _indicator.Color = accent;
             _successColor = _contrast ? ink : dark ? Color.FromArgb(115, 214, 118) : Color.FromArgb(16, 124, 16);
-            _warningColor = _contrast ? ink : dark ? Color.FromArgb(247, 200, 74) : Color.FromArgb(182, 108, 0);
             _errorColor = _contrast ? ink : dark ? Color.FromArgb(255, 138, 148) : Color.FromArgb(196, 43, 28);
             _neutralColor = _contrast ? ink : Color.FromArgb(dark ? 170 : 110, ink);
-            _cancelFillRest = _contrast ? Color.Transparent : Color.FromArgb(dark ? 26 : 18, ink);
-            _cancelFillHover = _contrast ? FromSystemColor(UIColorType.Accent) : Color.FromArgb(dark ? 54 : 36, ink);
-            _cancelFillPressed = _contrast ? FromSystemColor(UIColorType.Accent) : Color.FromArgb(dark ? 82 : 58, ink);
-            _cancelGlyphColor = _contrast ? ink : Color.FromArgb(dark ? 215 : 185, ink);
-            _border.Color = _contrast ? ink : Color.FromArgb(dark ? 78 : 50, accent);
+            _actionFillRest = _contrast ? Color.Transparent : Color.FromArgb(dark ? 26 : 18, labelInk);
+            _actionFillHover = _contrast ? FromSystemColor(UIColorType.Accent) : Color.FromArgb(dark ? 54 : 36, labelInk);
+            _actionFillPressed = _contrast ? FromSystemColor(UIColorType.Accent) : Color.FromArgb(dark ? 82 : 58, labelInk);
+            _actionGlyphColor = inputFailed || _contrast ? labelInk : Color.FromArgb(dark ? 215 : 185, ink);
+            _border.Color = _contrast ? ink : Color.FromArgb(inputFailed ? 130 : dark ? 78 : 50, accent);
             _backgroundValid = false;
             return true;
         }
@@ -437,11 +525,11 @@ internal sealed class StatusOverlay : IDisposable
             var stationary = _started == 0;
             if (stationary && !_backgroundValid)
             {
-                DrawBackground(surface.BeginBackground(_scale));
+                DrawBackground(surface.BeginBackground(_scale), surface.Size);
                 _backgroundValid = true;
             }
             var graphics = surface.BeginFrame(_scale, useBackground: stationary);
-            if (!stationary) DrawBackground(graphics);
+            if (!stationary) DrawBackground(graphics, surface.Size);
             DrawActivity(graphics);
             surface.Present(_window, _origin, (byte)Math.Clamp((int)Math.Round(255 * _current.Opacity), 0, 255));
             return true;
@@ -454,10 +542,11 @@ internal sealed class StatusOverlay : IDisposable
         }
     }
 
-    private void DrawBackground(Graphics graphics)
+    private void DrawBackground(Graphics graphics, Size size)
     {
-        var capsule = _capsule = new RectangleF(ShadowInset + (MaximumWidth - _current.Width) / 2, ShadowInset + Height - _current.Height,
-            _current.Width, _current.Height);
+        var width = _preview is null ? _current.Width : Math.Min(_current.Width, _maximumPreviewWidth);
+        var capsule = _capsule = new RectangleF((size.Width / _scale - width) / 2,
+            size.Height / _scale - ShadowInset - _current.Height, width, _current.Height);
         if (!_contrast)
         {
             for (var index = 0; index < _shadow.Length; index++)
@@ -466,28 +555,50 @@ internal sealed class StatusOverlay : IDisposable
                 var halo = RectangleF.Inflate(capsule, radius, radius);
                 halo.Offset(0, 3);
                 _detail.Reset();
-                AddCapsule(_detail, halo);
+                AddBackgroundShape(_detail, halo, radius);
                 graphics.FillPath(_shadow[index], _detail);
             }
         }
         _outline.Reset();
-        AddCapsule(_outline, capsule);
+        AddBackgroundShape(_outline, capsule);
         graphics.FillPath(_fill, _outline);
         graphics.DrawPath(_border, _outline);
 
-        // Keep the label and meter within the growing capsule.
         graphics.SetClip(_outline);
-        if (!_working || !_animate) DrawIndicator(graphics);
-        var textWidth = Math.Max(0, capsule.Width - (_recording ? 92 : HasAction ? 84 : 54));
-        if (textWidth > 0)
-            graphics.DrawString(_text, _labelFont, _ink,
-                new RectangleF(capsule.Left + 38, capsule.Top, textWidth, capsule.Height), _textLayout);
+        if (_preview is { } preview)
+        {
+            var titleWidth = capsule.Width - PreviewPadding - ActionRightMargin - ActionButtonSize - 8;
+            if (titleWidth > 0)
+                graphics.DrawString(_text, _labelFont, _ink,
+                    new RectangleF(capsule.Left + PreviewPadding, capsule.Top, titleWidth, PreviewHeaderHeight), _textLayout);
+            var area = GetPreviewTextBounds(capsule);
+            if (area.Width > 0 && area.Height > 0)
+                graphics.DrawString(preview, _previewFont, _previewInk, area, _previewLayout);
+        }
+        else
+        {
+            if (!_working || !_animate) DrawIndicator(graphics);
+            var textWidth = capsule.Width - (_recording ? 92 : HasAction ? 84 : 54);
+            if (textWidth > 0)
+                graphics.DrawString(_text, _labelFont, _ink,
+                    new RectangleF(capsule.Left + 38, capsule.Top, textWidth, capsule.Height), _textLayout);
+        }
         graphics.ResetClip();
+    }
+
+    private void AddBackgroundShape(GraphicsPath path, RectangleF bounds, float spread = 0)
+    {
+        if (_preview is null) AddCapsule(path, bounds);
+        else
+        {
+            var radius = Math.Min(PreviewCornerRadius + spread, Math.Min(bounds.Width, bounds.Height) / 2);
+            path.AddRoundedRectangle(bounds, new SizeF(radius, radius));
+        }
     }
 
     private void DrawActivity(Graphics graphics)
     {
-        if (!_recording && !(_working && _animate) && !(HasAction && _cancelProgress > 0.01f)) return;
+        if (!_recording && !(_working && _animate) && !(HasAction && _actionProgress > 0.01f)) return;
         graphics.SetClip(_outline);
         if (_recording)
         {
@@ -504,25 +615,26 @@ internal sealed class StatusOverlay : IDisposable
         {
             DrawIndicator(graphics);
         }
-        if (HasAction && _cancelProgress > 0.01f) DrawActionButton(graphics);
+        if (HasAction && _actionProgress > 0.01f) DrawActionButton(graphics);
         graphics.ResetClip();
     }
 
     private void DrawActionButton(Graphics graphics)
     {
-        var rect = _cancelButtonRect = new RectangleF(
-            _capsule.Right - CancelRightMargin - CancelButtonSize,
-            _capsule.Top + (_capsule.Height - CancelButtonSize) / 2f,
-            CancelButtonSize, CancelButtonSize);
-        var scale = 0.72f + 0.28f * _cancelProgress;
+        var rowHeight = _preview is null ? _capsule.Height : PreviewHeaderHeight;
+        var rect = _actionButtonRect = new RectangleF(
+            _capsule.Right - ActionRightMargin - ActionButtonSize,
+            _capsule.Top + (rowHeight - ActionButtonSize) / 2f,
+            ActionButtonSize, ActionButtonSize);
+        var scale = 0.72f + 0.28f * _actionProgress;
         var cx = rect.Left + rect.Width / 2f;
         var cy = rect.Top + rect.Height / 2f;
-        var size = CancelButtonSize * scale;
+        var size = ActionButtonSize * scale;
         var drawRect = new RectangleF(cx - size / 2f, cy - size / 2f, size, size);
-        var fillColor = _cancelPressed ? _cancelFillPressed : _cancelHovered ? _cancelFillHover : _cancelFillRest;
+        var fillColor = _actionHovered ? (_actionPressed ? _actionFillPressed : _actionFillHover) : _actionFillRest;
         if (fillColor.A > 0)
         {
-            using var fillBrush = new SolidBrush(Color.FromArgb((int)Math.Round(fillColor.A * _cancelProgress), fillColor));
+            using var fillBrush = new SolidBrush(Color.FromArgb((int)Math.Round(fillColor.A * _actionProgress), fillColor));
             graphics.FillEllipse(fillBrush, drawRect);
         }
         if (_contrast)
@@ -530,8 +642,8 @@ internal sealed class StatusOverlay : IDisposable
             using var contrastBorder = new Pen(_ink, 1f);
             graphics.DrawEllipse(contrastBorder, drawRect);
         }
-        var glyphAlpha = (int)Math.Round((_cancelHovered || _cancelPressed ? 255 : _cancelGlyphColor.A) * _cancelProgress);
-        using var pen = new Pen(Color.FromArgb(glyphAlpha, _cancelGlyphColor), 1.45f)
+        var glyphAlpha = (int)Math.Round((_actionHovered ? 255 : _actionGlyphColor.A) * _actionProgress);
+        using var pen = new Pen(Color.FromArgb(glyphAlpha, _actionGlyphColor), 1.45f)
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round,
@@ -543,7 +655,11 @@ internal sealed class StatusOverlay : IDisposable
             graphics.DrawLine(pen, cx - half, cy - half, cx + half, cy + half);
             graphics.DrawLine(pen, cx + half, cy - half, cx - half, cy + half);
         }
-        else if (_action == OverlayAction.Copy)
+        else if (_copied)
+        {
+            DrawCheckMark(graphics, pen, cx, cy, scale);
+        }
+        else
         {
             // Draw a crisp miniature clipboard icon.
             var w = 8.4f * scale;
@@ -557,6 +673,15 @@ internal sealed class StatusOverlay : IDisposable
         }
     }
 
+    private void ResetActionPointer()
+    {
+        _actionButtonRect = RectangleF.Empty;
+        _actionHovered = _trackingLeave = false;
+        if (!_actionPressed) return;
+        _actionPressed = false;
+        ReleaseCapture();
+    }
+
     private void SetClickThrough(bool clickThrough)
     {
         if (_clickThrough == clickThrough) return;
@@ -565,24 +690,24 @@ internal sealed class StatusOverlay : IDisposable
         SetWindowLongPtr(_window, -20, (nint)style);
     }
 
-    private bool IsScreenPointInCancelButton(nint lParam)
+    private bool IsScreenPointInActionButton(nint lParam)
     {
         var screenX = (short)(lParam.ToInt64() & 0xFFFF);
         var screenY = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
-        return IsLocalLogicalPointInCancelButton((screenX - _origin.X) / _scale, (screenY - _origin.Y) / _scale);
+        return IsPointInActionButton((screenX - _origin.X) / _scale, (screenY - _origin.Y) / _scale);
     }
 
-    private bool IsClientPointInCancelButton(nint lParam)
+    private bool IsClientPointInActionButton(nint lParam)
     {
         var clientX = (short)(lParam.ToInt64() & 0xFFFF);
         var clientY = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
-        return IsLocalLogicalPointInCancelButton(clientX / _scale, clientY / _scale);
+        return IsPointInActionButton(clientX / _scale, clientY / _scale);
     }
 
-    private bool IsLocalLogicalPointInCancelButton(float x, float y)
+    private bool IsPointInActionButton(float x, float y)
     {
-        if (_cancelButtonRect.IsEmpty) return false;
-        var hit = RectangleF.Inflate(_cancelButtonRect, 3f, 3f);
+        if (_actionButtonRect.IsEmpty) return false;
+        var hit = RectangleF.Inflate(_actionButtonRect, 3f, 3f);
         return hit.Contains(x, y);
     }
 
@@ -620,7 +745,7 @@ internal sealed class StatusOverlay : IDisposable
             _toneIndicator.Color = _outcome switch
             {
                 OverlayOutcome.Success => _successColor,
-                OverlayOutcome.Warning => _warningColor,
+                OverlayOutcome.Warning or OverlayOutcome.InputFailed => _warningColor,
                 OverlayOutcome.Error => _errorColor,
                 _ => _neutralColor
             };
@@ -628,10 +753,10 @@ internal sealed class StatusOverlay : IDisposable
             switch (_outcome)
             {
                 case OverlayOutcome.Success:
-                    graphics.DrawLines(_toneIndicator,
-                        [new PointF(x - 3.2f, y + 0.2f), new PointF(x - 0.8f, y + 2.6f), new PointF(x + 3.4f, y - 2.3f)]);
+                    DrawCheckMark(graphics, _toneIndicator, x, y);
                     break;
                 case OverlayOutcome.Warning:
+                case OverlayOutcome.InputFailed:
                 case OverlayOutcome.Error:
                     graphics.DrawLine(_toneIndicator, x, y - 3.1f, x, y + 0.8f);
                     graphics.DrawLine(_toneIndicator, x, y + 3.1f, x, y + 3.2f);
@@ -642,6 +767,10 @@ internal sealed class StatusOverlay : IDisposable
             }
         }
     }
+
+    private static void DrawCheckMark(Graphics graphics, Pen pen, float x, float y, float scale = 1f) =>
+        graphics.DrawLines(pen, [new PointF(x - 3.2f * scale, y + 0.2f * scale),
+            new PointF(x - 0.8f * scale, y + 2.6f * scale), new PointF(x + 3.4f * scale, y - 2.3f * scale)]);
 
     private static void AddCapsule(GraphicsPath path, RectangleF bounds, bool vertical = false)
     {
@@ -668,11 +797,12 @@ internal sealed class StatusOverlay : IDisposable
 
     private void HideImmediately()
     {
-        _visible = _dismissing = _recording = _working = _cancelHovered = _cancelPressed = _trackingLeave = false;
+        _visible = _dismissing = _recording = _working = _copied = false;
         _action = OverlayAction.None;
-        _cancelAnimStart = 0;
-        _cancelProgress = 0;
-        _cancelButtonRect = RectangleF.Empty;
+        _preview = null;
+        _actionAnimStart = 0;
+        _actionProgress = 0;
+        ResetActionPointer();
         SetClickThrough(true);
         _recordingFrameReady = false;
         _outcome = OverlayOutcome.Neutral;
@@ -700,11 +830,14 @@ internal sealed class StatusOverlay : IDisposable
         _indicator.Dispose();
         _border.Dispose();
         _accent.Dispose();
+        _previewInk.Dispose();
         _ink.Dispose();
         _fill.Dispose();
         foreach (var brush in _shadow) brush.Dispose();
         _detail.Dispose();
         _outline.Dispose();
+        _previewLayout.Dispose();
+        _previewFont.Dispose();
         _textLayout.Dispose();
         _labelFont.Dispose();
     }
@@ -725,6 +858,7 @@ internal sealed class StatusOverlay : IDisposable
     [DllImport("user32.dll", EntryPoint = "LoadCursorW")]
     private static extern nint LoadCursor(nint instance, int cursorId);
     [DllImport("user32.dll")] private static extern nint SetCursor(nint cursor);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern nint SetCapture(nint hwnd);
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern bool TrackMouseEvent(ref TrackMouseEventStruct eventTrack);

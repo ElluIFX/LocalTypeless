@@ -36,6 +36,19 @@ public sealed partial class MainWindow
             if (_settingsView.ClipboardAfterPasteChoice.SelectedItem is ComboBoxItem { Tag: ClipboardAfterPaste action })
                 ChangeSetting(Settings with { ClipboardAfterPaste = action });
         };
+        var overlayDuration = _settingsView.InputFailureOverlaySecondsChoice;
+        overlayDuration.ValueChanged += (_, args) =>
+        {
+            if (_refreshingSettings || !double.IsFinite(args.NewValue)) return;
+            var seconds = (int)Math.Round(args.NewValue);
+            ChangeSetting(Settings with { InputFailureOverlaySeconds = seconds });
+            overlayDuration.Value = Settings.InputFailureOverlaySeconds;
+        };
+        overlayDuration.LostFocus += (_, _) =>
+        {
+            if (double.IsNaN(overlayDuration.Value))
+                overlayDuration.Value = Settings.InputFailureOverlaySeconds;
+        };
     }
 
     private static void AddInputOption<T>(ComboBox control, T value, string label) where T : struct, Enum =>
@@ -51,6 +64,7 @@ public sealed partial class MainWindow
         _settingsView.MuteMediaDuringDictationChoice.IsOn = Settings.MuteMediaDuringDictation;
         SelectInputOption(_settingsView.TextDeliveryChoice, Settings.TextDeliveryMode);
         SelectInputOption(_settingsView.ClipboardAfterPasteChoice, Settings.ClipboardAfterPaste);
+        _settingsView.InputFailureOverlaySecondsChoice.Value = Settings.InputFailureOverlaySeconds;
         _settingsView.TextDeliveryHelp.Text = SettingsText(Settings.TextDeliveryMode switch
         {
             TextDeliveryMode.Keystrokes => "DeliveryKeystrokesHelp",

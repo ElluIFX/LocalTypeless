@@ -429,6 +429,8 @@
   <data name="PostDeliveryKey" xml:space="preserve"><value>转录后发送按键</value></data>
   <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>听写完成后自动按下的按键，留空关闭</value></data>
   <data name="PostDeliveryKeyUnset" xml:space="preserve"><value>留空关闭</value></data>
+  <data name="InputFailureOverlayDuration" xml:space="preserve"><value>输入失败提示停留时间（秒）</value></data>
+  <data name="InputFailureOverlayDurationHelp" xml:space="preserve"><value>停留期间可供查看和复制转录结果</value></data>
   <data name="NetworkProxy" xml:space="preserve"><value>网络代理</value></data>
   <data name="ModelDownloadProxy" xml:space="preserve"><value>模型下载代理</value></data>
   <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>用于下载模型组件与检查更新</value></data>

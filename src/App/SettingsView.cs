@@ -38,6 +38,15 @@ public sealed class SettingsView : UserControl
         LargeChange = 50,
         SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline
     };
+    internal NumberBox InputFailureOverlaySecondsChoice { get; } = new()
+    {
+        Name = nameof(InputFailureOverlaySecondsChoice),
+        Minimum = 1,
+        Maximum = AppSettings.MaximumInputFailureOverlaySeconds,
+        SmallChange = 1,
+        LargeChange = 5,
+        SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline
+    };
 
     public SettingsView()
     {
@@ -93,6 +102,11 @@ public sealed class SettingsView : UserControl
         {
             DescriptionKey = "Settings.PostDeliveryKeyHelp",
             Icon = new FontIcon { Glyph = "\uE724", FontSize = 20 }
+        });
+        input.RegisterRow(new("Settings.InputFailureOverlayDuration", InputFailureOverlaySecondsChoice)
+        {
+            DescriptionKey = "Settings.InputFailureOverlayDurationHelp",
+            Icon = new FontIcon { Glyph = "\uE916", FontSize = 20 }
         });
 
         var shortcuts = registry.RegisterGroup("Settings.Shortcuts");

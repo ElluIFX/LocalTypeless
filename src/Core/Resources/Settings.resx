@@ -429,6 +429,8 @@
   <data name="PostDeliveryKey" xml:space="preserve"><value>Send key after transcription</value></data>
   <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>Key pressed automatically after dictation, leave empty to disable</value></data>
   <data name="PostDeliveryKeyUnset" xml:space="preserve"><value>Leave empty to disable</value></data>
+  <data name="InputFailureOverlayDuration" xml:space="preserve"><value>Input failure display time (seconds)</value></data>
+  <data name="InputFailureOverlayDurationHelp" xml:space="preserve"><value>View and copy the transcript while the preview is visible</value></data>
   <data name="NetworkProxy" xml:space="preserve"><value>Network proxy</value></data>
   <data name="ModelDownloadProxy" xml:space="preserve"><value>Model downloads</value></data>
   <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>Proxy used for model downloads and updates</value></data>
