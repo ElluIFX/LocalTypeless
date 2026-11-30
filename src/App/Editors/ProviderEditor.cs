@@ -221,6 +221,16 @@ public sealed partial class MainWindow
         var temperature = ProviderNumber("Editor.Temperature", current.Temperature, 0, current.Protocol == ProviderProtocol.Anthropic ? 1 : 2, 0.1);
         var topP = ProviderNumber("Editor.TopP", current.TopP, 0, 1, 0.05);
         var tokens = ProviderNumber("Editor.MaxTokens", current.MaxOutputTokens, 1, int.MaxValue, 128);
+        var reasoning = new ComboBox
+        {
+            Header = L10n.Get("Editor.ReasoningEffort"),
+            MinWidth = 140,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        foreach (var effort in Enum.GetValues<ReasoningEffort>())
+            reasoning.Items.Add(new ComboBoxItem { Content = L10n.Get($"Editor.ReasoningEffort{effort}"), Tag = effort });
+        SelectInputOption(reasoning, current.ReasoningEffort);
+        ToolTipService.SetToolTip(reasoning, L10n.Get("Editor.ReasoningEffortHelp"));
         bool hasKey = existing is not null && Store.Credentials.Exists(current.CredentialKey);
 
         var keyLabel = L10n.Get("Editor.ApiKey");
@@ -254,10 +264,13 @@ public sealed partial class MainWindow
         RefreshKeyField();
 
         var identity = ProviderFieldRow(name, protocol);
-        var parameters = ProviderFieldRow(temperature, topP, tokens);
         var paramsHint = EditorText("", secondary: true);
         paramsHint.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
-        var paramsGroup = new StackPanel { Spacing = 6, Children = { parameters, paramsHint } };
+        var paramsGroup = new StackPanel
+        {
+            Spacing = 8,
+            Children = { ProviderFieldRow(temperature, topP), ProviderFieldRow(tokens, reasoning), paramsHint }
+        };
 
         ProviderProtocol SelectedProtocol() => protocol.SelectedIndex switch
         {
@@ -265,6 +278,19 @@ public sealed partial class MainWindow
             2 => ProviderProtocol.Gemini,
             _ => ProviderProtocol.OpenAI
         };
+
+        ReasoningEffort SelectedEffort() => reasoning.SelectedItem is ComboBoxItem { Tag: ReasoningEffort effort }
+            ? effort : ReasoningEffort.Default;
+
+        void RefreshGenerationControls(ProviderProtocol selected)
+        {
+            var usesSampling = ProviderClient.UsesSamplingParameters(selected, SelectedEffort());
+            temperature.IsEnabled = topP.IsEnabled = usesSampling;
+            var anthropicDefault = usesSampling && selected == ProviderProtocol.Anthropic;
+            tokens.PlaceholderText = anthropicDefault ? "2048" : L10n.Get("Editor.ProviderDefault");
+            paramsHint.Text = L10n.Get(!usesSampling ? "Editor.ReasoningSamplingHelp" :
+                anthropicDefault ? "Editor.ProviderParamsHintAnthropic" : "Editor.ProviderParamsHint");
+        }
 
         void ApplyProtocolDefaults(ProviderProtocol selected, bool updateBaseUrl)
         {
@@ -290,12 +316,11 @@ public sealed partial class MainWindow
                 _ => "Editor.ModelNamePlaceholderOpenAI"
             });
             temperature.Maximum = selected == ProviderProtocol.Anthropic ? 1 : 2;
-            tokens.PlaceholderText = selected == ProviderProtocol.Anthropic ? "2048" : L10n.Get("Editor.ProviderDefault");
-            paramsHint.Text = L10n.Get(selected == ProviderProtocol.Anthropic
-                ? "Editor.ProviderParamsHintAnthropic" : "Editor.ProviderParamsHint");
+            RefreshGenerationControls(selected);
         }
         ApplyProtocolDefaults(current.Protocol, updateBaseUrl: false);
         protocol.SelectionChanged += (_, _) => ApplyProtocolDefaults(SelectedProtocol(), updateBaseUrl: true);
+        reasoning.SelectionChanged += (_, _) => RefreshGenerationControls(SelectedProtocol());
 
         var presetButtons = new BadgeWrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
         foreach (var preset in ProviderPresets.All)
@@ -403,7 +428,8 @@ public sealed partial class MainWindow
                 BaseUrl = baseUrl.Text.Trim().TrimEnd('/'), Model = model.Text.Trim(),
                 Temperature = double.IsNaN(temperature.Value) ? null : temperature.Value,
                 TopP = double.IsNaN(topP.Value) ? null : topP.Value,
-                MaxOutputTokens = double.IsNaN(tokens.Value) ? null : (int)tokens.Value
+                MaxOutputTokens = double.IsNaN(tokens.Value) ? null : (int)tokens.Value,
+                ReasoningEffort = SelectedEffort()
             };
             if (candidate.Model.Length == 0) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
             ProviderClient.GetEndpoint(candidate);

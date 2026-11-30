@@ -51,6 +51,17 @@
   <data name="TopP" xml:space="preserve"><value>Top P</value></data>
   <data name="ProviderDefault" xml:space="preserve"><value>服务默认值</value></data>
   <data name="MaxTokens" xml:space="preserve"><value>最大输出令牌数</value></data>
+  <data name="ReasoningEffort" xml:space="preserve"><value>思考强度</value></data>
+  <data name="ReasoningEffortDefault" xml:space="preserve"><value>默认</value></data>
+  <data name="ReasoningEffortNone" xml:space="preserve"><value>关闭</value></data>
+  <data name="ReasoningEffortMinimum" xml:space="preserve"><value>最低</value></data>
+  <data name="ReasoningEffortLow" xml:space="preserve"><value>低</value></data>
+  <data name="ReasoningEffortMedium" xml:space="preserve"><value>中</value></data>
+  <data name="ReasoningEffortHigh" xml:space="preserve"><value>高</value></data>
+  <data name="ReasoningEffortXHigh" xml:space="preserve"><value>极高</value></data>
+  <data name="ReasoningEffortMax" xml:space="preserve"><value>最高</value></data>
+  <data name="ReasoningEffortHelp" xml:space="preserve"><value>默认沿用模型的思考设置</value></data>
+  <data name="ReasoningSamplingHelp" xml:space="preserve"><value>温度和 Top P 在默认或关闭档位可用</value></data>
   <data name="Prompt" xml:space="preserve"><value>提示词</value></data>
   <data name="Trigger" xml:space="preserve"><value>触发方式</value></data>
   <data name="UseShortcut" xml:space="preserve"><value>使用快捷键</value></data>

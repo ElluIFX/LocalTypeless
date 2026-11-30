@@ -75,17 +75,13 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
     {
         try
         {
-            return await CompleteCoreAsync(provider, instructions, data, apiKey, cancellationToken, enableThinking: true)
-                .ConfigureAwait(false);
+            return await CompleteCoreAsync(provider, instructions, data, apiKey, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (ProviderException exception) when (IsThinkingEnabled(provider.ReasoningEffort) &&
+            exception.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
         {
-            throw;
-        }
-        catch (ProviderException)
-        {
-            return await CompleteCoreAsync(provider, instructions, data, apiKey, cancellationToken, enableThinking: false)
-                .ConfigureAwait(false);
+            return await CompleteCoreAsync(provider with { ReasoningEffort = ReasoningEffort.Default },
+                instructions, data, apiKey, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -106,17 +102,18 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         if (provider.TopP is double topP && (!double.IsFinite(topP) || topP is < 0 or > 1))
             throw new ArgumentException(L10n.Get("Core.TopPRange"));
         if (provider.MaxOutputTokens is <= 0) throw new ArgumentException(L10n.Get("Core.TokenLimitPositive"));
+        if (!Enum.IsDefined(provider.ReasoningEffort)) throw new ArgumentException(L10n.Get("Core.InvalidReasoningEffort"));
     }
 
     private async Task<string> CompleteCoreAsync(ProviderSettings provider, string? instructions,
-        string data, string? apiKey, CancellationToken cancellationToken, bool enableThinking = false)
+        string data, string? apiKey, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(provider.Model)) throw new ArgumentException(L10n.Get("Core.ModelNameRequired"));
         ValidateGenerationOptions(provider);
         var protocol = provider.Protocol;
         GetEndpoint(provider, streaming: false);
 
-        var body = BuildRequestBody(provider, protocol, instructions, data, enableThinking);
+        var body = BuildRequestBody(provider, protocol, instructions, data);
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(client.Timeout);
@@ -174,7 +171,7 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
     }
 
     private static Dictionary<string, object> BuildRequestBody(ProviderSettings provider, ProviderProtocol protocol,
-        string? instructions, string data, bool enableThinking)
+        string? instructions, string data)
     {
         if (protocol == ProviderProtocol.Gemini)
         {
@@ -188,7 +185,8 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
             if (provider.Temperature is double gTemp) config["temperature"] = gTemp;
             if (provider.TopP is double gTopP) config["topP"] = gTopP;
             if (provider.MaxOutputTokens is int gMax) config["maxOutputTokens"] = gMax;
-            if (enableThinking) config["thinkingConfig"] = new { thinkingBudget = 4096 };
+            if (provider.ReasoningEffort != ReasoningEffort.Default)
+                config["thinkingConfig"] = BuildGeminiThinking(provider);
             if (config.Count > 0) geminiBody["generationConfig"] = config;
             return geminiBody;
         }
@@ -203,33 +201,20 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
             ["model"] = provider.Model.Trim(),
             ["messages"] = messages
         };
+        if (UsesSamplingParameters(protocol, provider.ReasoningEffort))
+        {
+            if (provider.Temperature is double temperature) body["temperature"] = temperature;
+            if (provider.TopP is double topP) body["top_p"] = topP;
+        }
         if (anthropic)
         {
             if (instructions is not null) body["system"] = instructions;
-            if (enableThinking)
-            {
-                const int thinkingBudget = 4096;
-                body["thinking"] = new { type = "enabled", budget_tokens = thinkingBudget };
-                body["max_tokens"] = Math.Max(provider.MaxOutputTokens ?? 8192, thinkingBudget + 2048);
-            }
-            else
-            {
-                if (provider.Temperature is double temperature) body["temperature"] = temperature;
-                if (provider.TopP is double topP) body["top_p"] = topP;
-                body["max_tokens"] = provider.MaxOutputTokens ?? 2048;
-            }
+            ApplyAnthropicThinking(body, provider);
         }
         else
         {
-            if (enableThinking)
-            {
-                body["reasoning_effort"] = "medium";
-            }
-            else
-            {
-                if (provider.Temperature is double temperature) body["temperature"] = temperature;
-                if (provider.TopP is double topP) body["top_p"] = topP;
-            }
+            if (provider.ReasoningEffort != ReasoningEffort.Default)
+                body["reasoning_effort"] = ReasoningEffortName(provider.ReasoningEffort);
             if (provider.MaxOutputTokens is int limit)
                 body["max_completion_tokens"] = limit;
         }

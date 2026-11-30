@@ -247,6 +247,8 @@ public sealed record RoleSettings
 
 public enum ProviderProtocol { OpenAI, Anthropic, Gemini }
 
+public enum ReasoningEffort { Default, None, Minimum, Low, Medium, High, XHigh, Max }
+
 public sealed record ProviderSettings
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -257,6 +259,8 @@ public sealed record ProviderSettings
     public double? Temperature { get; init; }
     public double? TopP { get; init; }
     public int? MaxOutputTokens { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ReasoningEffort ReasoningEffort { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? CredentialId { get; init; }
     [JsonIgnore]

@@ -5,6 +5,9 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AnthropicTemperature" xml:space="preserve"><value>Anthropic temperature must be between 0 and 1</value></data>
+  <data name="AnthropicThinkingTokenLimit" xml:space="preserve"><value>Extended thinking requires a maximum output above {0} tokens</value></data>
+  <data name="InvalidReasoningEffort" xml:space="preserve"><value>Invalid reasoning effort</value></data>
+  <data name="ThinkingOffUnsupported" xml:space="preserve"><value>This model requires thinking</value></data>
   <data name="Backspace" xml:space="preserve"><value>Backspace</value></data>
   <data name="BrowserBack" xml:space="preserve"><value>Browser back</value></data>
   <data name="BrowserForward" xml:space="preserve"><value>Browser forward</value></data>
