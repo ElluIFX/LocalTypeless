@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>2026.11.30.1</Version>
+    <Version>2026.12.01</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <UseArtifactsOutput>true</UseArtifactsOutput>

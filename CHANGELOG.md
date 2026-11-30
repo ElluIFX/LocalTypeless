@@ -4,6 +4,14 @@ All notable changes to LocalTypeless are documented in this file.
 
 The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
 
+## [2026.12.01] - 2026-12-01
+
+- Renamed OpenTypeless to LocalTypeless and moved offline speech recognition to a native runtime without Python.
+- Added a first-run guide for choosing a speech model and optionally setting up AI polishing.
+- Added provider presets, a configurable keypress after dictation, and separate proxy settings for downloads and AI requests.
+- Added on-demand FFmpeg download and import for subtitle transcription.
+- Moved the application, runtime, and third-party notices into `Bin/`, with a lightweight launcher at the package root.
+
 ## [2026.11.30.1] - 2026-11-30
 
 ### Improved
