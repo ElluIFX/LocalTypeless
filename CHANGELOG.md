@@ -4,6 +4,12 @@ All notable changes to OpenTypeless are documented in this file.
 
 The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
 
+## [2026.11.30.1] - 2026-11-30
+
+### Improved
+
+- Enable IL trimming (`TrimMode=partial`) for single-file self-contained releases, reducing the standalone executable from ~70 MB to ~41 MB while preserving WinUI 3, WinRT, and COM interop stability.
+
 ## [2026.11.30] - 2026-11-30
 
 ### Added
