@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 internal static unsafe partial class SherpaNative
 {

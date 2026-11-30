@@ -3,7 +3,7 @@ using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 internal sealed unsafe class GgufEmbeddingTable : IDisposable
 {

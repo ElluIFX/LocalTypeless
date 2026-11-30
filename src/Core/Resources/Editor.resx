@@ -55,8 +55,6 @@
   <data name="VariablesLabel" xml:space="preserve"><value>Variables</value></data>
   <data name="Trigger" xml:space="preserve"><value>Trigger</value></data>
   <data name="UseShortcut" xml:space="preserve"><value>Use a shortcut</value></data>
-  <data name="UseSpokenPrefix" xml:space="preserve"><value>Use a spoken prefix</value></data>
-  <data name="EnterSpokenPrefix" xml:space="preserve"><value>Enter a spoken prefix</value></data>
   <data name="SpokenPrefix" xml:space="preserve"><value>Spoken prefix</value></data>
   <data name="TestApi" xml:space="preserve"><value>Test API</value></data>
   <data name="RoleNameAndPrompt" xml:space="preserve"><value>Enter a role name and a prompt.</value></data>
@@ -125,7 +123,7 @@
   <data name="RoleSectionBuiltIn" xml:space="preserve"><value>Automatic post-processing</value></data>
   <data name="RoleSectionCustom" xml:space="preserve"><value>Custom roles</value></data>
   <data name="NoCustomRoles" xml:space="preserve"><value>No custom roles yet. Add a role to assign dedicated shortcuts or spoken commands such as translation or formatting.</value></data>
-  <data name="SpokenPrefixPlaceholder" xml:space="preserve"><value>e.g., translate, summarize</value></data>
+  <data name="SpokenPrefixPlaceholder" xml:space="preserve"><value>e.g. "translate" — leave empty to disable spoken prefix</value></data>
   <data name="GeminiCompatible" xml:space="preserve"><value>Google Gemini-compatible</value></data>
   <data name="BaseAddressHintOpenAI" xml:space="preserve"><value>Include the API version prefix; /chat/completions is appended with Bearer authorization</value></data>
   <data name="BaseAddressHintAnthropic" xml:space="preserve"><value>Include the API version prefix; /messages is appended with x-api-key and anthropic-version headers</value></data>
@@ -137,7 +135,7 @@
   <data name="ProviderParamsHintAnthropic" xml:space="preserve"><value>Temperature 0–1; max tokens defaults to 2048. Prefer setting either Temperature or Top P.</value></data>
   <data name="VocabularyTermsEmpty" xml:space="preserve"><value>No preferred terms added yet</value></data>
   <data name="VocabularyRulesEmpty" xml:space="preserve"><value>No replacement rules added yet</value></data>
-  <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>Preferred term (e.g., OpenTypeless)</value></data>
+  <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>Preferred term (e.g., LocalTypeless)</value></data>
   <data name="VocabularyAliasesPlaceholder" xml:space="preserve"><value>Aliases, comma-separated (optional)</value></data>
   <data name="VocabularyPatternPlaceholder" xml:space="preserve"><value>Text or regex to match</value></data>
   <data name="VocabularyReplacementPlaceholder" xml:space="preserve"><value>Replace with (empty to delete)</value></data>

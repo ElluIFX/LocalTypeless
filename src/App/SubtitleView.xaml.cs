@@ -3,12 +3,12 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Speech;
 using Windows.Foundation.Metadata;
 using Windows.UI.ViewManagement;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class SubtitleView : UserControl
 {
@@ -49,7 +49,7 @@ public sealed partial class SubtitleView : UserControl
     {
         if (_draggingFiles == draggingFiles) return;
         _draggingFiles = draggingFiles;
-        DropHint.Text = L10n.Get(draggingFiles ? "Settings.SubtitleDropReady" : "Settings.SubtitleDropHint");
+        DropHint.Visibility = draggingFiles ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void SetProgress(TranscriptionProgress? progress, string? activity = null)

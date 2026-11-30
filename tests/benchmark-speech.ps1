@@ -1,16 +1,16 @@
-﻿#Requires -Version 7.0
+﻿﻿#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [ValidateSet('python', 'native')]
     [string] $Backend = 'python',
 
-    [string] $RuntimeDir = 'C:\Code\git\OpenTypeless\artifacts\baseline-python-v2026.11.30.1\Resources\SpeechRuntime',
+    [string] $RuntimeDir = 'C:\Code\git\LocalTypeless\artifacts\baseline-python-v2026.11.30.1\Resources\SpeechRuntime',
 
-    [string] $NativeDll = 'C:\Code\git\OpenTypeless\artifacts\.build\bin\OpenTypeless\release_win-x64\OpenTypeless.dll',
+    [string] $NativeDll = 'C:\Code\git\LocalTypeless\artifacts\.build\bin\LocalTypeless\release_win-x64\LocalTypeless.dll',
 
-    [string] $ModelsDir = 'C:\Code\git\OpenTypeless\artifacts\OpenTypeless\Resources\Models',
+    [string] $ModelsDir = 'C:\Code\git\LocalTypeless\artifacts\LocalTypeless\Resources\Models',
 
-    [string] $OutputJson = 'C:\Code\git\OpenTypeless\artifacts\benchmark\baseline_python_results.json',
+    [string] $OutputJson = 'C:\Code\git\LocalTypeless\artifacts\benchmark\baseline_python_results.json',
 
     [string[]] $Engines = @('paraformer', 'qwen_asr', 'sensevoice', 'fun_asr_nano'),
 
@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 
 $Engines = @($Engines | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
-$benchDir = 'C:\Code\git\OpenTypeless\artifacts\benchmark'
+$benchDir = 'C:\Code\git\LocalTypeless\artifacts\benchmark'
 New-Item -ItemType Directory -Path $benchDir -Force | Out-Null
 
 $shortWav = Join-Path $benchDir 'short_zh_en.wav'
@@ -272,7 +272,7 @@ foreach ($eng in $Engines) {
 
     # Short dictation (warm)
     $swShort = [System.Diagnostics.Stopwatch]::StartNew()
-    $shortReply = Invoke-Worker 'recognize' 'dictation' $shortSamples $shortB64 @('OpenTypeless', 'DirectML', 'Vulkan')
+    $shortReply = Invoke-Worker 'recognize' 'dictation' $shortSamples $shortB64 @('LocalTypeless', 'DirectML', 'Vulkan')
     $swShort.Stop()
     $shortMs = $swShort.ElapsedMilliseconds
     $shortText = ($shortReply.segments | ForEach-Object { $_.text }) -join ' '
@@ -285,7 +285,7 @@ foreach ($eng in $Engines) {
 
     # Medium subtitle (file task with timestamps / ForcedAligner)
     $swMed = [System.Diagnostics.Stopwatch]::StartNew()
-    $medReply = Invoke-Worker 'recognize' 'file' $mediumSamples $mediumB64 @('OpenTypeless')
+    $medReply = Invoke-Worker 'recognize' 'file' $mediumSamples $mediumB64 @('LocalTypeless')
     $swMed.Stop()
     $medMs = $swMed.ElapsedMilliseconds
     $medText = ($medReply.segments | ForEach-Object { $_.text }) -join ' '

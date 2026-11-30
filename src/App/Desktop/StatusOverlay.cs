@@ -6,10 +6,10 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 using Windows.UI.ViewManagement;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 internal enum OverlayOutcome { Neutral, Success, Warning, Error }
 internal enum OverlayAction { None, Cancel, Copy }

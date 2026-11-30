@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed class SettingsStore(string directory)
 {

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 /// <summary>
 /// Minimal zero-dependency protobuf wire reader for SentencePiece tokenizer.bpe.model.

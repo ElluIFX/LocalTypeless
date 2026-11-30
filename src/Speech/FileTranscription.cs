@@ -3,9 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public sealed record TranscriptionProgress(TimeSpan Processed, TimeSpan? Total)
 {

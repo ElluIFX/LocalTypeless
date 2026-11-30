@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 public sealed record NativeWorkerRequest(
     string Operation,

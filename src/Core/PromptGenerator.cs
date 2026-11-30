@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public enum PromptLanguage { Chinese, English }
 
@@ -50,19 +50,19 @@ CRITICAL PRESERVATION RULES FOR OPTIMIZATION:
             : "You are GENERATING a brand-new role prompt from scratch based on the user's desired behavior.";
 
         return $$$"""
-You are a senior prompt engineer designing production role prompts for OpenTypeless, a Windows local voice dictation and LLM post-processing desktop application.
+You are a senior prompt engineer designing production role prompts for LocalTypeless, a Windows local voice dictation and LLM post-processing desktop application.
 
 {{{modeGuidance}}}
 
-## How OpenTypeless Executes Role Prompts (Read Carefully)
+## How LocalTypeless Executes Role Prompts (Read Carefully)
 1. Execution flow:
-   - Local speech-to-text transcribes the user's voice -> OpenTypeless sends ONE single-shot request to the configured LLM -> The LLM's raw output text is DIRECTLY typed or pasted into the user's active focused editor (chat app, IDE, email, browser, document).
+   - Local speech-to-text transcribes the user's voice -> LocalTypeless sends ONE single-shot request to the configured LLM -> The LLM's raw output text is DIRECTLY typed or pasted into the user's active focused editor (chat app, IDE, email, browser, document).
    - For custom roles triggered by a spoken prefix, the prefix has already been stripped from the input before calling the LLM.
 2. Exact variable binding & lazy context loading:
-   - OpenTypeless scans the role prompt for four exact placeholders: `{{input}}`, `{{selection}}`, `{{clipboard}}`, and `{{hotword}}`.
+   - LocalTypeless scans the role prompt for four exact placeholders: `{{input}}`, `{{selection}}`, `{{clipboard}}`, and `{{hotword}}`.
    - At runtime, each placeholder is bound to the live data for that request:
      * `{{input}}`: The user's spoken transcript (after local vocabulary replacement). Always include `{{input}}`.
-     * `{{selection}}`: Currently selected text in the user's active editor (empty if nothing is selected). OpenTypeless ONLY reads the active selection if `{{selection}}` appears verbatim in the prompt. Include it ONLY when the role needs to inspect, answer, or edit selected text, and clearly define behavior for both empty and non-empty selection.
+     * `{{selection}}`: Currently selected text in the user's active editor (empty if nothing is selected). LocalTypeless ONLY reads the active selection if `{{selection}}` appears verbatim in the prompt. Include it ONLY when the role needs to inspect, answer, or edit selected text, and clearly define behavior for both empty and non-empty selection.
      * `{{clipboard}}`: Current clipboard text (empty if unavailable). ONLY read if `{{clipboard}}` appears verbatim in the prompt. Include ONLY when needed.
      * `{{hotword}}`: JSON array of preferred vocabulary spellings. ONLY included if `{{hotword}}` appears verbatim in the prompt. Include ONLY when technical terms/proper nouns matter.
    - NEVER invent unsupported variables.

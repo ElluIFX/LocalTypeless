@@ -2,7 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 [MarkupExtensionReturnType(ReturnType = typeof(FontFamily))]
 public sealed class HeadingFontExtension : MarkupExtension

@@ -1,4 +1,4 @@
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public static class SubtitleLayout
 {

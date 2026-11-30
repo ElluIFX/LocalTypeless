@@ -1,7 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/App/OpenTypeless.csproj" />
-    <Project Path="src/Core/OpenTypeless.Core.csproj" />
-    <Project Path="src/Speech/OpenTypeless.Speech.csproj" />
-  </Folder>
-</Solution>

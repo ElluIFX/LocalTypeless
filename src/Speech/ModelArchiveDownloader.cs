@@ -1,21 +1,25 @@
 using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using Downloader;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 internal static class ModelArchiveDownloader
 {
     internal static async Task DownloadAsync(string address, string destination, long expectedSize,
-        IProgress<double>? progress, CancellationToken cancellationToken)
+        IProgress<double>? progress, ProxySettings? proxy, CancellationToken cancellationToken)
     {
         await using var service = new DownloadService(new DownloadConfiguration
         {
             ChunkCount = 4,
             ParallelCount = 4,
             ParallelDownload = true,
-            ClearPackageOnCompletionWithFailure = true
+            ClearPackageOnCompletionWithFailure = true,
+            RequestConfiguration = new RequestConfiguration
+            {
+                Proxy = ProviderHttp.ResolveWebProxy(proxy)
+            }
         });
         AsyncCompletedEventArgs? completion = null;
         int incorrectSize = 0;

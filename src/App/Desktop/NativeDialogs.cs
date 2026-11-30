@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using OpenTypeless.Core;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Speech;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 public static class NativeDialogs
 {

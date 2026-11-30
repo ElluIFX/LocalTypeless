@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml.Markup;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 [MarkupExtensionReturnType(ReturnType = typeof(string))]
 public sealed class LocExtension : MarkupExtension

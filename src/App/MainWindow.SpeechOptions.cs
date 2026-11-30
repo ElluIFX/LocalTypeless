@@ -1,8 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {

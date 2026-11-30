@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 internal sealed class WhisperMelExtractor
 {

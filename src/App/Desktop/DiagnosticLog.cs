@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 internal static class DiagnosticLog
 {

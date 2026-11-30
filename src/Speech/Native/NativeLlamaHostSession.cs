@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 internal sealed class NativeLlamaHostSession : IDisposable
 {
@@ -181,18 +181,18 @@ internal sealed class NativeLlamaHostSession : IDisposable
     {
         if (!string.IsNullOrWhiteSpace(runtimeDir))
         {
-            var candidate = Path.Combine(runtimeDir, "OpenTypeless.LlamaHost.exe");
+            var candidate = Path.Combine(runtimeDir, "LocalTypeless.LlamaHost.exe");
             if (File.Exists(candidate)) return candidate;
         }
-        var appCandidate = Path.Combine(AppContext.BaseDirectory, "OpenTypeless.LlamaHost.exe");
+        var appCandidate = Path.Combine(AppContext.BaseDirectory, "LocalTypeless.LlamaHost.exe");
         if (File.Exists(appCandidate)) return appCandidate;
         var llamaPath = NativeRuntimeLoader.FindLibrary("llama.dll");
         if (llamaPath is not null)
         {
-            var nearLlama = Path.Combine(Path.GetDirectoryName(llamaPath)!, "OpenTypeless.LlamaHost.exe");
+            var nearLlama = Path.Combine(Path.GetDirectoryName(llamaPath)!, "LocalTypeless.LlamaHost.exe");
             if (File.Exists(nearLlama)) return nearLlama;
         }
-        throw new FileNotFoundException("OpenTypeless.LlamaHost.exe not found.");
+        throw new FileNotFoundException("LocalTypeless.LlamaHost.exe not found.");
     }
 
     private static string ResolveRuntimeDir(string? runtimeDir, string exePath)

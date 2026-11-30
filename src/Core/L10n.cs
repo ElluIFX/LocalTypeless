@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Resources;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public static class L10n
 {
@@ -38,7 +38,7 @@ public static class L10n
         var separator = key.IndexOf('.');
         if (separator < 1) throw new ArgumentException("A resource area and key are required.", nameof(key));
         var resource = Tables.GetOrAdd(key[..separator], area =>
-            new ResourceManager("OpenTypeless.Core.Resources." + area, typeof(L10n).Assembly));
+            new ResourceManager("LocalTypeless.Core.Resources." + area, typeof(L10n).Assembly));
         return resource.GetString(key[(separator + 1)..], culture)
             ?? throw new MissingManifestResourceException($"Missing localized string {key}.");
     }

@@ -1,6 +1,6 @@
-using OpenTypeless.Speech.Native;
+using LocalTypeless.Speech.Native;
 
-namespace OpenTypeless.SpeechHost;
+namespace LocalTypeless.SpeechHost;
 
 internal static class Program
 {

@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 internal sealed partial class SubtitleCueBuffer
 {

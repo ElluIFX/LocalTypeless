@@ -33,11 +33,11 @@ Write-Host "Checking localization resources..."
 & (Join-Path $repository 'tests/show-localization.ps1') | Out-Null
 
 $artifactsDirectory = Join-Path $repository 'artifacts'
-$installedResources = Join-Path $artifactsDirectory 'OpenTypeless/Resources'
+$installedResources = Join-Path $artifactsDirectory 'LocalTypeless/Resources'
 $workDirectory = Join-Path $artifactsDirectory '.build'
 $releaseDirectory = Join-Path $artifactsDirectory 'release'
 $stagingDirectory = Join-Path $artifactsDirectory 'release-staging'
-$bundleExecutable = Join-Path $workDirectory 'bundle/OpenTypeless.exe'
+$bundleExecutable = Join-Path $workDirectory 'bundle/LocalTypeless.exe'
 
 if (-not $FFmpegPath) {
     $FFmpegPath = Join-Path $installedResources 'FFmpeg/ffmpeg.exe'
@@ -65,8 +65,8 @@ if (Test-Path -LiteralPath $stagingDirectory) {
 $null = New-Item -ItemType Directory -Path $releaseDirectory -Force
 $null = New-Item -ItemType Directory -Path $stagingDirectory -Force
 
-Write-Host "Publishing OpenTypeless $version ($Platform, multi-process native runtime + FFmpeg, no Resources/)..."
-$project = Join-Path $repository 'src/App/OpenTypeless.csproj'
+Write-Host "Publishing LocalTypeless $version ($Platform, multi-process native runtime + FFmpeg, no Resources/)..."
+$project = Join-Path $repository 'src/App/LocalTypeless.csproj'
 $publishArgs = @(
     'publish', $project,
     '--configuration', 'Release',
@@ -89,16 +89,19 @@ if (-not (Test-Path -LiteralPath $bundleExecutable -PathType Leaf)) {
 
 $inputBundle = Join-Path $workDirectory 'bundle-input'
 $speechBundle = Join-Path $workDirectory 'bundle-speech'
-& dotnet.exe publish (Join-Path $repository 'src/InputHost/OpenTypeless.InputHost.csproj') `
+& dotnet.exe publish (Join-Path $repository 'src/InputHost/LocalTypeless.InputHost.csproj') `
     --configuration Release --runtime "win-$Platform" --disable-build-servers "-p:Platform=$Platform" -o $inputBundle
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish (InputHost) failed with exit code $LASTEXITCODE." }
 
-& dotnet.exe publish (Join-Path $repository 'src/SpeechHost/OpenTypeless.SpeechHost.csproj') `
+& dotnet.exe publish (Join-Path $repository 'src/SpeechHost/LocalTypeless.SpeechHost.csproj') `
     --configuration Release --runtime "win-$Platform" --disable-build-servers "-p:Platform=$Platform" -o $speechBundle
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish (SpeechHost) failed with exit code $LASTEXITCODE." }
 
-$llamaSrc = Join-Path $repository 'src/LlamaHost/main.cpp'
-$llamaOut = Join-Path $speechBundle 'OpenTypeless.LlamaHost.exe'
+$llamaDir = Join-Path $repository 'src/LlamaHost'
+$llamaSrc = Join-Path $llamaDir 'main.cpp'
+$llamaRc = Join-Path $llamaDir 'LlamaHost.rc'
+$llamaRes = Join-Path $workDirectory 'LlamaHost.res'
+$llamaOut = Join-Path $speechBundle 'LocalTypeless.LlamaHost.exe'
 $llamaObj = Join-Path $workDirectory 'LlamaHost.obj'
 $vcvarsCandidates = @(
     'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat',
@@ -108,8 +111,8 @@ $vcvarsCandidates = @(
     'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
 )
 $vcvars = $vcvarsCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-if (-not $vcvars) { throw 'Visual Studio C++ Build Tools (vcvars64.bat) not found for OpenTypeless.LlamaHost.exe.' }
-& cmd.exe /c "call `"$vcvars`" >nul 2>&1 && cl.exe /nologo /std:c++17 /W3 /EHsc /O2 /Fe:`"$llamaOut`" /Fo:`"$llamaObj`" `"$llamaSrc`""
+if (-not $vcvars) { throw 'Visual Studio C++ Build Tools (vcvars64.bat) not found for LocalTypeless.LlamaHost.exe.' }
+& cmd.exe /c "call `"$vcvars`" >nul 2>&1 && rc.exe /nologo /I `"$llamaDir`" /fo `"$llamaRes`" `"$llamaRc`" && cl.exe /nologo /std:c++17 /W3 /EHsc /O2 /Fe:`"$llamaOut`" /Fo:`"$llamaObj`" `"$llamaSrc`" `"$llamaRes`""
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $llamaOut -PathType Leaf)) {
     throw "LlamaHost compilation failed with exit code $LASTEXITCODE."
 }
@@ -124,7 +127,7 @@ function Copy-Notices([string] $Destination) {
             Copy-Item -LiteralPath $src -Destination (Join-Path $Destination "DotNet-$file") -Force
         }
     }
-    $assetsPath = Join-Path $workDirectory 'obj/OpenTypeless/project.assets.json'
+    $assetsPath = Join-Path $workDirectory 'obj/LocalTypeless/project.assets.json'
     if (Test-Path -LiteralPath $assetsPath -PathType Leaf) {
         $assets = Get-Content -Raw -LiteralPath $assetsPath | ConvertFrom-Json
         foreach ($packageName in 'Microsoft.WindowsAppSDK.WinUI', 'Microsoft.WindowsAppSDK.Foundation',
@@ -141,7 +144,7 @@ function Copy-Notices([string] $Destination) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-ffmpeg.sh') -Destination $Destination -Force
 }
 
-$packageName = "OpenTypeless-$version-win-$Platform"
+$packageName = "LocalTypeless-$version-win-$Platform"
 $packageRoot = Join-Path $stagingDirectory $packageName
 $null = New-Item -ItemType Directory -Path $packageRoot -Force
 
@@ -149,7 +152,7 @@ Copy-Item -Path (Join-Path $workDirectory 'bundle\*') -Destination $packageRoot 
 foreach ($extraBundle in @($inputBundle, $speechBundle)) {
     Get-ChildItem -LiteralPath $extraBundle -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object {
         $dest = Join-Path $packageRoot $_.Name
-        if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'OpenTypeless.*') {
+        if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'LocalTypeless.*') {
             Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
         }
     }

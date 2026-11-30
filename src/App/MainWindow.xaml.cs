@@ -5,20 +5,21 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
+using LocalTypeless.Speech;
 using Windows.Graphics;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow : Window
 {
-    private static readonly string DataDirectory = AppContext.GetData("OpenTypeless.DataDirectory") as string ??
+    private static readonly string DataDirectory = AppContext.GetData("LocalTypeless.DataDirectory") as string ??
         Path.Combine(PortableResources.DirectoryPath, "Config");
     private readonly SettingsStore Store = new(DataDirectory);
     private readonly StatisticsStore _statistics = new(DataDirectory);
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(90) };
+    private readonly HttpClient _http;
+    private readonly HttpClient _updateHttp;
     private readonly ProviderClient _provider;
     private readonly SpeechModelStore _models = new();
     private readonly ConfigurableSpeechRecognizer _recognizer;
@@ -67,6 +68,9 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { Settings = new AppSettings(); startupWarning = L10n.Get("Editor.SettingsLoad", ex.Message); }
         try { _totals = _statistics.Load(); }
         catch (Exception ex) { _totals = new(0, 0, TimeSpan.Zero); startupWarning = L10n.Get("Editor.StatisticsLoad", ex.Message); }
+        _models.ProxyProvider = () => Settings.ModelDownloadProxy;
+        _http = ProviderHttp.CreateClient(() => Settings.LlmProxy);
+        _updateHttp = ProviderHttp.CreateClient(() => Settings.ModelDownloadProxy);
         _recognizer = new(_models, () => Settings.Speech);
         _recognizer.TraceLogged += DiagnosticLog.Write;
         _provider = new(_http, RecordProviderUsage);
@@ -124,7 +128,11 @@ public sealed partial class MainWindow : Window
             if (_allowClose) return;
             e.Cancel = true;
             if (Settings.CloseBehavior == WindowCloseBehavior.Exit) RequestQuit();
-            else AppWindow.Hide();
+            else
+            {
+                AppWindow.Hide();
+                ScheduleMemoryTrim(aggressive: true);
+            }
         };
         SetupHome();
         SetupFiles();
@@ -135,6 +143,28 @@ public sealed partial class MainWindow : Window
         if (startupWarning is not null) Inform(startupWarning, InfoBarSeverity.Warning);
         _ = PrepareSpeechAtStartupAsync();
         _ = StartAutomaticUpdateCheckAsync();
+        WarmProviderDns(Settings);
+        ScheduleMemoryTrim(aggressive: true, delayMs: 5000);
+    }
+
+    private static void WarmProviderDns(AppSettings settings)
+    {
+        foreach (var provider in settings.Providers)
+            ProviderHttp.WarmDns(provider.BaseUrl);
+    }
+
+    private void ScheduleMemoryTrim(bool aggressive, int delayMs = 400)
+    {
+        var token = _closing.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (delayMs > 0) await Task.Delay(delayMs, token).ConfigureAwait(false);
+                if (!token.IsCancellationRequested) ProcessMemory.Trim(aggressive);
+            }
+            catch { }
+        });
     }
 
     internal void Reveal()
@@ -250,6 +280,7 @@ public sealed partial class MainWindow : Window
             throw;
         }
         ApplyTheme();
+        WarmProviderDns(next);
         if (historyChanged) ApplyHistoryRetention();
         RefreshHome();
         RefreshSubtitleActions();
@@ -327,6 +358,7 @@ public sealed partial class MainWindow : Window
             _tray.Dispose();
             _recognizer.Dispose();
             _http.Dispose();
+            _updateHttp.Dispose();
             _closing.Dispose();
         }
         finally { _allowClose = true; Close(); }

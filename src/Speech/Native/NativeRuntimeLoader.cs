@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 public static partial class NativeRuntimeLoader
 {

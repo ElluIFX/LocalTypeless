@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 internal sealed class WindowSubclass : IDisposable
 {

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 internal sealed class NativeQwenAsrEngine : IDisposable
 {
@@ -292,7 +292,7 @@ internal sealed class NativeQwenAsrEngine : IDisposable
             RedirectStandardError = true
         };
 
-        // If launched via dotnet.exe OpenTypeless.dll, forward the entry DLL
+        // If launched via dotnet.exe LocalTypeless.dll, forward the entry DLL
         var entryAsm = System.Reflection.Assembly.GetEntryAssembly()?.Location;
         if (Path.GetFileNameWithoutExtension(currentExe).Equals("dotnet", StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrEmpty(entryAsm))

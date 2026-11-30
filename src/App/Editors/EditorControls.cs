@@ -1,12 +1,12 @@
 using Microsoft.UI.Text;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
@@ -98,14 +98,18 @@ public sealed partial class MainWindow
         Child = content
     };
 
-    private enum BadgeTone { Neutral, Accent, Info, Teal, Warm, Success, Warning, Error }
+    private enum BadgeTone { Neutral, Accent, Info, Teal, Indigo, Violet, Rose, Warm, Amber, Success, Warning, Error }
 
     private static (string Border, string Text, string Icon) BadgeStyleKeys(BadgeTone tone) => tone switch
     {
         BadgeTone.Accent => ("BadgeAccentBorder", "BadgeAccentText", "BadgeAccentIcon"),
         BadgeTone.Info => ("BadgeInfoBorder", "BadgeInfoText", "BadgeInfoIcon"),
         BadgeTone.Teal => ("BadgeTealBorder", "BadgeTealText", "BadgeTealIcon"),
+        BadgeTone.Indigo => ("BadgeIndigoBorder", "BadgeIndigoText", "BadgeIndigoIcon"),
+        BadgeTone.Violet => ("BadgeVioletBorder", "BadgeVioletText", "BadgeVioletIcon"),
+        BadgeTone.Rose => ("BadgeRoseBorder", "BadgeRoseText", "BadgeRoseIcon"),
         BadgeTone.Warm => ("BadgeWarmBorder", "BadgeWarmText", "BadgeWarmIcon"),
+        BadgeTone.Amber => ("BadgeAmberBorder", "BadgeAmberText", "BadgeAmberIcon"),
         BadgeTone.Success => ("BadgeSuccessBorder", "BadgeSuccessText", "BadgeSuccessIcon"),
         BadgeTone.Warning => ("BadgeWarningBorder", "BadgeWarningText", "BadgeWarningIcon"),
         BadgeTone.Error => ("BadgeErrorBorder", "BadgeErrorText", "BadgeErrorIcon"),

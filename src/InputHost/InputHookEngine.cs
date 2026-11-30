@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using OpenTypeless.Core;
-using Input = OpenTypeless.Desktop.NativeInput.Input;
-using NativeInput = OpenTypeless.Desktop.NativeInput;
+using LocalTypeless.Core;
+using Input = LocalTypeless.Desktop.NativeInput.Input;
+using NativeInput = LocalTypeless.Desktop.NativeInput;
 
-namespace OpenTypeless.InputHost;
+namespace LocalTypeless.InputHost;
 
 internal sealed class InputHookEngine : IDisposable
 {
@@ -45,7 +45,7 @@ internal sealed class InputHookEngine : IDisposable
         _mouseProc = HandleMouse;
         _pressTimer = new Timer(_ => PostThreadMessage(_threadId, PressExpiredMessage, 0, 0));
         var ready = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "OpenTypeless InputHost Hook" };
+        _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "LocalTypeless InputHost Hook" };
         _thread.Start();
         _threadId = ready.Task.GetAwaiter().GetResult();
     }

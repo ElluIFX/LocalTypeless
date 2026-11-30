@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="src/App/Assets/Square150x150Logo.scale-200.png" width="112" height="112" alt="OpenTypeless">
+  <img src="src/App/Assets/Square150x150Logo.scale-200.png" width="112" height="112" alt="LocalTypeless">
 </p>
 
-<h1 align="center">OpenTypeless</h1>
+<h1 align="center">LocalTypeless</h1>
 
-<p align="center"><b>Offline AI-enhanced speech recognition with customizable roles for Windows</b></p>
+<p align="center"><b>Offline AI-enhanced speech input and subtitling with customizable roles for Windows</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square" alt="Platform">
@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ElluIFX/OpenTypeless/releases">Download</a>
+  <a href="https://github.com/ElluIFX/LocalTypeless/releases">Download</a>
   ·
   <a href="CHANGELOG.md">Changelog</a>
   ·
-  <a href="https://github.com/ElluIFX/OpenTypeless/issues">Issues</a>
+  <a href="https://github.com/ElluIFX/LocalTypeless/issues">Issues</a>
   ·
   <a href="LICENSE">License</a>
 </p>
@@ -30,34 +30,35 @@
 ---
 
 <p align="center">
-  A 100% native Windows x64 multi-process portable application with zero Python runtime dependency. Speech recognition runs completely offline on your machine, combining global dictation, context-aware AI roles, and batch media subtitling in one unified workflow.
+  A 100% native Windows x64 multi-process portable application with zero Python runtime dependency. Speech recognition runs completely offline on your machine, combining global dictation, context-aware AI roles, and batch media subtitling in one lightweight workflow.
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-dictation.png" alt="OpenTypeless Dictation" style="max-width: 92%; border-radius: 8px;">
+  <img src="docs/screenshot-dictation.png" alt="LocalTypeless Dictation" style="max-width: 92%; border-radius: 8px;">
 </p>
 
 ## Capabilities
 
 | Area | Details |
 | --- | --- |
-| **Local Speech Recognition** | Four native inference engines (**Qwen3-ASR**, **Fun-ASR-Nano**, **SenseVoice-Small**, and **Paraformer**) with DirectML / Vulkan GPU acceleration, automatic CPU fallback, model package verification, and forced alignment. |
-| **Global Input & Delivery** | Bind single keys, chords, or mouse side buttons with left/right modifier distinction across Hold, Toggle, and Hybrid modes; focus-preserving bottom status overlay with live audio meter and automatic, keystroke, or clipboard-restoring text delivery. |
-| **Custom Roles & LLM** | Built-in auto-polishing and custom post-processing roles via dedicated shortcuts or spoken prefixes, loading selection, clipboard, and vocabulary context on demand; includes an in-place AI prompt generator and native OpenAI, Anthropic, and Gemini streaming with DPAPI credential encryption. |
+| **Native Offline Speech** | Four native inference engines (**Qwen3-ASR**, **Fun-ASR-Nano**, **SenseVoice-Small**, and **Paraformer**) with DirectML / Vulkan GPU acceleration, automatic CPU fallback, verified model downloads, and isolated forced alignment. |
+| **Global Input & Delivery** | Bind single keys, chords, or mouse side buttons with left/right modifier distinction across Hold, Toggle, and Hybrid modes; focus-preserving bottom status overlay with live audio meter, automatic / keystroke / clipboard-restoring text delivery, and optional post-delivery send key. |
+| **Custom Roles & Low-Latency LLM** | Built-in auto-polishing and custom post-processing roles via dedicated shortcuts or spoken prefixes, reading selection, clipboard, and vocabulary context on demand; includes an in-place AI prompt generator, native OpenAI / Anthropic / Gemini streaming over HTTP/2 keep-alive with DNS caching, and DPAPI credential encryption. |
 | **Vocabulary & Subtitles** | Centralized preferred terms, aliases, and ordered replacement rules shared across dictation, subtitles, and roles; bundled portable FFmpeg powers batch audio/video transcription with streaming timeline preview, optional LLM polishing, and SRT / TXT export. |
-| **Native UI & Updates** | Built on WinUI 3 with Light/Dark themes, Mica/Acrylic backdrops, English/Chinese localization, searchable history and telemetry, and SHA-256 verified auto-updates with rollback protection. |
+| **Native UI & Network Controls** | Built on WinUI 3 with a unified Fluent palette, Light/Dark themes, Mica/Acrylic backdrops, English/Chinese localization, and trimmed idle memory footprint for non-inference processes; separate proxy modes (Direct / System / Custom HTTP) for model downloads and LLM requests, plus SHA-256 verified auto-updates. |
 
 ## Native Multi-Process Architecture
 
-Built on .NET 10 and WinUI 3 with zero Python runtime dependency, the portable distribution ships all native speech libraries (ONNX Runtime, DirectML, llama.cpp, sherpa-onnx) and portable FFmpeg alongside three cooperating processes separated by privilege and responsibility:
+Built on .NET 10, WinUI 3, and a pure C++ native decoder host with zero Python runtime dependency. All native speech libraries (ONNX Runtime, DirectML, llama.cpp, sherpa-onnx) and portable FFmpeg ship beside four cooperating processes separated by privilege and execution context:
 
 | Process | Privilege | Responsibility |
 | --- | --- | --- |
-| `OpenTypeless.exe` | Normal (`asInvoker`) | WinUI 3 main window, system tray, focus-preserving status overlay, WASAPI audio capture, LLM post-processing, and child process supervision |
-| `OpenTypeless.InputHost.exe` | Auto-elevating (`runas`, falls back to normal privilege if UAC is declined) | Dedicated global keyboard and mouse hook host communicating over a user/session-isolated named pipe with 500 ms heartbeat keepalive |
-| `OpenTypeless.SpeechHost.exe` | Normal | Isolated native speech inference and forced-alignment host (including `--aligner-worker`) receiving `float32` PCM frames over named pipes |
+| `LocalTypeless.exe` | Normal (`asInvoker`) | WinUI 3 main window, system tray, focus-preserving status overlay, WASAPI audio capture, LLM post-processing, and child process supervision |
+| `LocalTypeless.InputHost.exe` | Auto-elevating (`runas`, falls back to normal privilege if UAC is declined) | Dedicated global keyboard and mouse hook host communicating over a user/session-isolated named pipe with 500 ms heartbeat keepalive |
+| `LocalTypeless.SpeechHost.exe` | Normal | Isolated native speech recognition and forced-alignment coordinator (including `--aligner-worker`) receiving `float32` PCM frames over named pipes |
+| `LocalTypeless.LlamaHost.exe` | Normal (pure C++) | Standalone GGUF Vulkan / CPU decoder and aligner host isolating Vulkan from DirectML and .NET process contexts |
 
-User-downloaded models (`Resources/Models/`), configuration, SQLite history and statistics, DPAPI credentials (`Resources/Config/`), and logs all live inside the adjacent `Resources/` directory, keeping the installation portable and preserved across auto-updates.
+User-downloaded models (`Resources/Models/`), configuration, SQLite history and statistics, DPAPI credentials (`Resources/Config/`), and diagnostic logs all live inside the adjacent `Resources/` directory, keeping the installation portable and preserved across auto-updates.
 
 ## Screenshots
 
@@ -83,9 +84,9 @@ User-downloaded models (`Resources/Models/`), configuration, SQLite history and 
 ## Download & Requirements
 
 - **System Requirements**: Windows 10 2004 (`10.0.19041.0`) or Windows 11 (x64).
-- **Portable Release**: Download `OpenTypeless-<version>-win-x64.zip` (with `SHA256SUMS.txt`) from [Releases](https://github.com/ElluIFX/OpenTypeless/releases), extract it to any folder, and launch `OpenTypeless.exe`. The adjacent `Resources/` directory is created automatically on first run.
+- **Portable Release**: Download `LocalTypeless-<version>-win-x64.zip` (with `SHA256SUMS.txt`) from [Releases](https://github.com/ElluIFX/LocalTypeless/releases), extract it to any folder, and launch `LocalTypeless.exe`. The adjacent `Resources/` directory is created automatically on first run.
 
 ## Acknowledgments & License
 
 - Local offline speech recognition engines, model packaging, and forced-alignment support are built on [CapsWriter-Offline](https://github.com/HaujetZhao/CapsWriter-Offline).
-- Released under the [GNU General Public License v3.0](LICENSE); third-party runtime and model notices are bundled in `Licenses/`. Bug reports and feature requests are welcome at [Issues](https://github.com/ElluIFX/OpenTypeless/issues).
+- Released under the [GNU General Public License v3.0](LICENSE); third-party runtime and model notices are bundled in `Licenses/`. Bug reports and feature requests are welcome at [Issues](https://github.com/ElluIFX/LocalTypeless/issues).

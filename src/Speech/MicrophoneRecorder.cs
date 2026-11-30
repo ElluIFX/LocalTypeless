@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public sealed record RecordingDevice(string Id, string Name);
 

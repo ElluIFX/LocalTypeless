@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 internal sealed class LayeredOverlaySurface : IDisposable
 {

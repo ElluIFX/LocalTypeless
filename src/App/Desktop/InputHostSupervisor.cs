@@ -4,9 +4,9 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading.Channels;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 internal sealed class InputHostSupervisor : IDisposable
 {

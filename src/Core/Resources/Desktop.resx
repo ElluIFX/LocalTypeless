@@ -48,7 +48,7 @@
   <data name="StatisticsSaveFailed" xml:space="preserve"><value>The result is available to copy. Could not save statistics. {0}</value></data>
   <data name="RecordingCancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="EngineUnavailable" xml:space="preserve"><value>Speech engine unavailable</value></data>
-  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>Extract the full release archive and check that the native speech runtime libraries are present beside OpenTypeless.exe</value></data>
+  <data name="ExtractSpeechRuntime" xml:space="preserve"><value>Extract the full release archive and check that the native speech runtime libraries are present beside LocalTypeless.exe</value></data>
   <data name="DictationFailed" xml:space="preserve"><value>Dictation failed</value></data>
   <data name="DictationFailedDetail" xml:space="preserve"><value>Dictation failed. {0}</value></data>
   <data name="RoleDeleted" xml:space="preserve"><value>The role was deleted. You can copy the original text.</value></data>
@@ -86,11 +86,11 @@
   <data name="AllFiles" xml:space="preserve"><value>All files</value></data>
   <data name="SubRipSubtitles" xml:space="preserve"><value>SubRip subtitles</value></data>
   <data name="TrayIconCreationFailed" xml:space="preserve"><value>The notification area icon could not be created.</value></data>
-  <data name="TrayOpen" xml:space="preserve"><value>Open OpenTypeless</value></data>
+  <data name="TrayOpen" xml:space="preserve"><value>Open LocalTypeless</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>Cancel dictation</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
   <data name="ShortcutOverlaps" xml:space="preserve"><value>This combination overlaps an existing shortcut</value></data>
-  <data name="OverlayTitle" xml:space="preserve"><value>OpenTypeless dictation status</value></data>
+  <data name="OverlayTitle" xml:space="preserve"><value>LocalTypeless dictation status</value></data>
   <data name="MicrophoneDisconnected" xml:space="preserve"><value>The recording device is disconnected</value></data>
   <data name="ClipboardCleanupFailed" xml:space="preserve"><value>Text pasted. The clipboard could not be updated</value></data>
   <data name="ClipboardPasteUnavailable" xml:space="preserve"><value>Clipboard paste failed. The result is available in dictation details.</value></data>

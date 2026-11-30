@@ -395,7 +395,7 @@ int main(int argc, char** argv) {
     FILE* out = _fdopen(protoFd, "wb");
     if (!out) out = stdout;
 
-    const char* vlog = getenv("OPENTYPELESS_LLAMA_LOG");
+    const char* vlog = getenv("LOCALTYPELESS_LLAMA_LOG");
     g_verbose = (vlog && strcmp(vlog, "1") == 0);
 
     std::string runtimeDir;

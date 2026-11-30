@@ -1,6 +1,6 @@
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public enum SpeechTask { Dictation, File }
 

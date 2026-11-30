@@ -2,10 +2,10 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
@@ -68,19 +68,14 @@ public sealed partial class MainWindow
         titleRow.Children.Add(name);
         titleRow.Children.Add(EditorBadge(ProtocolLabel(provider.Protocol), protocolTone));
 
-        var metaRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        if (!string.IsNullOrWhiteSpace(provider.Model))
-            metaRow.Children.Add(EditorMetaItem("\uE950", provider.Model, ellipsis: true, tooltip: provider.Model));
-        if (!string.IsNullOrWhiteSpace(provider.BaseUrl))
-            metaRow.Children.Add(EditorMetaItem("\uE774", provider.BaseUrl, ellipsis: true, tooltip: provider.BaseUrl));
-
         var infoStack = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { titleRow } };
-        if (metaRow.Children.Count > 0) infoStack.Children.Add(metaRow);
+        if (!string.IsNullOrWhiteSpace(provider.BaseUrl))
+            infoStack.Children.Add(EditorMetaItem("\uE774", provider.BaseUrl, ellipsis: true, tooltip: provider.BaseUrl));
 
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            Spacing = 6,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Right,
             Children =
@@ -89,7 +84,7 @@ public sealed partial class MainWindow
                 EditorAction(L10n.Get("Editor.Delete"), () => DeleteProviderAsync(provider), glyph: "\uE74D")
             }
         };
-        var heading = new Grid { ColumnSpacing = 12 };
+        var heading = new Grid { ColumnSpacing = 12, VerticalAlignment = VerticalAlignment.Center };
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -98,43 +93,71 @@ public sealed partial class MainWindow
         heading.Children.Add(buttons);
         Grid.SetColumn(infoStack, 1);
         Grid.SetColumn(buttons, 2);
-        heading.SizeChanged += (_, args) =>
-            metaRow.Orientation = args.NewSize.Width < 580 ? Orientation.Vertical : Orientation.Horizontal;
+
+        var infoCard = EditorCard(heading);
+        infoCard.Padding = new Thickness(14, 12, 14, 12);
 
         var fields = new ProviderUsageFields();
         _providerUsageFields[(provider.Id, provider.Model.Trim())] = fields;
-        var metrics = ProviderFieldRow(
+        var metrics = new Grid { ColumnSpacing = 8 };
+        var metricCards = new[]
+        {
             ProviderUsageField("Editor.ProviderFirstText", "\uE916", fields.FirstText),
             ProviderUsageField("Editor.ProviderOutputSpeed", "\uEC4A", fields.Speed),
-            ProviderUsageField("Editor.ProviderTokenTotal", "\uE9D2", fields.Total));
-        return EditorCard(new StackPanel { Spacing = 16, Children = { heading, metrics } });
+            ProviderUsageField("Editor.ProviderTokenTotal", "\uE9D2", fields.Total)
+        };
+        for (int index = 0; index < metricCards.Length; index++)
+        {
+            metrics.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(metricCards[index], index);
+            metrics.Children.Add(metricCards[index]);
+        }
+
+        var row = new Grid { ColumnSpacing = 8, RowSpacing = 0 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.Children.Add(infoCard);
+        row.Children.Add(metrics);
+        Grid.SetColumn(metrics, 1);
+
+        row.SizeChanged += (_, args) =>
+        {
+            var stacked = args.NewSize.Width < 740;
+            row.RowSpacing = stacked ? 8 : 0;
+            Grid.SetColumnSpan(infoCard, stacked ? 2 : 1);
+            Grid.SetColumn(metrics, stacked ? 0 : 1);
+            Grid.SetColumnSpan(metrics, stacked ? 2 : 1);
+            Grid.SetRow(metrics, stacked ? 1 : 0);
+            foreach (var col in metrics.ColumnDefinitions)
+                col.Width = stacked ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        };
+        return row;
     }
 
     private static Border ProviderUsageField(string label, string glyph, TextBlock value)
     {
-        var header = new Grid { ColumnSpacing = 8 };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var caption = EditorText(L10n.Get(label), secondary: true);
-        caption.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
-        caption.VerticalAlignment = VerticalAlignment.Center;
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         var icon = new FontIcon
         {
             Glyph = glyph,
-            FontSize = 14,
+            FontSize = 13,
             Style = (Style)Application.Current.Resources["SignalIconStyle"],
             VerticalAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        header.Children.Add(caption);
+        var caption = EditorText(L10n.Get(label), secondary: true);
+        caption.Style = (Style)Application.Current.Resources["SettingsDescriptionText"];
+        caption.TextWrapping = TextWrapping.NoWrap;
+        caption.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(icon);
-        Grid.SetColumn(icon, 1);
-        return new Border
-        {
-            Style = (Style)Application.Current.Resources["SubtleTile"],
-            Padding = new Thickness(12, 12, 12, 12),
-            Child = new StackPanel { Spacing = 6, Children = { header, value } }
-        };
+        header.Children.Add(caption);
+        value.TextWrapping = TextWrapping.NoWrap;
+        var card = EditorCard(new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { header, value } });
+        card.Padding = new Thickness(12, 10, 14, 10);
+        card.MinWidth = 112;
+        return card;
     }
 
     private void RecordProviderUsage(ProviderSettings provider, ProviderMeasurements measurements)

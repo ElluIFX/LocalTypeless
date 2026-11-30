@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record DictationStatistics(long Sessions, long Words, TimeSpan AudioDuration);
 

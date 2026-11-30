@@ -5,11 +5,11 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
+using LocalTypeless.Speech;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
@@ -357,6 +357,11 @@ public sealed partial class MainWindow
                     }
                 }
                 var delivered = delivery is TextDeliveryResult.Delivered or TextDeliveryResult.DeliveredClipboardCleanupFailed;
+                if (delivered && session.Settings.PostDeliveryKey is { } postKey)
+                {
+                    await Task.Delay(35, token);
+                    NativeInput.SendKeyChord(postKey);
+                }
                 if (!delivered && delivery != TextDeliveryResult.DeliveryUnconfirmed) token.ThrowIfCancellationRequested();
                 if (!delivered) DiagnosticLog.Write("dictation.delivery", $"{session.Settings.TextDeliveryMode} {delivery}");
                 terminal = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.OverlayInputFailed");

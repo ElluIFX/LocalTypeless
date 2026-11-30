@@ -1,7 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record SubtitlePolishCue(TimeSpan Start, TimeSpan End, string Text);
 public sealed record SubtitleEdit(int FirstId, int LastId, string Text);

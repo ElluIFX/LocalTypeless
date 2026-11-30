@@ -1,10 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed class ProviderException(string message, HttpStatusCode? statusCode = null) : Exception(message)
 {
@@ -125,7 +124,6 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
         var measured = instructions is not null && recordMeasurements is not null;
         var mode = !measured ? RequestMode.Buffered
             : protocol == ProviderProtocol.OpenAI ? RequestMode.StreamedWithUsage : RequestMode.Streamed;
-        var started = Stopwatch.GetTimestamp();
         while (true)
         {
             var streaming = mode != RequestMode.Buffered;
@@ -139,6 +137,7 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
 
             var endpoint = GetEndpoint(provider, streaming: protocol == ProviderProtocol.Gemini && streaming);
             using var request = CreateRequest(endpoint, body, protocol, apiKey, mode);
+            var started = Stopwatch.GetTimestamp();
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -242,7 +241,10 @@ public sealed partial class ProviderClient(HttpClient client, Action<ProviderSet
     {
         if (apiKey?.Contains('\r') == true || apiKey?.Contains('\n') == true)
             throw new ArgumentException(L10n.Get("Core.InvalidApiKey"));
-        var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = JsonContent.Create(body) };
+        var payload = JsonSerializer.SerializeToUtf8Bytes(body);
+        var content = new ByteArrayContent(payload);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+        var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content };
         if (mode != RequestMode.Buffered) request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         if (protocol == ProviderProtocol.Anthropic) request.Headers.Add("anthropic-version", "2023-06-01");

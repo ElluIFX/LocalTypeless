@@ -1,4 +1,4 @@
-param([string] $Directory = $env:OPENTYPELESS_PUBLISH_CRT)
+param([string] $Directory = $env:LOCALTYPELESS_PUBLISH_CRT)
 
 $ErrorActionPreference = 'Stop'
 if (!$Directory) {

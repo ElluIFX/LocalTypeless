@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
-using OpenTypeless.Core;
-using Input = OpenTypeless.Desktop.NativeInput.Input;
+using LocalTypeless.Core;
+using Input = LocalTypeless.Desktop.NativeInput.Input;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 public sealed class NativeHotkeys : IDisposable
 {
@@ -44,7 +44,7 @@ public sealed class NativeHotkeys : IDisposable
         _keyboardProc = HandleKeyboard;
         _mouseProc = HandleMouse;
 
-        var hostExe = Path.Combine(AppContext.BaseDirectory, "OpenTypeless.InputHost.exe");
+        var hostExe = Path.Combine(AppContext.BaseDirectory, "LocalTypeless.InputHost.exe");
         if (File.Exists(hostExe))
         {
             _inputHost = new InputHostSupervisor(hostExe, hwnd, BuildHostSyncCommand, HandleHostEvent);
@@ -53,7 +53,7 @@ public sealed class NativeHotkeys : IDisposable
         {
             _pressTimer = new Timer(_ => PostThreadMessage(_threadId, PressExpired, 0, 0));
             var ready = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "OpenTypeless shortcuts" };
+            _thread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "LocalTypeless shortcuts" };
             _thread.Start();
             _threadId = ready.Task.GetAwaiter().GetResult();
         }

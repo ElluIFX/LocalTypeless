@@ -61,7 +61,7 @@ function Copy-Notices([string] $Destination) {
     foreach ($file in 'LICENSE.txt', 'ThirdPartyNotices.txt') {
         Copy-Item -LiteralPath (Join-Path $dotnetDirectory $file) -Destination (Join-Path $Destination "DotNet-$file")
     }
-    $assets = Get-Content -Raw -LiteralPath (Join-Path $work 'obj/OpenTypeless/project.assets.json') | ConvertFrom-Json
+    $assets = Get-Content -Raw -LiteralPath (Join-Path $work 'obj/LocalTypeless/project.assets.json') | ConvertFrom-Json
     foreach ($packageName in 'Microsoft.WindowsAppSDK.WinUI', 'Microsoft.WindowsAppSDK.Foundation',
         'Microsoft.WindowsAppSDK.InteractiveExperiences', 'Microsoft.WindowsAppSDK.DWrite') {
         $package = $assets.libraries.PSObject.Properties | Where-Object Name -like "$packageName/*" | Select-Object -First 1
@@ -85,7 +85,7 @@ function Copy-ReleaseModels([string] $Source, [string] $Existing, [string] $Dest
             }
         }
         $bundled[$pack] | ConvertTo-Json |
-            Set-Content -LiteralPath (Join-Path $folder.FullName '.opentypeless-sha256.json') -Encoding utf8NoBOM
+            Set-Content -LiteralPath (Join-Path $folder.FullName '.localtypeless-sha256.json') -Encoding utf8NoBOM
     }
     if (Test-Path -LiteralPath $Existing -PathType Container) {
         foreach ($group in Get-ChildItem -LiteralPath $Existing -Directory) {
@@ -99,14 +99,14 @@ function Copy-ReleaseModels([string] $Source, [string] $Existing, [string] $Dest
 }
 
 $session = (Get-Process -Id $PID).SessionId
-$possibleProcesses = @(Get-Process -Name OpenTypeless -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)
+$possibleProcesses = @(Get-Process -Name LocalTypeless -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)
 if ($possibleProcesses | Where-Object { !$_.Path }) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-public static class OpenTypelessBuildProcess
+public static class LocalTypelessBuildProcess
 {
     [DllImport("kernel32.dll")]
     private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
@@ -135,7 +135,7 @@ public static class OpenTypelessBuildProcess
 }
 $appProcesses = @(foreach ($process in $possibleProcesses) {
     $path = $process.Path
-    if (!$path) { $path = [OpenTypelessBuildProcess]::GetImagePath($process.Id) }
+    if (!$path) { $path = [LocalTypelessBuildProcess]::GetImagePath($process.Id) }
     if ($path -and $path.StartsWith($repositoryPrefix, [StringComparison]::OrdinalIgnoreCase)) { $process }
 })
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -152,7 +152,7 @@ if (!$isAdministrator -and $appProcesses.Count -gt 0) {
     $invocation = "& '" + $PSCommandPath.Replace("'", "''") + "'" + ($parameters -join '')
     if ($NoLaunch) { $invocation += ' -NoLaunch' }
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($invocation))
-    Write-Host 'Requesting administrator rights to restart the running OpenTypeless build.'
+    Write-Host 'Requesting administrator rights to restart the running LocalTypeless build.'
     $runner = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Verb RunAs -WindowStyle Hidden -PassThru `
         -WorkingDirectory $repository -ArgumentList '-NoProfile', '-EncodedCommand', $encoded
     $runner.WaitForExit()
@@ -163,7 +163,7 @@ if (!$isAdministrator -and $appProcesses.Count -gt 0) {
 }
 
 $artifacts = Get-WorkspacePath 'artifacts'
-$output = Get-WorkspacePath 'artifacts/OpenTypeless'
+$output = Get-WorkspacePath 'artifacts/LocalTypeless'
 $work = Get-WorkspacePath 'artifacts/.build'
 $stage = Get-WorkspacePath 'artifacts/.build/release'
 $previous = Get-WorkspacePath 'artifacts/.build/previous'
@@ -174,10 +174,10 @@ $buildLock = [IO.FileStream]::new($lockPath, [IO.FileMode]::OpenOrCreate, [IO.Fi
 try {
     foreach ($process in $appProcesses) {
         if ($process.HasExited) { continue }
-        Write-Host "Stopping OpenTypeless (PID $($process.Id))..."
+        Write-Host "Stopping LocalTypeless (PID $($process.Id))..."
         $process.Kill($true)
         if (!$process.WaitForExit(15000)) {
-            throw "OpenTypeless did not exit (PID $($process.Id))."
+            throw "LocalTypeless did not exit (PID $($process.Id))."
         }
     }
 
@@ -187,7 +187,7 @@ try {
     Remove-BuildWorkspace
     try {
         if ((Test-Path -LiteralPath $output) -and (Get-ChildItem -LiteralPath $output -Force | Select-Object -First 1) -and
-            !(Test-Path -LiteralPath (Join-Path $output 'OpenTypeless.exe') -PathType Leaf) -and
+            !(Test-Path -LiteralPath (Join-Path $output 'LocalTypeless.exe') -PathType Leaf) -and
             !(Test-Path -LiteralPath (Join-Path $output 'Resources/Models') -PathType Container)) {
             throw "The release directory contains unrelated files ($output)."
         }
@@ -201,8 +201,7 @@ try {
         if (!$FFmpegPath) {
             $ffmpegCandidates = @(
                 (Join-Path $output 'FFmpeg/ffmpeg.exe'),
-                (Join-Path $installedResources 'FFmpeg/ffmpeg.exe'),
-                (Join-Path $repository 'artifacts/baseline-python-v2026.11.30.1/Resources/FFmpeg/ffmpeg.exe')
+                (Join-Path $installedResources 'FFmpeg/ffmpeg.exe')
             )
             $FFmpegPath = $ffmpegCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
             if (!$FFmpegPath) {
@@ -220,12 +219,12 @@ try {
             throw 'Place ffprobe.exe beside ffmpeg.exe.'
         }
 
-        Write-Host 'Building OpenTypeless multi-process Release x64...'
+        Write-Host 'Building LocalTypeless multi-process Release x64...'
         $appBundle = Join-Path $work 'bundle'
         $inputBundle = Join-Path $work 'bundle-input'
         $speechBundle = Join-Path $work 'bundle-speech'
 
-        $project = Join-Path $repository 'src/App/OpenTypeless.csproj'
+        $project = Join-Path $repository 'src/App/LocalTypeless.csproj'
         $buildArguments = @('publish', $project, '--configuration', 'Release', '--runtime', 'win-x64',
             '--disable-build-servers', '-p:Platform=x64', '-p:PublishProfile=win-x64')
         if ($CppRuntimeDirectory) {
@@ -233,19 +232,22 @@ try {
             $buildArguments += "-p:CppRuntimeDirectory=$crt"
         }
         & dotnet.exe @buildArguments
-        if ($LASTEXITCODE -ne 0) { throw "OpenTypeless compilation failed with exit code $LASTEXITCODE." }
+        if ($LASTEXITCODE -ne 0) { throw "LocalTypeless compilation failed with exit code $LASTEXITCODE." }
 
-        & dotnet.exe publish (Join-Path $repository 'src/InputHost/OpenTypeless.InputHost.csproj') `
+        & dotnet.exe publish (Join-Path $repository 'src/InputHost/LocalTypeless.InputHost.csproj') `
             --configuration Release --runtime win-x64 --disable-build-servers -p:Platform=x64 -o $inputBundle
         if ($LASTEXITCODE -ne 0) { throw "InputHost compilation failed with exit code $LASTEXITCODE." }
 
-        & dotnet.exe publish (Join-Path $repository 'src/SpeechHost/OpenTypeless.SpeechHost.csproj') `
+        & dotnet.exe publish (Join-Path $repository 'src/SpeechHost/LocalTypeless.SpeechHost.csproj') `
             --configuration Release --runtime win-x64 --disable-build-servers -p:Platform=x64 -o $speechBundle
         if ($LASTEXITCODE -ne 0) { throw "SpeechHost compilation failed with exit code $LASTEXITCODE." }
 
-        Write-Host 'Compiling OpenTypeless.LlamaHost.exe (native C++ Vulkan/CPU GGUF host)...'
-        $llamaSrc = Join-Path $repository 'src/LlamaHost/main.cpp'
-        $llamaOut = Join-Path $speechBundle 'OpenTypeless.LlamaHost.exe'
+        Write-Host 'Compiling LocalTypeless.LlamaHost.exe (native C++ Vulkan/CPU GGUF host)...'
+        $llamaDir = Join-Path $repository 'src/LlamaHost'
+        $llamaSrc = Join-Path $llamaDir 'main.cpp'
+        $llamaRc = Join-Path $llamaDir 'LlamaHost.rc'
+        $llamaRes = Join-Path $work 'LlamaHost.res'
+        $llamaOut = Join-Path $speechBundle 'LocalTypeless.LlamaHost.exe'
         $llamaObj = Join-Path $work 'LlamaHost.obj'
         $vcvarsCandidates = @(
             'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat',
@@ -255,8 +257,8 @@ try {
             'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
         )
         $vcvars = $vcvarsCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-        if (-not $vcvars) { throw 'Visual Studio C++ Build Tools (vcvars64.bat) not found for OpenTypeless.LlamaHost.exe.' }
-        & cmd.exe /c "call `"$vcvars`" >nul 2>&1 && cl.exe /nologo /std:c++17 /W3 /EHsc /O2 /Fe:`"$llamaOut`" /Fo:`"$llamaObj`" `"$llamaSrc`""
+        if (-not $vcvars) { throw 'Visual Studio C++ Build Tools (vcvars64.bat) not found for LocalTypeless.LlamaHost.exe.' }
+        & cmd.exe /c "call `"$vcvars`" >nul 2>&1 && rc.exe /nologo /I `"$llamaDir`" /fo `"$llamaRes`" `"$llamaRc`" && cl.exe /nologo /std:c++17 /W3 /EHsc /O2 /Fe:`"$llamaOut`" /Fo:`"$llamaObj`" `"$llamaSrc`" `"$llamaRes`""
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $llamaOut -PathType Leaf)) {
             throw "LlamaHost compilation failed with exit code $LASTEXITCODE."
         }
@@ -267,7 +269,7 @@ try {
         foreach ($extraBundle in @($inputBundle, $speechBundle)) {
             Get-ChildItem -LiteralPath $extraBundle -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object {
                 $dest = Join-Path $stage $_.Name
-                if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'OpenTypeless.*') {
+                if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'LocalTypeless.*') {
                     Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
                 }
             }
@@ -330,14 +332,14 @@ try {
         }
     }
 
-    $executable = Join-Path $output 'OpenTypeless.exe'
+    $executable = Join-Path $output 'LocalTypeless.exe'
     if ($NoLaunch) {
         Write-Host "Published $executable"
         return
     }
     Write-Host "Launching $executable (normal privilege; InputHost handles elevation)"
     $running = Start-Process -FilePath $executable -WorkingDirectory $output -PassThru
-    Write-Host "OpenTypeless started (PID $($running.Id))."
+    Write-Host "LocalTypeless started (PID $($running.Id))."
 } finally {
     $buildLock.Dispose()
 }

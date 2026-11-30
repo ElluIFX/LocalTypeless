@@ -426,12 +426,25 @@
   <data name="DeliveryClipboardHelp" xml:space="preserve"><value>Send the transcript using the paste shortcut</value></data>
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>Clipboard after pasting</value></data>
   <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>Choose what the clipboard holds after pasting dictation</value></data>
+  <data name="PostDeliveryKey" xml:space="preserve"><value>Send key after transcription</value></data>
+  <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>Optional key pressed automatically after dictation text is inserted, such as Enter to send chat messages</value></data>
+  <data name="PostDeliveryKeyUnset" xml:space="preserve"><value>Leave empty to disable</value></data>
+  <data name="NetworkProxy" xml:space="preserve"><value>Network proxy</value></data>
+  <data name="ModelDownloadProxy" xml:space="preserve"><value>Model downloads</value></data>
+  <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>Proxy used for downloading speech models and app updates</value></data>
+  <data name="LlmProxy" xml:space="preserve"><value>LLM requests</value></data>
+  <data name="LlmProxyHelp" xml:space="preserve"><value>Proxy used for remote LLM API calls; direct mode skips proxy lookup for lowest latency</value></data>
+  <data name="ProxyDirect" xml:space="preserve"><value>No proxy (direct)</value></data>
+  <data name="ProxySystem" xml:space="preserve"><value>System proxy</value></data>
+  <data name="ProxyCustom" xml:space="preserve"><value>Custom HTTP proxy</value></data>
+  <data name="CustomProxyPlaceholder" xml:space="preserve"><value>http://127.0.0.1:7890</value></data>
+  <data name="CustomProxyInvalid" xml:space="preserve"><value>Enter a valid HTTP proxy address, such as http://127.0.0.1:7890</value></data>
   <data name="ClipboardRestore" xml:space="preserve"><value>Restore previous contents</value></data>
   <data name="ClipboardClear" xml:space="preserve"><value>Clear clipboard</value></data>
   <data name="ClipboardKeep" xml:space="preserve"><value>Keep transcript</value></data>
   <data name="StartupAndClose" xml:space="preserve"><value>Startup and closing</value></data>
   <data name="LoginStartup" xml:space="preserve"><value>Start at sign-in</value></data>
-  <data name="LoginStartupHelp" xml:space="preserve"><value>Start OpenTypeless in the tray when you sign in</value></data>
+  <data name="LoginStartupHelp" xml:space="preserve"><value>Start LocalTypeless in the tray when you sign in</value></data>
   <data name="LoginStartupReading" xml:space="preserve"><value>Reading startup status...</value></data>
   <data name="LoginStartupUpdating" xml:space="preserve"><value>Updating startup settings...</value></data>
   <data name="LoginStartupUnavailable" xml:space="preserve"><value>Startup status unavailable</value></data>
@@ -448,7 +461,6 @@
   <data name="ExportText" xml:space="preserve"><value>Export cue-by-cue text (.txt)</value></data>
   <data name="ExportCompletedFiles" xml:space="preserve"><value>Batch export to folder…</value></data>
   <data name="TranscribeSelectedAgain" xml:space="preserve"><value>Transcribe selected file again</value></data>
-  <data name="SubtitleDropHint" xml:space="preserve"><value>Tip: Drag and drop also works from elevated apps running as administrator</value></data>
   <data name="SubtitleDropReady" xml:space="preserve"><value>Release to add files</value></data>
   <data name="PolishFileSubtitles" xml:space="preserve"><value>LLM polish</value></data>
   <data name="SubtitlePolishSetup" xml:space="preserve"><value>Select an LLM service for “Automatic polishing” in Post-processing roles first</value></data>
@@ -530,9 +542,9 @@
   <data name="SaveAllSubtitles" xml:space="preserve"><value>Save all beside source</value></data>
   <data name="Updates" xml:space="preserve"><value>Updates</value></data>
   <data name="AutoCheckUpdates" xml:space="preserve"><value>Check for updates automatically</value></data>
-  <data name="AutoCheckUpdatesHelp" xml:space="preserve"><value>Periodically check GitHub Releases for newer OpenTypeless builds in the background</value></data>
+  <data name="AutoCheckUpdatesHelp" xml:space="preserve"><value>Periodically check GitHub Releases for newer LocalTypeless builds in the background</value></data>
   <data name="UpdateCheckFrequency" xml:space="preserve"><value>Check frequency</value></data>
-  <data name="UpdateCheckFrequencyHelp" xml:space="preserve"><value>Choose how often OpenTypeless checks for updates automatically</value></data>
+  <data name="UpdateCheckFrequencyHelp" xml:space="preserve"><value>Choose how often LocalTypeless checks for updates automatically</value></data>
   <data name="UpdateFrequencyHourly" xml:space="preserve"><value>Every hour</value></data>
   <data name="UpdateFrequencyDaily" xml:space="preserve"><value>Daily</value></data>
   <data name="UpdateFrequencyWeekly" xml:space="preserve"><value>Weekly</value></data>
@@ -541,16 +553,16 @@
   <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>Check GitHub Releases and update the application binary while keeping local Resources intact</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="UpdateAvailableTitle" xml:space="preserve"><value>Update available</value></data>
-  <data name="UpdateAvailableMessage" xml:space="preserve"><value>OpenTypeless {0} is available. Download and install the updated binary? Local models, settings, and history in Resources will be preserved.</value></data>
-  <data name="UpdateAvailableNoAssetMessage" xml:space="preserve"><value>OpenTypeless {0} is available on GitHub Releases. Open the release page to download it manually.</value></data>
-  <data name="UpdateAvailableBanner" xml:space="preserve"><value>OpenTypeless {0} is available</value></data>
+  <data name="UpdateAvailableMessage" xml:space="preserve"><value>LocalTypeless {0} is available. Download and install the updated binary? Local models, settings, and history in Resources will be preserved.</value></data>
+  <data name="UpdateAvailableNoAssetMessage" xml:space="preserve"><value>LocalTypeless {0} is available on GitHub Releases. Open the release page to download it manually.</value></data>
+  <data name="UpdateAvailableBanner" xml:space="preserve"><value>LocalTypeless {0} is available</value></data>
   <data name="ViewUpdate" xml:space="preserve"><value>View update</value></data>
   <data name="UpdateDownloadAndInstall" xml:space="preserve"><value>Download and install</value></data>
   <data name="UpdateSkipVersion" xml:space="preserve"><value>Skip this version</value></data>
   <data name="UpdateOpenRelease" xml:space="preserve"><value>Open release page</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>Later</value></data>
   <data name="UpdateUpToDateTitle" xml:space="preserve"><value>You are up to date</value></data>
-  <data name="UpdateUpToDateMessage" xml:space="preserve"><value>OpenTypeless {0} is already the latest version.</value></data>
+  <data name="UpdateUpToDateMessage" xml:space="preserve"><value>LocalTypeless {0} is already the latest version.</value></data>
   <data name="UpdateNoReleaseTitle" xml:space="preserve"><value>No releases found</value></data>
   <data name="UpdateNoReleaseMessage" xml:space="preserve"><value>No published release was found on GitHub yet.</value></data>
   <data name="UpdateRateLimitedTitle" xml:space="preserve"><value>Update check rate limited</value></data>

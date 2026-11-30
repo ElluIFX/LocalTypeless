@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 using System.Text.Json;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 internal static class ClipboardPaste
 {
@@ -245,7 +245,7 @@ internal static class ClipboardPaste
             catch (COMException) { completion.SetResult(null); }
             catch (Exception exception) { completion.SetException(exception); }
             finally { Volatile.Write(ref _snapshotRunning, 0); }
-        }) { IsBackground = true, Name = "OpenTypeless clipboard snapshot" };
+        }) { IsBackground = true, Name = "LocalTypeless clipboard snapshot" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         try { return await completion.Task.WaitAsync(TimeSpan.FromMilliseconds(900), cancellationToken); }

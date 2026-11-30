@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 public static class LoginStartup
 {
@@ -68,7 +68,7 @@ public static class LoginStartup
             using var identity = WindowsIdentity.GetCurrent();
             _user = identity.User ?? throw new InvalidOperationException("Could not determine the current Windows user.");
             string pathHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_executable.ToUpperInvariant())));
-            _name = $"OpenTypeless Login {_user.Value} {pathHash[..16]}";
+            _name = $"LocalTypeless Login {_user.Value} {pathHash[..16]}";
 
             Type schedulerType = Type.GetTypeFromProgID("Schedule.Service", throwOnError: true)!;
             _service = Track(Activator.CreateInstance(schedulerType)!);

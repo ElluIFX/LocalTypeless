@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text;
-using OpenTypeless.Core;
-using Input = OpenTypeless.Desktop.NativeInput.Input;
+using LocalTypeless.Core;
+using Input = LocalTypeless.Desktop.NativeInput.Input;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 public enum TextDeliveryResult
 {

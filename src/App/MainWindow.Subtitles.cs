@@ -3,13 +3,13 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
+using LocalTypeless.Speech;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {

@@ -1,6 +1,6 @@
-<Window x:Class="OpenTypeless.MainWindow"
+<Window x:Class="LocalTypeless.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:local="using:OpenTypeless" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="OpenTypeless">
+ xmlns:local="using:LocalTypeless" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="LocalTypeless">
  <Grid x:Name="Layout">
   <Grid.Resources>
    <Style x:Key="SolidWindowStyle" TargetType="Grid">
@@ -8,7 +8,7 @@
    </Style>
   </Grid.Resources>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <TitleBar x:Name="TitleArea" Title="OpenTypeless">
+  <TitleBar x:Name="TitleArea" Title="LocalTypeless">
    <TitleBar.IconSource><FontIconSource Glyph="&#xE720;"/></TitleBar.IconSource>
   </TitleBar>
   <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" OpenPaneLength="232" CompactModeThresholdWidth="520"

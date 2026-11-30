@@ -1,21 +1,21 @@
 using Microsoft.UI.Xaml;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public partial class App : Application
 {
     internal static readonly string LegacyConfigDirectory =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenTypeless");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LocalTypeless");
     private MainWindow? _window;
     private EventWaitHandle? _activate;
     private RegisteredWaitHandle? _activationWait;
 
     public App()
     {
-        var directory = AppContext.GetData("OpenTypeless.DataDirectory") as string ??
+        var directory = AppContext.GetData("LocalTypeless.DataDirectory") as string ??
             Path.Combine(PortableResources.DirectoryPath, "Config");
         string? preference = null;
         try
@@ -51,7 +51,7 @@ public partial class App : Application
     {
         var startInTray = Environment.GetCommandLineArgs().Skip(1)
             .Contains("--startup", StringComparer.OrdinalIgnoreCase);
-        _activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OpenTypeless.Activate", out var first);
+        _activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\LocalTypeless.Activate", out var first);
         if (!first)
         {
             if (!startInTray) _activate.Set();

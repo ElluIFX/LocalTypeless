@@ -3,7 +3,7 @@ using Microsoft.UI.Dispatching;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 [ComVisible(true)]
 [ClassInterface(ClassInterfaceType.None)]

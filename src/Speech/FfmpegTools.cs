@@ -1,7 +1,7 @@
 using System.Diagnostics;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public sealed record FfmpegTools(string FfmpegPath, string FfprobePath)
 {

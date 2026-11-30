@@ -1,4 +1,4 @@
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public static class SpeechWindow
 {

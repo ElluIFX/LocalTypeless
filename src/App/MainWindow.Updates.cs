@@ -2,10 +2,10 @@ using System.Diagnostics;
 using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
@@ -85,7 +85,7 @@ public sealed partial class MainWindow
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (!AppUpdater.IsAutomaticCheckDue(Settings, now)) return;
 
-            var result = await AppUpdater.CheckForUpdatesAsync(_http, CurrentAppVersion(), _closing.Token);
+            var result = await AppUpdater.CheckForUpdatesAsync(_updateHttp, CurrentAppVersion(), _closing.Token);
             if (_quitting) return;
 
             var afterCheck = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
         UpdateCheckResult result;
         try
         {
-            result = await AppUpdater.CheckForUpdatesAsync(_http, CurrentAppVersion(), _closing.Token);
+            result = await AppUpdater.CheckForUpdatesAsync(_updateHttp, CurrentAppVersion(), _closing.Token);
         }
         catch (OperationCanceledException)
         {
@@ -243,7 +243,7 @@ public sealed partial class MainWindow
                 });
             });
 
-            download = await AppUpdater.DownloadUpdateAsync(_http, asset, progress, _updateDownloadCancel.Token);
+            download = await AppUpdater.DownloadUpdateAsync(_updateHttp, asset, progress, _updateDownloadCancel.Token);
         }
         finally
         {

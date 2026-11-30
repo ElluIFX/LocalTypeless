@@ -2,10 +2,10 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 using Windows.Foundation;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class DictationView : UserControl
 {
@@ -37,7 +37,6 @@ public sealed partial class DictationView : UserControl
         _compact = args.NewSize.Width < CompactWidth;
         var narrowBadges = args.NewSize.Width < 560;
         HeroBadges.Orientation = narrowBadges ? Orientation.Vertical : Orientation.Horizontal;
-        DetailsBadges.Orientation = _compact ? Orientation.Vertical : Orientation.Horizontal;
         PlaceColumns(CountMetrics, TimeMetrics);
         PlaceColumns(HistoryDateNavigation, HistoryQuickFilters);
         UpdateSourceLayout();
@@ -109,15 +108,36 @@ public sealed partial class DictationView : UserControl
     {
         EmptyDetails.Visibility = Visibility.Collapsed;
         Details.Visibility = Visibility.Visible;
-        var time = details.RecordedAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
-        var parts = new List<string>(5) { time, L10n.Get("Desktop.DetailAudioDuration", FormatDuration(details.AudioDuration)) };
+        DetailsTimeText.Text = details.RecordedAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
+        DetailsAudioText.Text = L10n.Get("Desktop.DetailAudioDuration", FormatDuration(details.AudioDuration));
         if (details.InferenceMs is { } inferenceMs)
-            parts.Add(L10n.Get("Desktop.DetailInferenceMs", inferenceMs));
-        if (details.ActualBackend is { Length: > 0 } actualBackend)
-            parts.Add(actualBackend);
+        {
+            DetailsInferenceText.Text = L10n.Get("Desktop.DetailInferenceMs", inferenceMs);
+            DetailsInferenceBadge.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DetailsInferenceBadge.Visibility = Visibility.Collapsed;
+        }
+        var backendLabel = ExtractBackendOnly(details.ActualBackend);
+        if (backendLabel.Length > 0)
+        {
+            DetailsBackendText.Text = backendLabel;
+            DetailsBackendBadge.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DetailsBackendBadge.Visibility = Visibility.Collapsed;
+        }
         if (details.PolishMs is { } polishMs)
-            parts.Add(L10n.Get("Desktop.DetailPolishMs", polishMs));
-        DetailsMetadata.Text = string.Join(" · ", parts);
+        {
+            DetailsPolishText.Text = L10n.Get("Desktop.DetailPolishMs", polishMs);
+            DetailsPolishBadge.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DetailsPolishBadge.Visibility = Visibility.Collapsed;
+        }
         if (details.FallbackOccurred && !string.IsNullOrWhiteSpace(details.RequestedBackend) && !string.IsNullOrWhiteSpace(details.ActualBackend))
         {
             DetailsFallbackText.Text = string.IsNullOrWhiteSpace(details.FallbackReason)
@@ -146,6 +166,17 @@ public sealed partial class DictationView : UserControl
         OutputText.Text = details.Text;
         OutputPanel.Visibility = details.Polished || details.Text != details.Transcript ? Visibility.Visible : Visibility.Collapsed;
         UpdateSourceLayout();
+    }
+
+    private static string ExtractBackendOnly(string? actualBackend)
+    {
+        if (string.IsNullOrWhiteSpace(actualBackend)) return "";
+        var trimmed = actualBackend.Trim();
+        var open = trimmed.LastIndexOf('(');
+        var close = trimmed.LastIndexOf(')');
+        if (open >= 0 && close > open + 1)
+            return trimmed[(open + 1)..close].Trim();
+        return trimmed;
     }
 
     private void ApplyOutcomeStyle(DictationOutcomeTone tone, string badgeText, string? noticeText)

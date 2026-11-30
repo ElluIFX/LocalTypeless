@@ -86,11 +86,11 @@
   <data name="AllFiles" xml:space="preserve"><value>所有文件</value></data>
   <data name="SubRipSubtitles" xml:space="preserve"><value>SubRip 字幕</value></data>
   <data name="TrayIconCreationFailed" xml:space="preserve"><value>无法创建通知区域图标</value></data>
-  <data name="TrayOpen" xml:space="preserve"><value>打开 OpenTypeless</value></data>
+  <data name="TrayOpen" xml:space="preserve"><value>打开 LocalTypeless</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>取消听写</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>退出</value></data>
   <data name="ShortcutOverlaps" xml:space="preserve"><value>此组合与已设置的快捷键重叠</value></data>
-  <data name="OverlayTitle" xml:space="preserve"><value>OpenTypeless 听写状态</value></data>
+  <data name="OverlayTitle" xml:space="preserve"><value>LocalTypeless 听写状态</value></data>
   <data name="MicrophoneDisconnected" xml:space="preserve"><value>录音设备已断开</value></data>
   <data name="ClipboardCleanupFailed" xml:space="preserve"><value>文字已粘贴，剪贴板处理失败</value></data>
   <data name="ClipboardPasteUnavailable" xml:space="preserve"><value>剪贴板粘贴失败，结果已保留在听写详情</value></data>

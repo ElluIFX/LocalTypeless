@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Desktop;
+namespace LocalTypeless.Desktop;
 
 public enum TrayCommand : uint { Open = 1, CopyLatest, Cancel, ToggleShortcuts, Speech, Settings, Quit }
 
@@ -37,7 +37,7 @@ public sealed class NativeTray : IDisposable
             Size = (uint)Marshal.SizeOf<TrayData>(), Window = hwnd, Id = 1,
             Flags = 0x87, Callback = TrayMessage,
             Icon = _customIcon != 0 ? _customIcon : LoadIcon(0, 32512),
-            Tooltip = "OpenTypeless", Info = "", Title = ""
+            Tooltip = "LocalTypeless", Info = "", Title = ""
         };
         _subclass = new WindowSubclass(hwnd, OnMessage);
         _retry = dispatcher.CreateTimer();

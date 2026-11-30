@@ -1,8 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed class SettingsView : UserControl
 {
@@ -12,6 +12,7 @@ public sealed class SettingsView : UserControl
     internal ComboBox RecordingDeviceChoice { get; } = Choice(nameof(RecordingDeviceChoice));
     internal ComboBox TextDeliveryChoice { get; } = Choice(nameof(TextDeliveryChoice));
     internal ComboBox ClipboardAfterPasteChoice { get; } = Choice(nameof(ClipboardAfterPasteChoice));
+    internal ShortcutField PostDeliveryKeyChoice { get; } = new(null, showMode: false, allowMouse: false, unsetTextKey: "Settings.PostDeliveryKeyUnset");
     internal ComboBox CloseBehaviorChoice { get; } = Choice(nameof(CloseBehaviorChoice));
     internal ComboBox HistoryRetentionChoice { get; } = Choice(nameof(HistoryRetentionChoice));
     internal ToggleSwitch MuteMediaDuringDictationChoice { get; } = new() { Name = nameof(MuteMediaDuringDictationChoice) };
@@ -22,6 +23,12 @@ public sealed class SettingsView : UserControl
     internal ToggleSwitch LoginStartupChoice { get; } = new() { Name = nameof(LoginStartupChoice), IsEnabled = false };
     internal ToggleSwitch AutoCheckUpdatesChoice { get; } = new() { Name = nameof(AutoCheckUpdatesChoice) };
     internal ComboBox UpdateCheckFrequencyChoice { get; } = Choice(nameof(UpdateCheckFrequencyChoice));
+    internal ComboBox ModelDownloadProxyModeChoice { get; } = Choice(nameof(ModelDownloadProxyModeChoice));
+    internal TextBox ModelDownloadProxyAddressBox { get; } = ProxyAddressBox(nameof(ModelDownloadProxyAddressBox));
+    internal TextBlock ModelDownloadProxyError { get; } = ProxyErrorText();
+    internal ComboBox LlmProxyModeChoice { get; } = Choice(nameof(LlmProxyModeChoice));
+    internal TextBox LlmProxyAddressBox { get; } = ProxyAddressBox(nameof(LlmProxyAddressBox));
+    internal TextBlock LlmProxyError { get; } = ProxyErrorText();
     internal NumberBox HoldThresholdChoice { get; } = new()
     {
         Name = nameof(HoldThresholdChoice),
@@ -82,6 +89,11 @@ public sealed class SettingsView : UserControl
             DescriptionKey = "Settings.ClipboardAfterPasteHelp",
             Icon = new SymbolIcon { Symbol = Symbol.Paste }
         });
+        input.RegisterRow(new("Settings.PostDeliveryKey", PostDeliveryKeyChoice)
+        {
+            DescriptionKey = "Settings.PostDeliveryKeyHelp",
+            Icon = new FontIcon { Glyph = "\uE724", FontSize = 20 }
+        });
 
         var shortcuts = registry.RegisterGroup("Settings.Shortcuts");
         shortcuts.RegisterRow(new("Settings.HoldThreshold", HoldThresholdChoice)
@@ -109,6 +121,20 @@ public sealed class SettingsView : UserControl
             Icon = new SymbolIcon { Symbol = Symbol.Cancel }
         });
 
+        var network = registry.RegisterGroup("Settings.NetworkProxy");
+        network.RegisterRow(new("Settings.ModelDownloadProxy",
+            ProxyControlStack(ModelDownloadProxyModeChoice, ModelDownloadProxyAddressBox, ModelDownloadProxyError))
+        {
+            DescriptionKey = "Settings.ModelDownloadProxyHelp",
+            Icon = new FontIcon { Glyph = "\uE896", FontSize = 20 }
+        });
+        network.RegisterRow(new("Settings.LlmProxy",
+            ProxyControlStack(LlmProxyModeChoice, LlmProxyAddressBox, LlmProxyError))
+        {
+            DescriptionKey = "Settings.LlmProxyHelp",
+            Icon = new FontIcon { Glyph = "\uE774", FontSize = 20 }
+        });
+
         var updates = registry.RegisterGroup("Settings.Updates");
         updates.RegisterRow(new("Settings.AutoCheckUpdates", AutoCheckUpdatesChoice)
         {
@@ -133,4 +159,37 @@ public sealed class SettingsView : UserControl
 
     private static ComboBoxItem Option(string key, string? tag = null) =>
         new() { Content = L10n.Get("Settings." + key), Tag = tag };
+
+    private static StackPanel ProxyControlStack(ComboBox modeChoice, TextBox addressBox, TextBlock errorText)
+    {
+        modeChoice.MinWidth = 0;
+        modeChoice.MinHeight = 32;
+        modeChoice.Width = SettingsGroup.ChoiceWidth;
+        addressBox.Width = SettingsGroup.ChoiceWidth;
+        errorText.MaxWidth = SettingsGroup.ChoiceWidth;
+        return new StackPanel
+        {
+            Spacing = 8,
+            Width = SettingsGroup.ChoiceWidth,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { modeChoice, addressBox, errorText }
+        };
+    }
+
+    private static TextBox ProxyAddressBox(string name) => new()
+    {
+        Name = name,
+        PlaceholderText = L10n.Get("Settings.CustomProxyPlaceholder"),
+        MinHeight = 32,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        Visibility = Visibility.Collapsed
+    };
+
+    private static TextBlock ProxyErrorText() => new()
+    {
+        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed
+    };
 }

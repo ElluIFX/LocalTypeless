@@ -4,7 +4,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 [Flags]
 public enum RoleContext { None = 0, Selection = 1, Clipboard = 2, Hotword = 4 }

@@ -3,9 +3,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Shapes;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 internal sealed class SettingsPageRegistry
 {
@@ -221,9 +221,18 @@ internal sealed class SettingsGroup
                 choice.Width = ChoiceWidth;
                 break;
             case NumberBox number:
-                number.MinWidth = 156;
+                number.MinWidth = 0;
                 number.MinHeight = 32;
-                number.Width = 168;
+                number.Width = ChoiceWidth;
+                break;
+            case ShortcutField shortcut:
+                shortcut.MinWidth = 0;
+                shortcut.Width = ChoiceWidth;
+                break;
+            case TextBox textBox:
+                textBox.MinWidth = 0;
+                textBox.MinHeight = 32;
+                textBox.Width = ChoiceWidth;
                 break;
         }
     }

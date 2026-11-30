@@ -1,4 +1,4 @@
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public enum AlignmentEncoderBackend { MatchRecognition, Cpu, DirectMl }
 public enum AlignmentDecoderBackend { MatchRecognition, Cpu, Vulkan }

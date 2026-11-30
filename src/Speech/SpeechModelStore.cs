@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public sealed record SpeechModelDefinition(string Id, string DisplayName, string DirectoryName, string Engine)
 {
@@ -20,8 +20,9 @@ internal sealed record ModelPack(string DirectoryName, string[] RequiredFiles, M
 public sealed class SpeechModelStore
 {
     public const string DownloadUrl = "https://github.com/HaujetZhao/CapsWriter-Offline/releases/tag/models";
+    public Func<ProxySettings>? ProxyProvider { get; set; }
     private const string ArchiveBaseUrl = "https://github.com/HaujetZhao/CapsWriter-Offline/releases/download/models/";
-    private const string IntegrityManifest = ".opentypeless-sha256.json";
+    private const string IntegrityManifest = ".localtypeless-sha256.json";
 
     private static readonly string[] QwenFiles =
         ["qwen3_asr_encoder_frontend*.onnx", "qwen3_asr_encoder_backend*.onnx", "qwen3_asr_llm*.gguf"];
@@ -230,12 +231,12 @@ public sealed class SpeechModelStore
     {
         var archive = pack.Archive ?? throw new InvalidOperationException(L10n.Get("Core.LocalImportRequired"));
         Directory.CreateDirectory(RootPath);
-        var staging = Directory.CreateTempSubdirectory("OpenTypeless-model-");
+        var staging = Directory.CreateTempSubdirectory("LocalTypeless-model-");
         try
         {
             var archivePath = Path.Combine(staging.FullName, archive.Name);
             await ModelArchiveDownloader.DownloadAsync(ArchiveBaseUrl + archive.Name, archivePath, archive.Size,
-                progress, cancellationToken).ConfigureAwait(false);
+                progress, ProxyProvider?.Invoke(), cancellationToken).ConfigureAwait(false);
             if (await HashAsync(archivePath, cancellationToken).ConfigureAwait(false) != archive.Sha256)
                 throw new InvalidDataException(L10n.Get("Core.ModelChecksumFailed", archive.Name));
 

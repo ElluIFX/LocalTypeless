@@ -1,4 +1,4 @@
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 /// <summary>
 /// Exact 400-point real-to-complex power spectrum using 16 x 25 Cooley-Tukey factorization.

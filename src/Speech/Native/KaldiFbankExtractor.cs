@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 /// <summary>
 /// 80-dim HTK Mel + LFR (m=7, n=6 -> 560-dim) feature extractor shared by SenseVoice and Fun-ASR-Nano.

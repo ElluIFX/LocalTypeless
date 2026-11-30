@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record DictationHistoryEntry(DateTimeOffset RecordedAt, string Text);
 

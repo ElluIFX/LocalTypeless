@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public static class BuiltInRoles
 {

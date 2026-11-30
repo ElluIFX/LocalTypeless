@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public enum VocabularyEntryKind { Term, LiteralRule, RegexRule }
 

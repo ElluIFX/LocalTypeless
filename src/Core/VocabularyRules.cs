@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public static partial class Vocabulary
 {

@@ -54,8 +54,6 @@
   <data name="Prompt" xml:space="preserve"><value>提示词</value></data>
   <data name="Trigger" xml:space="preserve"><value>触发方式</value></data>
   <data name="UseShortcut" xml:space="preserve"><value>使用快捷键</value></data>
-  <data name="UseSpokenPrefix" xml:space="preserve"><value>使用语音触发词</value></data>
-  <data name="EnterSpokenPrefix" xml:space="preserve"><value>请填写句首触发词</value></data>
   <data name="SpokenPrefix" xml:space="preserve"><value>句首触发词</value></data>
   <data name="TestApi" xml:space="preserve"><value>测试 API</value></data>
   <data name="RoleNameAndPrompt" xml:space="preserve"><value>请填写角色名称和提示词</value></data>
@@ -125,7 +123,7 @@
   <data name="RoleSectionBuiltIn" xml:space="preserve"><value>自动后处理</value></data>
   <data name="RoleSectionCustom" xml:space="preserve"><value>自定义角色</value></data>
   <data name="NoCustomRoles" xml:space="preserve"><value>暂无自定义角色。点击右上角「添加角色」可创建翻译、摘要、改写等专用指令</value></data>
-  <data name="SpokenPrefixPlaceholder" xml:space="preserve"><value>例如：翻译、总结、改写</value></data>
+  <data name="SpokenPrefixPlaceholder" xml:space="preserve"><value>例如：翻译、总结，留空关闭句首触发词</value></data>
   <data name="GeminiCompatible" xml:space="preserve"><value>Google Gemini 兼容</value></data>
   <data name="BaseAddressHintOpenAI" xml:space="preserve"><value>填写包含版本前缀的基础地址，请求时自动拼接 /chat/completions 并使用 Bearer 鉴权</value></data>
   <data name="BaseAddressHintAnthropic" xml:space="preserve"><value>填写包含版本前缀的基础地址，请求时自动拼接 /messages 并附带 x-api-key 与 anthropic-version 请求头</value></data>
@@ -137,7 +135,7 @@
   <data name="ProviderParamsHintAnthropic" xml:space="preserve"><value>温度范围 0–1，最大输出留空时默认 2048；建议仅设置温度或 Top P 其中一项</value></data>
   <data name="VocabularyTermsEmpty" xml:space="preserve"><value>暂未添加任何首选词</value></data>
   <data name="VocabularyRulesEmpty" xml:space="preserve"><value>暂未添加任何替换规则</value></data>
-  <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>首选词（如 OpenTypeless）</value></data>
+  <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>首选词（如 LocalTypeless）</value></data>
   <data name="VocabularyAliasesPlaceholder" xml:space="preserve"><value>误识别别名，逗号分隔（可选）</value></data>
   <data name="VocabularyPatternPlaceholder" xml:space="preserve"><value>查找内容或正则</value></data>
   <data name="VocabularyReplacementPlaceholder" xml:space="preserve"><value>替换为（留空即删除）</value></data>

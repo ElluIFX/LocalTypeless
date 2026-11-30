@@ -1,120 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Application
-    x:Class="OpenTypeless.App"
+    x:Class="LocalTypeless.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:OpenTypeless">
+    xmlns:local="using:LocalTypeless">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary Source="ms-appx:///Palette.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <LinearGradientBrush x:Key="DictationSurface" EndPoint="1,1" StartPoint="0,0">
-                        <GradientStop Color="#F4F8F7"/><GradientStop Color="#EAF2F1" Offset="1"/>
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="SignalBrush" Color="#0F766E"/>
-                    <SolidColorBrush x:Key="HeroCardBorderBrush" Color="#260F766E"/>
-                    <SolidColorBrush x:Key="SubtleTileBackground" Color="#07000000"/>
-                    <SolidColorBrush x:Key="BadgeNeutralBackground" Color="#10000000"/>
-                    <SolidColorBrush x:Key="BadgeNeutralForeground" Color="#4A4A52"/>
-                    <SolidColorBrush x:Key="BadgeNeutralBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeAccentBackground" Color="#180F766E"/>
-                    <SolidColorBrush x:Key="BadgeAccentForeground" Color="#0D5E58"/>
-                    <SolidColorBrush x:Key="BadgeAccentBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeInfoBackground" Color="#1A0067C0"/>
-                    <SolidColorBrush x:Key="BadgeInfoForeground" Color="#005A9E"/>
-                    <SolidColorBrush x:Key="BadgeInfoBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeTealBackground" Color="#18007E7A"/>
-                    <SolidColorBrush x:Key="BadgeTealForeground" Color="#006B68"/>
-                    <SolidColorBrush x:Key="BadgeTealBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeWarmBackground" Color="#1CD96B27"/>
-                    <SolidColorBrush x:Key="BadgeWarmForeground" Color="#A84A10"/>
-                    <SolidColorBrush x:Key="BadgeWarmBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeSuccessBackground" Color="#18107C10"/>
-                    <SolidColorBrush x:Key="BadgeSuccessForeground" Color="#0E6B0E"/>
-                    <SolidColorBrush x:Key="BadgeSuccessBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeWarningBackground" Color="#22C57C00"/>
-                    <SolidColorBrush x:Key="BadgeWarningForeground" Color="#8A5100"/>
-                    <SolidColorBrush x:Key="BadgeWarningBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeErrorBackground" Color="#1BC42B1C"/>
-                    <SolidColorBrush x:Key="BadgeErrorForeground" Color="#A81D11"/>
-                    <SolidColorBrush x:Key="BadgeErrorBorderBrush" Color="Transparent"/>
-                    <LinearGradientBrush x:Key="BrandMarkBackground" EndPoint="0.9,1" StartPoint="0,0">
-                        <GradientStop Color="#1E293B"/><GradientStop Color="#0F766E" Offset="1"/>
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="BrandMarkForeground" Color="#F0FDFA"/>
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <LinearGradientBrush x:Key="DictationSurface" EndPoint="1,1" StartPoint="0,0">
-                        <GradientStop Color="#242B2E"/><GradientStop Color="#1D2627" Offset="1"/>
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="SignalBrush" Color="#5EEAD4"/>
-                    <SolidColorBrush x:Key="HeroCardBorderBrush" Color="#305EEAD4"/>
-                    <SolidColorBrush x:Key="SubtleTileBackground" Color="#0CFFFFFF"/>
-                    <SolidColorBrush x:Key="BadgeNeutralBackground" Color="#16FFFFFF"/>
-                    <SolidColorBrush x:Key="BadgeNeutralForeground" Color="#D0CFD8"/>
-                    <SolidColorBrush x:Key="BadgeNeutralBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeAccentBackground" Color="#282DD4BF"/>
-                    <SolidColorBrush x:Key="BadgeAccentForeground" Color="#79F2E2"/>
-                    <SolidColorBrush x:Key="BadgeAccentBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeInfoBackground" Color="#2A60CDFF"/>
-                    <SolidColorBrush x:Key="BadgeInfoForeground" Color="#75D5FF"/>
-                    <SolidColorBrush x:Key="BadgeInfoBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeTealBackground" Color="#284CC2B8"/>
-                    <SolidColorBrush x:Key="BadgeTealForeground" Color="#6EE0D6"/>
-                    <SolidColorBrush x:Key="BadgeTealBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeWarmBackground" Color="#2AF4A261"/>
-                    <SolidColorBrush x:Key="BadgeWarmForeground" Color="#F8B67D"/>
-                    <SolidColorBrush x:Key="BadgeWarmBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeSuccessBackground" Color="#266CCB5F"/>
-                    <SolidColorBrush x:Key="BadgeSuccessForeground" Color="#8AE280"/>
-                    <SolidColorBrush x:Key="BadgeSuccessBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeWarningBackground" Color="#2AFCE100"/>
-                    <SolidColorBrush x:Key="BadgeWarningForeground" Color="#FCE100"/>
-                    <SolidColorBrush x:Key="BadgeWarningBorderBrush" Color="Transparent"/>
-                    <SolidColorBrush x:Key="BadgeErrorBackground" Color="#2AFF99A4"/>
-                    <SolidColorBrush x:Key="BadgeErrorForeground" Color="#FF99A4"/>
-                    <SolidColorBrush x:Key="BadgeErrorBorderBrush" Color="Transparent"/>
-                    <LinearGradientBrush x:Key="BrandMarkBackground" EndPoint="0.9,1" StartPoint="0,0">
-                        <GradientStop Color="#1E293B"/><GradientStop Color="#0F766E" Offset="1"/>
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="BrandMarkForeground" Color="#F0FDFA"/>
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="HighContrast">
-                    <SolidColorBrush x:Key="DictationSurface" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="SignalBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="HeroCardBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="SubtleTileBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeNeutralBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeNeutralForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeNeutralBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeAccentBackground" Color="{ThemeResource SystemColorHighlightColor}"/>
-                    <SolidColorBrush x:Key="BadgeAccentForeground" Color="{ThemeResource SystemColorHighlightTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeAccentBorderBrush" Color="{ThemeResource SystemColorHighlightColor}"/>
-                    <SolidColorBrush x:Key="BadgeInfoBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeInfoForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeInfoBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeTealBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeTealForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeTealBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeWarmBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeWarmForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeWarmBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeSuccessBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeSuccessForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeSuccessBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeWarningBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeWarningForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeWarningBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeErrorBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="BadgeErrorForeground" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BadgeErrorBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="BrandMarkBackground" Color="{ThemeResource SystemColorHighlightColor}"/>
-                    <SolidColorBrush x:Key="BrandMarkForeground" Color="{ThemeResource SystemColorHighlightTextColor}"/>
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
             <Style x:Key="PanelCard" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
@@ -255,104 +150,6 @@
             </Style>
             <Style x:Key="BrandMarkBarStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource BrandMarkForeground}"/>
-            </Style>
-            <Style x:Key="BadgeBaseBorder" TargetType="Border">
-                <Setter Property="CornerRadius" Value="12"/>
-                <Setter Property="Padding" Value="8,4"/>
-                <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="VerticalAlignment" Value="Center"/>
-            </Style>
-            <Style x:Key="BadgeNeutralBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeNeutralBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeNeutralBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeAccentBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeAccentBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeAccentBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeInfoBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeInfoBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeInfoBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeTealBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeTealBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeTealBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeWarmBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeWarmBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeWarmBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeSuccessBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeSuccessBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeSuccessBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeWarningBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeWarningBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeWarningBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeErrorBorder" TargetType="Border" BasedOn="{StaticResource BadgeBaseBorder}">
-                <Setter Property="Background" Value="{ThemeResource BadgeErrorBackground}"/>
-                <Setter Property="BorderBrush" Value="{ThemeResource BadgeErrorBorderBrush}"/>
-            </Style>
-            <Style x:Key="BadgeBaseText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-                <Setter Property="FontWeight" Value="SemiBold"/>
-                <Setter Property="VerticalAlignment" Value="Center"/>
-            </Style>
-            <Style x:Key="BadgeNeutralText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeNeutralForeground}"/>
-            </Style>
-            <Style x:Key="BadgeAccentText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeAccentForeground}"/>
-            </Style>
-            <Style x:Key="BadgeInfoText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeInfoForeground}"/>
-            </Style>
-            <Style x:Key="BadgeTealText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeTealForeground}"/>
-            </Style>
-            <Style x:Key="BadgeWarmText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeWarmForeground}"/>
-            </Style>
-            <Style x:Key="BadgeSuccessText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeSuccessForeground}"/>
-            </Style>
-            <Style x:Key="BadgeWarningText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeWarningForeground}"/>
-            </Style>
-            <Style x:Key="BadgeErrorText" TargetType="TextBlock" BasedOn="{StaticResource BadgeBaseText}">
-                <Setter Property="Foreground" Value="{ThemeResource BadgeErrorForeground}"/>
-            </Style>
-            <Style x:Key="BadgeNeutralIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeNeutralForeground}"/>
-            </Style>
-            <Style x:Key="BadgeAccentIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeAccentForeground}"/>
-            </Style>
-            <Style x:Key="BadgeInfoIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeInfoForeground}"/>
-            </Style>
-            <Style x:Key="BadgeTealIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeTealForeground}"/>
-            </Style>
-            <Style x:Key="BadgeWarmIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeWarmForeground}"/>
-            </Style>
-            <Style x:Key="BadgeSuccessIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeSuccessForeground}"/>
-            </Style>
-            <Style x:Key="BadgeWarningIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeWarningForeground}"/>
-            </Style>
-            <Style x:Key="BadgeErrorIcon" TargetType="FontIcon">
-                <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource BadgeErrorForeground}"/>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

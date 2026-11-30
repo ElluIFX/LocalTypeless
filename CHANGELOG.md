@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to OpenTypeless are documented in this file.
+All notable changes to LocalTypeless are documented in this file.
 
 The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
 

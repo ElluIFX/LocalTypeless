@@ -16,10 +16,10 @@ function Resolve-SourceRoot([string] $candidate) {
         return (Resolve-Path -LiteralPath $candidate).Path
     }
     $defaults = @(
-        (Join-Path $repoRoot 'artifacts\OpenTypeless\NativeRuntime'),
-        (Join-Path $repoRoot 'artifacts\OpenTypeless'),
-        (Join-Path $repoRoot 'artifacts\baseline-python-v2026.11.30.1\Resources\SpeechRuntime'),
-        (Join-Path $repoRoot 'artifacts\OpenTypeless\Resources\SpeechRuntime')
+        (Join-Path $repoRoot 'artifacts\LocalTypeless\NativeRuntime'),
+        (Join-Path $repoRoot 'artifacts\LocalTypeless'),
+        (Join-Path $repoRoot 'artifacts\LocalTypeless\Resources\SpeechRuntime'),
+        'C:\GreenSoftware\CapsWriter-Offline'
     )
     foreach ($d in $defaults) {
         if ((Test-Path -LiteralPath (Join-Path $d 'onnxruntime.dll') -PathType Leaf) -and
@@ -27,10 +27,12 @@ function Resolve-SourceRoot([string] $candidate) {
             (Test-Path -LiteralPath (Join-Path $d 'sherpa-onnx-c-api.dll') -PathType Leaf)) {
             return (Resolve-Path -LiteralPath $d).Path
         }
-        if ((Test-Path -LiteralPath (Join-Path $d 'packages\onnxruntime\capi\onnxruntime.dll') -PathType Leaf) -and
-            (Test-Path -LiteralPath (Join-Path $d 'core\server\engines\llama\bin\llama.dll') -PathType Leaf) -and
-            (Test-Path -LiteralPath (Join-Path $d 'packages\sherpa_onnx\lib\sherpa-onnx-c-api.dll') -PathType Leaf)) {
-            return (Resolve-Path -LiteralPath $d).Path
+        foreach ($pkgRoot in @('packages', 'internal')) {
+            if ((Test-Path -LiteralPath (Join-Path $d "$pkgRoot\onnxruntime\capi\onnxruntime.dll") -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $d 'core\server\engines\llama\bin\llama.dll') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $d "$pkgRoot\sherpa_onnx\lib\sherpa-onnx-c-api.dll") -PathType Leaf)) {
+                return (Resolve-Path -LiteralPath $d).Path
+            }
         }
     }
     throw "Could not locate native speech runtime DLLs. Pass -SourcePath pointing to an existing native runtime or CapsWriter SpeechRuntime directory."
@@ -41,10 +43,11 @@ New-Item -ItemType Directory -Path $OutputPath -Force | Out-Null
 $dest = (Resolve-Path -LiteralPath $OutputPath).Path
 
 $flatLayout = Test-Path -LiteralPath (Join-Path $src 'llama.dll') -PathType Leaf
+$pkgRoot = if (Test-Path -LiteralPath (Join-Path $src 'packages\onnxruntime\capi\onnxruntime.dll') -PathType Leaf) { 'packages' } else { 'internal' }
 
-$ortDir = if ($flatLayout) { $src } else { Join-Path $src 'packages\onnxruntime\capi' }
+$ortDir = if ($flatLayout) { $src } else { Join-Path $src "$pkgRoot\onnxruntime\capi" }
 $llamaDir = if ($flatLayout) { $src } else { Join-Path $src 'core\server\engines\llama\bin' }
-$sherpaDir = if ($flatLayout) { $src } else { Join-Path $src 'packages\sherpa_onnx\lib' }
+$sherpaDir = if ($flatLayout) { $src } else { Join-Path $src "$pkgRoot\sherpa_onnx\lib" }
 
 $copied = 0
 function Copy-Pattern([string] $dir, [string[]] $patterns) {

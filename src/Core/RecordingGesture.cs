@@ -1,4 +1,4 @@
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed class RecordingGesture(TriggerMode mode, int holdThresholdMilliseconds = AppSettings.DefaultHoldThresholdMilliseconds)
 {

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record AppSettings
 {
@@ -21,7 +21,11 @@ public sealed record AppSettings
     public bool MuteMediaDuringDictation { get; init; }
     public TextDeliveryMode TextDeliveryMode { get; init; }
     public ClipboardAfterPaste ClipboardAfterPaste { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Hotkey? PostDeliveryKey { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
+    public ProxySettings LlmProxy { get; init; } = new();
+    public ProxySettings ModelDownloadProxy { get; init; } = new();
     public bool AutoCheckUpdates { get; init; } = true;
     public UpdateCheckFrequency UpdateCheckFrequency { get; init; } = UpdateCheckFrequency.Daily;
     public long LastUpdateCheckUnixSeconds { get; init; }
@@ -42,6 +46,14 @@ public enum WindowCloseBehavior { HideToTray, Exit }
 public enum UpdateCheckFrequency { Hourly, Daily, Weekly, Monthly }
 
 public enum HistoryRetention { Off, OneDay, SevenDays, OneMonth, OneYear }
+
+public enum NetworkProxyMode { Direct, System, Custom }
+
+public sealed record ProxySettings
+{
+    public NetworkProxyMode Mode { get; init; } = NetworkProxyMode.System;
+    public string Address { get; init; } = "";
+}
 
 public enum TriggerMode { Hold, Toggle, Hybrid }
 

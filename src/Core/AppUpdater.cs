@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public enum UpdateCheckStatus
 {
@@ -38,10 +38,10 @@ public sealed record UpdateDownloadResult(UpdateDownloadStatus Status, string? Z
 
 public static class AppUpdater
 {
-    public const string LatestReleaseApiUrl = "https://api.github.com/repos/ElluIFX/OpenTypeless/releases/latest";
-    public const string ReleaseDownloadPrefix = "https://github.com/ElluIFX/OpenTypeless/releases/download/";
-    public const string ReleasePagePrefix = "https://github.com/ElluIFX/OpenTypeless/releases/";
-    public const string LatestReleasePageUrl = "https://github.com/ElluIFX/OpenTypeless/releases/latest";
+    public const string LatestReleaseApiUrl = "https://api.github.com/repos/ElluIFX/LocalTypeless/releases/latest";
+    public const string ReleaseDownloadPrefix = "https://github.com/ElluIFX/LocalTypeless/releases/download/";
+    public const string ReleasePagePrefix = "https://github.com/ElluIFX/LocalTypeless/releases/";
+    public const string LatestReleasePageUrl = "https://github.com/ElluIFX/LocalTypeless/releases/latest";
     private const long MaximumDownloadBytes = 512L * 1024 * 1024;
     private const int MaximumMetadataBytes = 128 * 1024;
 
@@ -105,7 +105,7 @@ public static class AppUpdater
             using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-            request.Headers.UserAgent.ParseAdd($"OpenTypeless/{NormalizeVersion(currentVersion)}");
+            request.Headers.UserAgent.ParseAdd($"LocalTypeless/{NormalizeVersion(currentVersion)}");
 
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (IsRateLimited(response))
@@ -136,7 +136,7 @@ public static class AppUpdater
                 return new UpdateCheckResult(UpdateCheckStatus.UpToDate, latestTag, releaseUrl);
 
             var normalizedLatest = NormalizeVersion(latestTag);
-            var expectedAssetName = $"OpenTypeless-{normalizedLatest}-win-x64.zip";
+            var expectedAssetName = $"LocalTypeless-{normalizedLatest}-win-x64.zip";
             UpdateAsset? asset = null;
             string? checksumsUrl = null;
             string? candidateUrl = null;
@@ -226,7 +226,7 @@ public static class AppUpdater
             return new UpdateDownloadResult(UpdateDownloadStatus.IntegrityFailed);
         }
 
-        var updatesRoot = Path.Combine(Path.GetTempPath(), "OpenTypeless", "Updates");
+        var updatesRoot = Path.Combine(Path.GetTempPath(), "LocalTypeless", "Updates");
         Directory.CreateDirectory(updatesRoot);
         var finalPath = Path.Combine(updatesRoot, asset.FileName);
         var partPath = finalPath + ".part";
@@ -234,7 +234,7 @@ public static class AppUpdater
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
-            request.Headers.UserAgent.ParseAdd($"OpenTypeless/{asset.Version}");
+            request.Headers.UserAgent.ParseAdd($"LocalTypeless/{asset.Version}");
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return new UpdateDownloadResult(UpdateDownloadStatus.NetworkFailed);
@@ -315,7 +315,7 @@ public static class AppUpdater
         if (!File.Exists(zipPath) || string.IsNullOrWhiteSpace(currentExecutablePath))
             return false;
 
-        var updatesRoot = Path.Combine(Path.GetTempPath(), "OpenTypeless", "Updates");
+        var updatesRoot = Path.Combine(Path.GetTempPath(), "LocalTypeless", "Updates");
         var stageDir = Path.Combine(updatesRoot, $"stage-{NormalizeVersion(version)}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(stageDir);
 
@@ -333,9 +333,9 @@ public static class AppUpdater
                     if (normalized.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(normalized))
                         return false;
 
-                    // Strip optional single top-level OpenTypeless/ prefix in release archives
-                    var relative = normalized.StartsWith("OpenTypeless/", StringComparison.OrdinalIgnoreCase)
-                        ? normalized["OpenTypeless/".Length..]
+                    // Strip optional single top-level LocalTypeless/ prefix in release archives
+                    var relative = normalized.StartsWith("LocalTypeless/", StringComparison.OrdinalIgnoreCase)
+                        ? normalized["LocalTypeless/".Length..]
                         : normalized;
                     if (string.IsNullOrWhiteSpace(relative)) continue;
 
@@ -355,7 +355,7 @@ public static class AppUpdater
                 }
             }
 
-            var stagedExe = Path.Combine(payloadDir, "OpenTypeless.exe");
+            var stagedExe = Path.Combine(payloadDir, "LocalTypeless.exe");
             if (!File.Exists(stagedExe) || new FileInfo(stagedExe).Length == 0)
                 return false;
 
@@ -379,7 +379,7 @@ try {
 } catch {}
 
 $targetDir = Split-Path -Parent $TargetExe
-foreach ($childName in @('OpenTypeless.InputHost', 'OpenTypeless.SpeechHost', 'OpenTypeless.LlamaHost')) {
+foreach ($childName in @('LocalTypeless.InputHost', 'LocalTypeless.SpeechHost', 'LocalTypeless.LlamaHost')) {
     try {
         Get-Process -Name $childName -ErrorAction SilentlyContinue | Where-Object {
             $_.Path -and $_.Path.StartsWith($targetDir, [StringComparison]::OrdinalIgnoreCase)
@@ -484,7 +484,7 @@ Remove-Item -LiteralPath $StageDir -Recurse -Force -ErrorAction SilentlyContinue
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, checksumsUrl);
-            request.Headers.UserAgent.ParseAdd($"OpenTypeless/{NormalizeVersion(currentVersion)}");
+            request.Headers.UserAgent.ParseAdd($"LocalTypeless/{NormalizeVersion(currentVersion)}");
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
             var text = await ReadBoundedTextAsync(response.Content, MaximumMetadataBytes, cancellationToken);

@@ -4,9 +4,9 @@ using System.IO.Pipes;
 using System.Security.Principal;
 using System.Text;
 using System.Threading.Channels;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless.InputHost;
+namespace LocalTypeless.InputHost;
 
 internal static class Program
 {
@@ -114,6 +114,15 @@ internal static class Program
 
             using var engine = new InputHookEngine(ownerWindow, evt => outbound.Writer.TryWrite(evt));
             outbound.Writer.TryWrite(new InputHostEvent("hello", Pid: Environment.ProcessId, IsElevated: elevated));
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(2000, cts.Token).ConfigureAwait(false);
+                    ProcessMemory.Trim(aggressive: true);
+                }
+                catch { }
+            });
 
             var lastActivity = Stopwatch.GetTimestamp();
             var watchdog = Task.Run(async () =>

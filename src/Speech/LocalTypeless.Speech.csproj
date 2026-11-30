@@ -9,9 +9,9 @@
     <PackageReference Include="Downloader" Version="7.1.0" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.3" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
-    <ProjectReference Include="..\Core\OpenTypeless.Core.csproj" />
+    <ProjectReference Include="..\Core\LocalTypeless.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenTypeless.SpeechHost" />
+    <InternalsVisibleTo Include="LocalTypeless.SpeechHost" />
   </ItemGroup>
 </Project>

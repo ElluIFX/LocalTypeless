@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenTypeless.Speech.Native;
+namespace LocalTypeless.Speech.Native;
 
 internal static unsafe partial class LlamaNative
 {
@@ -224,7 +224,7 @@ internal static unsafe partial class LlamaNative
         lock (InitSync)
         {
             if (_backendReady) return;
-            _verboseLog = Environment.GetEnvironmentVariable("OPENTYPELESS_LLAMA_LOG") == "1";
+            _verboseLog = Environment.GetEnvironmentVariable("LOCALTYPELESS_LLAMA_LOG") == "1";
             NativeRuntimeLoader.Initialize();
             var llamaPath = NativeRuntimeLoader.FindLibrary("llama.dll");
             var llamaDir = llamaPath is not null ? Path.GetDirectoryName(llamaPath) : null;

@@ -1,4 +1,4 @@
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public static class PortableResources
 {

@@ -1,9 +1,9 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using OpenTypeless.Speech.Native;
+using LocalTypeless.Speech.Native;
 using WinRT;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public static class Program
 {

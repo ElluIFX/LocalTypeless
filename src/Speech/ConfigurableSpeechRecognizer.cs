@@ -3,10 +3,10 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using OpenTypeless.Core;
-using OpenTypeless.Speech.Native;
+using LocalTypeless.Core;
+using LocalTypeless.Speech.Native;
 
-namespace OpenTypeless.Speech;
+namespace LocalTypeless.Speech;
 
 public sealed record SpeechRuntimeReport(
     string ModelId,
@@ -388,11 +388,11 @@ public sealed class ConfigurableSpeechRecognizer(
     private static (string? Executable, string[] PrefixArgs) ResolveWorkerExecutable()
     {
         var baseDir = AppContext.BaseDirectory;
-        var speechHostExe = Path.Combine(baseDir, "OpenTypeless.SpeechHost.exe");
+        var speechHostExe = Path.Combine(baseDir, "LocalTypeless.SpeechHost.exe");
         if (File.Exists(speechHostExe))
             return (speechHostExe, []);
 
-        var speechHostDll = Path.Combine(baseDir, "OpenTypeless.SpeechHost.dll");
+        var speechHostDll = Path.Combine(baseDir, "LocalTypeless.SpeechHost.dll");
         if (File.Exists(speechHostDll))
             return ("dotnet.exe", [speechHostDll]);
 

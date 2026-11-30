@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record InputHostBindingDto(int Id, byte[] Keys, TriggerMode Mode);
 
@@ -39,7 +39,7 @@ public static class InputHostProtocol
     public const int HostReadTimeoutMs = 3000;
 
     public static string GetPipeName(int sessionId, int parentPid) =>
-        $"OpenTypeless.InputHost.v1.{sessionId}.{parentPid}";
+        $"LocalTypeless.InputHost.v1.{sessionId}.{parentPid}";
 
     public static string SerializeCommand(InputHostCommand command) =>
         JsonSerializer.Serialize(command, InputHostJsonContext.Default.InputHostCommand);

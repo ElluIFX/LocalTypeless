@@ -1,4 +1,4 @@
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record ProviderUsage(Guid ServiceId, string Model, ProviderMeasurements Latest, long? TotalTokens, DateTimeOffset UpdatedAt);
 

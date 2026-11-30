@@ -3,8 +3,12 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
-    <AssemblyName>OpenTypeless.SpeechHost</AssemblyName>
-    <RootNamespace>OpenTypeless.SpeechHost</RootNamespace>
+    <AssemblyName>LocalTypeless.SpeechHost</AssemblyName>
+    <RootNamespace>LocalTypeless.SpeechHost</RootNamespace>
+    <AssemblyTitle>LocalTypeless Speech Host</AssemblyTitle>
+    <Product>LocalTypeless</Product>
+    <Description>LocalTypeless Local Speech Inference Host</Description>
+    <ApplicationIcon>..\App\Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -19,6 +23,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Speech\OpenTypeless.Speech.csproj" />
+    <ProjectReference Include="..\Speech\LocalTypeless.Speech.csproj" />
   </ItemGroup>
 </Project>

@@ -1,10 +1,10 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
+using LocalTypeless.Speech;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {

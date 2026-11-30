@@ -3,10 +3,10 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using OpenTypeless.Core;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Speech;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed class SpeechSettingsView : UserControl
 {

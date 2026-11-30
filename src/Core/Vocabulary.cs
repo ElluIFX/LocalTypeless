@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Diagnostics;
 using System.Text;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public static partial class Vocabulary
 {

@@ -3,7 +3,7 @@ using System.Net.ServerSentEvents;
 using System.Text;
 using System.Text.Json;
 
-namespace OpenTypeless.Core;
+namespace LocalTypeless.Core;
 
 public sealed record ProviderMeasurements(double? FirstTextMilliseconds, double? OutputTokensPerSecond, long? TotalTokens);
 

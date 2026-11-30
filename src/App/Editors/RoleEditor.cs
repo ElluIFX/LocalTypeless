@@ -5,9 +5,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using OpenTypeless.Core;
+using LocalTypeless.Core;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
@@ -215,7 +215,6 @@ public sealed partial class MainWindow
                 Grid.SetRow(button, index / perRow);
             }
         };
-        var usePrefix = new CheckBox { Content = L10n.Get("Editor.UseSpokenPrefix"), IsChecked = source.TriggerPrefix.Length > 0 };
         var chord = new ShortcutField(source.Shortcut);
         var prefix = new TextBox
         {
@@ -226,11 +225,13 @@ public sealed partial class MainWindow
         var triggers = new StackPanel
         {
             Spacing = 8,
-            Children = { EditorText(L10n.Get("Editor.Chord")), chord, usePrefix, prefix }
+            Children =
+            {
+                EditorText(L10n.Get("Editor.Chord")),
+                chord,
+                prefix
+            }
         };
-        usePrefix.Checked += (_, _) => prefix.Visibility = Visibility.Visible;
-        usePrefix.Unchecked += (_, _) => prefix.Visibility = Visibility.Collapsed;
-        prefix.Visibility = usePrefix.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
         var identityItems = new List<UIElement> { name };
         if (!custom)
@@ -521,12 +522,10 @@ public sealed partial class MainWindow
                 Prompt = prompt.Text.ReplaceLineEndings("\n"),
                 ProviderId = service?.Id,
                 Shortcut = custom ? chord.Value : null,
-                TriggerPrefix = custom && usePrefix.IsChecked == true ? prefix.Text.Trim() : ""
+                TriggerPrefix = custom ? prefix.Text.Trim() : ""
             };
             if (nextRole.Name.Length == 0 || string.IsNullOrWhiteSpace(nextRole.Prompt))
                 throw new ArgumentException(L10n.Get("Editor.RoleNameAndPrompt"));
-            if (custom && usePrefix.IsChecked == true && nextRole.TriggerPrefix.Length == 0)
-                throw new ArgumentException(L10n.Get("Editor.EnterSpokenPrefix"));
             SaveRole(nextRole);
         });
         if (await dialog.ShowAsync() == ContentDialogResult.Primary) RefreshPage();

@@ -8,11 +8,11 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using OpenTypeless.Core;
-using OpenTypeless.Desktop;
-using OpenTypeless.Speech;
+using LocalTypeless.Core;
+using LocalTypeless.Desktop;
+using LocalTypeless.Speech;
 
-namespace OpenTypeless;
+namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
@@ -95,6 +95,23 @@ public sealed partial class MainWindow
             if (double.IsNaN(_settingsView.HoldThresholdChoice.Value))
                 _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
         };
+        _settingsView.PostDeliveryKeyChoice.ValueChanged += () =>
+        {
+            if (_refreshingSettings) return;
+            ChangeSetting(Settings with { PostDeliveryKey = _settingsView.PostDeliveryKeyChoice.Value });
+        };
+        SetupProxySetting(
+            _settingsView.ModelDownloadProxyModeChoice,
+            _settingsView.ModelDownloadProxyAddressBox,
+            _settingsView.ModelDownloadProxyError,
+            () => Settings.ModelDownloadProxy,
+            next => ChangeSetting(Settings with { ModelDownloadProxy = next }));
+        SetupProxySetting(
+            _settingsView.LlmProxyModeChoice,
+            _settingsView.LlmProxyAddressBox,
+            _settingsView.LlmProxyError,
+            () => Settings.LlmProxy,
+            next => ChangeSetting(Settings with { LlmProxy = next }));
         _speechView.ModelChoice.SelectionChanged += (_, _) =>
         {
             if (_speechView.ModelChoice.SelectedItem is ComboBoxItem { Tag: string id } && id != Settings.Speech.ModelId)
@@ -159,6 +176,59 @@ public sealed partial class MainWindow
         control.SelectedItem = control.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, value))
             ?? control.Items[0];
 
+    private void SetupProxySetting(ComboBox modeChoice, TextBox addressBox, TextBlock errorText,
+        Func<ProxySettings> readCurrent, Action<ProxySettings> apply)
+    {
+        modeChoice.Items.Add(new ComboBoxItem { Tag = NetworkProxyMode.Direct, Content = SettingsText("ProxyDirect") });
+        modeChoice.Items.Add(new ComboBoxItem { Tag = NetworkProxyMode.System, Content = SettingsText("ProxySystem") });
+        modeChoice.Items.Add(new ComboBoxItem { Tag = NetworkProxyMode.Custom, Content = SettingsText("ProxyCustom") });
+
+        modeChoice.SelectionChanged += (_, _) =>
+        {
+            if (_refreshingSettings || modeChoice.SelectedItem is not ComboBoxItem { Tag: NetworkProxyMode mode }) return;
+            var current = readCurrent();
+            addressBox.Visibility = mode == NetworkProxyMode.Custom ? Visibility.Visible : Visibility.Collapsed;
+            errorText.Visibility = Visibility.Collapsed;
+            if (mode == NetworkProxyMode.Custom && !string.IsNullOrWhiteSpace(addressBox.Text) &&
+                !ProviderHttp.TryParseCustomProxyUri(addressBox.Text, out _))
+            {
+                errorText.Text = SettingsText("CustomProxyInvalid");
+                errorText.Visibility = Visibility.Visible;
+            }
+            apply(current with { Mode = mode });
+        };
+
+        void CommitAddress()
+        {
+            if (_refreshingSettings) return;
+            var raw = addressBox.Text.Trim();
+            if (raw.Length > 0 && !ProviderHttp.TryParseCustomProxyUri(raw, out _))
+            {
+                errorText.Text = SettingsText("CustomProxyInvalid");
+                errorText.Visibility = Visibility.Visible;
+                return;
+            }
+            errorText.Visibility = Visibility.Collapsed;
+            var current = readCurrent();
+            if (current.Address != raw) apply(current with { Address = raw });
+        }
+
+        addressBox.LostFocus += (_, _) => CommitAddress();
+        addressBox.KeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.Enter) CommitAddress();
+        };
+    }
+
+    private static void RefreshProxySetting(ComboBox modeChoice, TextBox addressBox, TextBlock errorText, ProxySettings value)
+    {
+        var current = value ?? new ProxySettings();
+        SelectInputOption(modeChoice, current.Mode);
+        addressBox.Text = current.Address ?? "";
+        addressBox.Visibility = current.Mode == NetworkProxyMode.Custom ? Visibility.Visible : Visibility.Collapsed;
+        errorText.Visibility = Visibility.Collapsed;
+    }
+
     private void RefreshSettings()
     {
         _refreshingSettings = true;
@@ -174,6 +244,17 @@ public sealed partial class MainWindow
             _settingsView.MaterialChoice.SelectedIndex = Enum.IsDefined(Settings.Material) ? (int)Settings.Material : 0;
             SelectOption(_settingsView.InterfaceLanguageChoice, Settings.InterfaceLanguage);
             RefreshInputSettings();
+            _settingsView.PostDeliveryKeyChoice.RestoreValue(Settings.PostDeliveryKey);
+            RefreshProxySetting(
+                _settingsView.ModelDownloadProxyModeChoice,
+                _settingsView.ModelDownloadProxyAddressBox,
+                _settingsView.ModelDownloadProxyError,
+                Settings.ModelDownloadProxy);
+            RefreshProxySetting(
+                _settingsView.LlmProxyModeChoice,
+                _settingsView.LlmProxyAddressBox,
+                _settingsView.LlmProxyError,
+                Settings.LlmProxy);
             SelectInputOption(_settingsView.CloseBehaviorChoice, Settings.CloseBehavior);
             SelectInputOption(_settingsView.HistoryRetentionChoice, Settings.DictationHistoryRetention);
             _settingsView.AutoCheckUpdatesChoice.IsOn = Settings.AutoCheckUpdates;
@@ -298,7 +379,11 @@ public sealed partial class MainWindow
         catch (OperationCanceledException) when (_quitting) { return; }
         catch (Exception exception) { DiagnosticLog.Failure("speech.release", exception); }
         finally { _releasingIdleSpeech = false; }
-        if (!_quitting && CurrentDestination == Destination.Speech) RefreshSettingsModelState();
+        if (!_quitting)
+        {
+            if (CurrentDestination == Destination.Speech) RefreshSettingsModelState();
+            ScheduleMemoryTrim(aggressive: false);
+        }
     }
 
     private async Task PrepareSpeechAtStartupAsync()
@@ -382,7 +467,7 @@ public sealed partial class MainWindow
         var assembly = typeof(MainWindow).Assembly;
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
             ?? assembly.GetName().Version?.ToString(3) ?? "";
-        var title = EditorText("OpenTypeless");
+        var title = EditorText("LocalTypeless");
         title.Style = (Style)Application.Current.Resources["SectionHeadingText"];
         title.VerticalAlignment = VerticalAlignment.Center;
         var titleRow = new StackPanel
