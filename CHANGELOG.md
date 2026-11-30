@@ -4,6 +4,22 @@ All notable changes to LocalTypeless are documented in this file.
 
 The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
 
+## [2026.12.01.2] - 2026-12-01
+
+### 简体中文
+
+- 听写投递失败时显示可复制的转录预览。停留时间可设置，鼠标悬停期间保持显示。
+- 为 OpenAI、Anthropic 和 Gemini 兼容服务添加思考强度设置。
+- 精简听写详情。识别方式和润色角色分别与耗时一起显示，音频时长精确到 0.1 秒。
+- 修复 Qwen3-ASR 在纯底噪中回显热词的问题。Fun-ASR-Nano 的静音标记也会返回空结果。
+
+### English
+
+- Show a copyable transcript preview when dictation cannot insert text. Set its display duration in Settings. It stays visible while hovered.
+- Add a reasoning effort setting for services compatible with OpenAI, Anthropic, or Gemini.
+- Pair the recognition backend and polishing role with their timings in dictation details. Show audio duration to one decimal place.
+- Prevent Qwen3-ASR from transcribing hotwords on background noise. Treat the Fun-ASR-Nano silence marker as an empty result.
+
 ## [2026.12.01.1] - 2026-12-01
 
 ### 简体中文
