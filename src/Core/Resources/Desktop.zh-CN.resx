@@ -15,9 +15,10 @@
   <data name="DurationSeconds" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="DurationMinutes" xml:space="preserve"><value>{0} 分</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} 小时 {1} 分</value></data>
-  <data name="DetailAudioDuration" xml:space="preserve"><value>音频 {0}</value></data>
-  <data name="DetailInferenceMs" xml:space="preserve"><value>推理 {0} ms</value></data>
-  <data name="DetailPolishMs" xml:space="preserve"><value>润色 {0} ms</value></data>
+  <data name="DetailAudioDuration" xml:space="preserve"><value>音频 {0:0.0} 秒</value></data>
+  <data name="DetailStageDuration" xml:space="preserve"><value>{0} {1}ms</value></data>
+  <data name="DetailInference" xml:space="preserve"><value>推理</value></data>
+  <data name="DetailPolish" xml:space="preserve"><value>润色</value></data>
   <data name="ModelReady" xml:space="preserve"><value>已就绪</value></data>
   <data name="ModelComponentsMissing" xml:space="preserve"><value>缺少所需组件</value></data>
   <data name="ModelMissing" xml:space="preserve"><value>缺少模型文件</value></data>

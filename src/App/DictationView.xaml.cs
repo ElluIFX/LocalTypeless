@@ -109,35 +109,18 @@ public sealed partial class DictationView : UserControl
         EmptyDetails.Visibility = Visibility.Collapsed;
         Details.Visibility = Visibility.Visible;
         DetailsTimeText.Text = details.RecordedAt.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
-        DetailsAudioText.Text = L10n.Get("Desktop.DetailAudioDuration", FormatDuration(details.AudioDuration));
-        if (details.InferenceMs is { } inferenceMs)
-        {
-            DetailsInferenceText.Text = L10n.Get("Desktop.DetailInferenceMs", inferenceMs);
-            DetailsInferenceBadge.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            DetailsInferenceBadge.Visibility = Visibility.Collapsed;
-        }
+        DetailsAudioText.Text = L10n.Get("Desktop.DetailAudioDuration", details.AudioDuration.TotalSeconds);
         var backendLabel = ExtractBackendOnly(details.ActualBackend);
-        if (backendLabel.Length > 0)
-        {
-            DetailsBackendText.Text = backendLabel;
-            DetailsBackendBadge.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            DetailsBackendBadge.Visibility = Visibility.Collapsed;
-        }
-        if (details.PolishMs is { } polishMs)
-        {
-            DetailsPolishText.Text = L10n.Get("Desktop.DetailPolishMs", polishMs);
-            DetailsPolishBadge.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            DetailsPolishBadge.Visibility = Visibility.Collapsed;
-        }
+        DetailsInferenceText.Text = details.InferenceMs is { } inferenceMs
+            ? L10n.Get("Desktop.DetailStageDuration",
+                backendLabel.Length == 0 ? L10n.Get("Desktop.DetailInference") : backendLabel, inferenceMs)
+            : backendLabel;
+        DetailsInferenceBadge.Visibility = DetailsInferenceText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPolishText.Text = details.PolishMs is { } polishMs
+            ? L10n.Get("Desktop.DetailStageDuration",
+                string.IsNullOrWhiteSpace(details.Role) ? L10n.Get("Desktop.DetailPolish") : details.Role, polishMs)
+            : "";
+        DetailsPolishBadge.Visibility = details.PolishMs.HasValue ? Visibility.Visible : Visibility.Collapsed;
         if (details.FallbackOccurred && !string.IsNullOrWhiteSpace(details.RequestedBackend) && !string.IsNullOrWhiteSpace(details.ActualBackend))
         {
             DetailsFallbackText.Text = string.IsNullOrWhiteSpace(details.FallbackReason)
@@ -148,15 +131,6 @@ public sealed partial class DictationView : UserControl
         else
         {
             DetailsFallbackBanner.Visibility = Visibility.Collapsed;
-        }
-        if (details.Role is { Length: > 0 } role)
-        {
-            DetailsRoleText.Text = role;
-            DetailsRoleBadge.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            DetailsRoleBadge.Visibility = Visibility.Collapsed;
         }
         ApplyOutcomeStyle(details.Tone, details.BadgeText, details.NoticeText);
         TranscriptText.Text = details.Transcript;
@@ -195,16 +169,8 @@ public sealed partial class DictationView : UserControl
         DetailsStateBadgeText.Text = badgeText;
         DetailsStateBadge.Visibility = string.IsNullOrEmpty(badgeText) ? Visibility.Collapsed : Visibility.Visible;
 
-        if (string.IsNullOrWhiteSpace(noticeText) || noticeText == badgeText)
-        {
-            DetailsStatusBanner.Visibility = Visibility.Collapsed;
-            return;
-        }
-        var noticeTone = tone == DictationOutcomeTone.Success ? ("BadgeNeutralBorder", "BadgeNeutralText") : (borderKey, textKey);
-        DetailsStatusBanner.Style = (Style)Application.Current.Resources[noticeTone.Item1];
-        DetailsStatus.Style = (Style)Application.Current.Resources[noticeTone.Item2];
-        DetailsStatus.Text = noticeText;
-        DetailsStatusBanner.Visibility = Visibility.Visible;
+        var hasNotice = !string.IsNullOrWhiteSpace(noticeText) && noticeText != badgeText;
+        ToolTipService.SetToolTip(DetailsStateBadge, hasNotice ? noticeText : null);
     }
 
     internal static string FormatDuration(TimeSpan duration) => duration.TotalMinutes < 1

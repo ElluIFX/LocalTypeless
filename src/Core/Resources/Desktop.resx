@@ -15,9 +15,10 @@
   <data name="DurationSeconds" xml:space="preserve"><value>{0} s</value></data>
   <data name="DurationMinutes" xml:space="preserve"><value>{0} min</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} h {1} min</value></data>
-  <data name="DetailAudioDuration" xml:space="preserve"><value>Audio {0}</value></data>
-  <data name="DetailInferenceMs" xml:space="preserve"><value>ASR {0} ms</value></data>
-  <data name="DetailPolishMs" xml:space="preserve"><value>Polish {0} ms</value></data>
+  <data name="DetailAudioDuration" xml:space="preserve"><value>Audio {0:0.0} s</value></data>
+  <data name="DetailStageDuration" xml:space="preserve"><value>{0} {1}ms</value></data>
+  <data name="DetailInference" xml:space="preserve"><value>ASR</value></data>
+  <data name="DetailPolish" xml:space="preserve"><value>Polish</value></data>
   <data name="ModelReady" xml:space="preserve"><value>Ready</value></data>
   <data name="ModelComponentsMissing" xml:space="preserve"><value>Required components missing</value></data>
   <data name="ModelMissing" xml:space="preserve"><value>Model files missing</value></data>

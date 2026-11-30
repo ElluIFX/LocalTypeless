@@ -91,23 +91,17 @@
      </StackPanel>
      <StackPanel x:Name="Details" Visibility="Collapsed" Spacing="12">
       <local:BadgeWrapPanel x:Name="DetailsBadges" HorizontalSpacing="6" VerticalSpacing="6">
-       <Border x:Name="DetailsTimeBadge" Style="{StaticResource BadgeNeutralBorder}" HorizontalAlignment="Left">
-        <TextBlock x:Name="DetailsTimeText" Style="{StaticResource BadgeNeutralText}"/>
+       <Border x:Name="DetailsTimeBadge" Style="{StaticResource BadgeWarmBorder}" HorizontalAlignment="Left">
+        <TextBlock x:Name="DetailsTimeText" Style="{StaticResource BadgeWarmText}"/>
        </Border>
        <Border x:Name="DetailsAudioBadge" Style="{StaticResource BadgeIndigoBorder}" HorizontalAlignment="Left">
         <TextBlock x:Name="DetailsAudioText" Style="{StaticResource BadgeIndigoText}"/>
        </Border>
-       <Border x:Name="DetailsInferenceBadge" Style="{StaticResource BadgeWarmBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
-        <TextBlock x:Name="DetailsInferenceText" Style="{StaticResource BadgeWarmText}"/>
-       </Border>
-       <Border x:Name="DetailsBackendBadge" Style="{StaticResource BadgeInfoBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
-        <TextBlock x:Name="DetailsBackendText" Style="{StaticResource BadgeInfoText}"/>
+       <Border x:Name="DetailsInferenceBadge" Style="{StaticResource BadgeInfoBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
+        <TextBlock x:Name="DetailsInferenceText" Style="{StaticResource BadgeInfoText}"/>
        </Border>
        <Border x:Name="DetailsPolishBadge" Style="{StaticResource BadgeVioletBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
         <TextBlock x:Name="DetailsPolishText" Style="{StaticResource BadgeVioletText}"/>
-       </Border>
-       <Border x:Name="DetailsRoleBadge" Style="{StaticResource BadgeAccentBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
-        <TextBlock x:Name="DetailsRoleText" Style="{StaticResource BadgeAccentText}"/>
        </Border>
        <Border x:Name="DetailsStateBadge" Style="{StaticResource BadgeSuccessBorder}" HorizontalAlignment="Left" Visibility="Collapsed">
         <StackPanel Orientation="Horizontal" Spacing="4">
@@ -174,11 +168,6 @@
         </StackPanel>
        </Border>
       </Grid>
-      <Border x:Name="DetailsStatusBanner" Style="{StaticResource BadgeWarningBorder}" Padding="12,8" CornerRadius="8"
-              HorizontalAlignment="Stretch" Visibility="Collapsed">
-       <TextBlock x:Name="DetailsStatus" Style="{StaticResource BadgeWarningText}" TextWrapping="Wrap"
-                  FontWeight="Normal" AutomationProperties.LiveSetting="Polite"/>
-      </Border>
      </StackPanel>
     </StackPanel>
    </Border>
