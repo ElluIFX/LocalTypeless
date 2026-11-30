@@ -19,9 +19,10 @@ internal sealed record ModelPack(string DirectoryName, string[] RequiredFiles, M
 
 public sealed class SpeechModelStore
 {
-    public const string DownloadUrl = "https://github.com/HaujetZhao/CapsWriter-Offline/releases/tag/models";
+    private const string ReleaseBaseUrl = "https://github.com/ElluIFX/LocalTypeless/releases/";
+    public const string DownloadUrl = ReleaseBaseUrl + "tag/models";
     public Func<ProxySettings>? ProxyProvider { get; set; }
-    private const string ArchiveBaseUrl = "https://github.com/HaujetZhao/CapsWriter-Offline/releases/download/models/";
+    private const string ArchiveBaseUrl = ReleaseBaseUrl + "download/models/";
     private const string IntegrityManifest = ".localtypeless-sha256.json";
 
     private static readonly string[] QwenFiles =
@@ -29,19 +30,19 @@ public sealed class SpeechModelStore
     private static readonly ModelPack Aligner = new(
         "Qwen3-ForcedAligner/Qwen3-ForcedAligner-0.6B",
         ["qwen3_aligner_encoder_frontend*.onnx", "qwen3_aligner_encoder_backend*.onnx", "qwen3_aligner_llm*.gguf"],
-        new("Qwen3-ForcedAligner-0.6B.zip", 626205170, "8FA035DB150E1621A01CBB313BF152B593818B0F15DD94180452F22FC77FBF43"));
+        new("Qwen3-ForcedAligner-0.6B.zip", 686691333, "3C00C1F38B5F569D8C41AEFA581761C5BC1FC97A95E1293D0B7C683354FC161A"));
     private static readonly ModelPack Punctuation = new(
         "Punct-CT-Transformer/sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12", ["model.onnx"],
-        new("Punct-CT-Transformer.zip", 271770396, "DE106E6CF13764BD3124F31864BC30158F04961788765B63262BDD5BA21FA421"));
+        new("Punct-CT-Transformer.zip", 309698706, "106B58E345820EF3A04CA0754F4ACC8B055D48199A4F7878D9B36F3A231BF719"));
 
     public static IReadOnlyList<SpeechModelDefinition> Models { get; } = Array.AsReadOnly<SpeechModelDefinition>(
     [
         Define(LocalSpeechSettings.DefaultModelId, "Qwen3-ASR-1.7B Q5_K", "qwen_asr", new(
             "Qwen3-ASR/Qwen3-ASR-1.7B", QwenFiles,
-            new("Qwen3-ASR-1.7B-q5_k.zip", 1951570656, "F40040FE62A5EF0C09F8699FDBCB30F18BB8AE2BCD515ED4954E1F62B8B0E88F"))),
+            new("Qwen3-ASR-1.7B-q5_k.zip", 1953082565, "BEAAF4509AB3F196A70319F77BBE8711F4A569B7A725DE74E53346C8978CCDCE"))),
         Define("qwen3-asr-1.7b-q4-k", "Qwen3-ASR-1.7B Q4_K", "qwen_asr", new(
             "Qwen3-ASR/Qwen3-ASR-1.7B-Q4_K", QwenFiles,
-            new("Qwen3-ASR-1.7B-q4_k.zip", 1410584449, "9B3D2A66A4A26A0404C32085EC838B7C482495A7827919A5AA674DE617C2757B"))),
+            new("Qwen3-ASR-1.7B-q4_k.zip", 1523267703, "68EF6C0C2EE2C8D90DE131A281F49F738F3B16F6AEC564637F58F312AC28C94B"))),
         Define("qwen3-asr-0.6b", "Qwen3-ASR-0.6B", "qwen_asr", new("Qwen3-ASR/Qwen3-ASR-0.6B", QwenFiles)) with
         {
             DownloadUrl = "https://huggingface.co/qzxyz/qwen3asr_rk/tree/800ff333bfef5033f765f11306e3f6258d519aae/models"
@@ -49,15 +50,15 @@ public sealed class SpeechModelStore
         Define("fun-asr-nano", "Fun-ASR-Nano", "fun_asr_nano", new(
             "Fun-ASR-Nano/Fun-ASR-Nano-GGUF",
             ["Fun-ASR-Nano-Encoder-Adaptor.fp16.onnx", "Fun-ASR-Nano-CTC.fp16.onnx", "Fun-ASR-Nano-Decoder.q5_k.gguf", "tokens.txt"],
-            new("Fun-ASR-Nano-GGUF.zip", 834231292, "26A557923AEDC44F1A3033D0A9B9C7B13CBB551F57FB9FD4B15A67BB4B57F998"))),
+            new("Fun-ASR-Nano-GGUF.zip", 1000994173, "DE9DD9FDE38D2F0B6EAF50FC544B21F139894FAA87BDC1266A5C9BF530899C44"))),
         Define("sensevoice-small", "SenseVoice-Small", "sensevoice", new(
             "SenseVoice-Small/Sensevoice-Small-ONNX",
             ["SenseVoice-Encoder.fp16.onnx", "SenseVoice-CTC.fp16.onnx", "tokenizer.bpe.model"],
-            new("Sensevoice-Small-ONNX.zip", 433798984, "3948B5761F12DB1C01D7A7E596294B43B0316AA5C7A8DF77981E78573997DCBB"))),
+            new("Sensevoice-Small-ONNX.zip", 495833689, "67AE4ED07B9FF34FF3090D0FE60CA69D7218813C01E07250B296649290BD14F0"))),
         Define("paraformer", "Paraformer + CT-Transformer", "paraformer", new(
             "Paraformer/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-onnx",
             ["model.onnx", "tokens.txt"],
-            new("Paraformer.zip", 239979687, "A12A3F9791483329441C94AD759CBCF258D7246784A6D368CD3C591ADD4D888B")))
+            new("Paraformer.zip", 261181912, "2D674443D789A846E64FF5C02C884CC366660774C482B02084994146B8C3B123")))
     ]);
 
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> InstallGates = new(StringComparer.OrdinalIgnoreCase);
