@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-dictation.png" alt="LocalTypeless 主界面" style="max-width: 90%; border-radius: 8px;">
+  <img src="images/screenshot-dictation.png" alt="LocalTypeless 主界面" style="max-width: 90%; border-radius: 8px;">
 </p>
 
 ## 软件特色
@@ -60,13 +60,13 @@
 ### 界面预览
 
 <p align="center">
-  <img src="docs/screenshot-speech.png" alt="本地语音识别设置" width="48%" style="border-radius: 6px;">
+  <img src="images/screenshot-speech.png" alt="本地语音识别设置" width="48%" style="border-radius: 6px;">
   &nbsp;
-  <img src="docs/screenshot-roles.png" alt="后处理角色" width="48%" style="border-radius: 6px;">
+  <img src="images/screenshot-roles.png" alt="后处理角色" width="48%" style="border-radius: 6px;">
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-subtitles.png" alt="字幕文件生成" width="80%" style="border-radius: 6px;">
+  <img src="images/screenshot-subtitles.png" alt="字幕文件生成" width="80%" style="border-radius: 6px;">
 </p>
 
 ## 致谢与开发

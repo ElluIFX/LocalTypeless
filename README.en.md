@@ -37,7 +37,7 @@ Hold a shortcut to speak and release for instant local transcription; use a spok
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-dictation.png" alt="LocalTypeless Main Window" style="max-width: 90%; border-radius: 8px;">
+  <img src="images/screenshot-dictation.png" alt="LocalTypeless Main Window" style="max-width: 90%; border-radius: 8px;">
 </p>
 
 ## Highlights
@@ -60,13 +60,13 @@ Download `LocalTypeless-<version>-win-x64.zip` from [Releases](https://github.co
 ### Screenshots
 
 <p align="center">
-  <img src="docs/screenshot-speech.png" alt="Local Speech Recognition" width="48%" style="border-radius: 6px;">
+  <img src="images/screenshot-speech.png" alt="Local Speech Recognition" width="48%" style="border-radius: 6px;">
   &nbsp;
-  <img src="docs/screenshot-roles.png" alt="Post-Processing Roles" width="48%" style="border-radius: 6px;">
+  <img src="images/screenshot-roles.png" alt="Post-Processing Roles" width="48%" style="border-radius: 6px;">
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-subtitles.png" alt="Subtitle Generation" width="80%" style="border-radius: 6px;">
+  <img src="images/screenshot-subtitles.png" alt="Subtitle Generation" width="80%" style="border-radius: 6px;">
 </p>
 
 ## Acknowledgments & Development
