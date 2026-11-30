@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using WebRtcVadSharp;
 
 namespace LocalTypeless.Speech.Native;
 
 internal sealed class NativeQwenAsrEngine : IDisposable
 {
+    private const string TranscriptTag = "<asr_text>";
+
     private static readonly Dictionary<string, string> LanguageAliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["zh"] = "Chinese",
@@ -76,7 +79,7 @@ internal sealed class NativeQwenAsrEngine : IDisposable
         _idImEnd = _llama.TokenToId("<|im_end|>");
         _idAudioStart = _llama.TokenToId("<|audio_start|>");
         _idAudioEnd = _llama.TokenToId("<|audio_end|>");
-        _idAsrText = _llama.TokenToId("<asr_text>");
+        _idAsrText = _llama.TokenToId(TranscriptTag);
 
         _alignerModelDir = alignerModelDir;
         _alignerOnnxProvider = alignerOnnxProvider;
@@ -98,11 +101,21 @@ internal sealed class NativeQwenAsrEngine : IDisposable
         if (audioFrames == 0) return [];
 
         var langName = NormalizeLanguage(language);
-        var context = hotwords.Length > 0 ? string.Join(" ", hotwords) : null;
-        var (fullEmbd, nTotal) = BuildPromptEmbeddings(audioEmbd, audioFrames, audioDim, context, langName);
+        var context = hotwords.Length switch
+        {
+            0 => null,
+            1 => hotwords[0],
+            _ => $"Technical terms: {string.Join(", ", hotwords)}."
+        };
 
         sw.Restart();
-        var text = DecodeWithRetry(fullEmbd, nTotal, temperature);
+        var text = "";
+        if (string.IsNullOrWhiteSpace(context) || HasSpeechActivity(samples) ||
+            !ConfirmsNoSpeechWithoutHotwords(audioEmbd, audioFrames, audioDim))
+        {
+            var (fullEmbd, nTotal) = BuildPromptEmbeddings(audioEmbd, audioFrames, audioDim, context, langName);
+            text = DecodeWithRetry(fullEmbd, nTotal, temperature);
+        }
         var decodeMs = sw.ElapsedMilliseconds;
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -154,7 +167,7 @@ internal sealed class NativeQwenAsrEngine : IDisposable
     }
 
     private (float[] FullEmbd, int TotalTokens) BuildPromptEmbeddings(
-        float[] audioEmbd, int audioFrames, int audioDim, string? context, string? language)
+        float[] audioEmbd, int audioFrames, int audioDim, string? context, string? language, bool prefillTranscriptTag = true)
     {
         var prefixStr = $"system\n{(string.IsNullOrWhiteSpace(context) ? "You are a helpful assistant." : context)}";
         var prefixTokens = new List<int> { _idImStart };
@@ -167,7 +180,7 @@ internal sealed class NativeQwenAsrEngine : IDisposable
         var suffixHead = language is not null ? $"assistant\nlanguage {language}" : "assistant\n";
         var suffixTokens = new List<int> { _idAudioEnd, _idImEnd, _idImStart };
         suffixTokens.AddRange(_llama.Tokenize(suffixHead));
-        suffixTokens.Add(_idAsrText);
+        if (prefillTranscriptTag) suffixTokens.Add(_idAsrText);
 
         var nEmbd = _llama.EmbeddingDim;
         var nPre = prefixTokens.Count;
@@ -191,20 +204,13 @@ internal sealed class NativeQwenAsrEngine : IDisposable
 
     private string DecodeWithRetry(float[] fullEmbd, int nTotal, float initialTemp)
     {
-        var posArr = new int[nTotal * 4];
-        for (var i = 0; i < nTotal; i++)
-        {
-            posArr[i] = i;
-            posArr[nTotal + i] = i;
-            posArr[2 * nTotal + i] = i;
-        }
-
+        var positions = CreatePositions(nTotal);
         var temp = initialTemp;
         int[] stopTokens = [_idImEnd];
         for (var attempt = 0; attempt < 4; attempt++)
         {
             var (decoded, aborted) = _llama.Generate(
-                fullEmbd, nTotal, posArr, temp,
+                fullEmbd, nTotal, positions, temp,
                 topK: 50, topP: 1.0f,
                 seed: (uint)Random.Shared.Next(1, int.MaxValue),
                 maxNewTokens: 512,
@@ -212,14 +218,67 @@ internal sealed class NativeQwenAsrEngine : IDisposable
                 repeatWindow: 15,
                 checkPuncAt30: false);
 
-            var tagIdx = decoded.IndexOf("<asr_text>", StringComparison.Ordinal);
-            if (tagIdx >= 0)
-                decoded = decoded[(tagIdx + "<asr_text>".Length)..];
-
-            if (!aborted) return decoded.Trim();
+            if (!aborted)
+            {
+                var tag = decoded.IndexOf(TranscriptTag, StringComparison.Ordinal);
+                return (tag < 0 ? decoded : decoded[(tag + TranscriptTag.Length)..]).Trim();
+            }
             temp += 0.3f;
         }
         return "";
+    }
+
+    private bool ConfirmsNoSpeechWithoutHotwords(float[] audioEmbd, int audioFrames, int audioDim)
+    {
+        // Let the model produce its own language and transcription header for the same encoded audio.
+        var (embeddings, tokens) = BuildPromptEmbeddings(audioEmbd, audioFrames, audioDim,
+            context: null, language: null, prefillTranscriptTag: false);
+        var (decoded, aborted) = _llama.Generate(embeddings, tokens, CreatePositions(tokens), temperature: 0,
+            topK: 50, topP: 1.0f, seed: 0, maxNewTokens: 6, stopTokens: [_idImEnd],
+            repeatWindow: 0, checkPuncAt30: false);
+        if (aborted) return false;
+
+        var text = decoded.AsSpan().Trim();
+        var tag = text.IndexOf(TranscriptTag, StringComparison.Ordinal);
+        if (tag < 0) return text.IsEmpty || IsNoSpeechHeader(text);
+        return (tag == 0 || IsNoSpeechHeader(text[..tag])) && text[(tag + TranscriptTag.Length)..].Trim().IsEmpty;
+    }
+
+    private static bool HasSpeechActivity(ReadOnlySpan<float> samples)
+    {
+        const int frameSamples = 320;
+        // Require activity beyond the short initial burst that stationary noise can trigger.
+        const int minimumSpeechFrames = 6;
+        if (samples.Length < frameSamples * minimumSpeechFrames) return true;
+
+        using var vad = new WebRtcVad { OperatingMode = OperatingMode.VeryAggressive };
+        var frame = new short[frameSamples];
+        var speechFrames = 0;
+        for (var offset = 0; offset < samples.Length; offset += frameSamples)
+        {
+            var count = Math.Min(frameSamples, samples.Length - offset);
+            for (var index = 0; index < count; index++)
+                frame[index] = (short)Math.Clamp(MathF.Round(samples[offset + index] * 32768f), short.MinValue, short.MaxValue);
+            frame.AsSpan(count).Clear();
+            if (vad.HasSpeech(frame, SampleRate.Is16kHz, FrameLength.Is20ms) && ++speechFrames >= minimumSpeechFrames)
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsNoSpeechHeader(ReadOnlySpan<char> text) =>
+        text.Trim().Equals("language None", StringComparison.OrdinalIgnoreCase);
+
+    private static int[] CreatePositions(int tokens)
+    {
+        var positions = new int[tokens * 4];
+        for (var index = 0; index < tokens; index++)
+        {
+            positions[index] = index;
+            positions[tokens + index] = index;
+            positions[2 * tokens + index] = index;
+        }
+        return positions;
     }
 
     private (NativeWorkerToken[] Tokens, string? FallbackReason) RunIsolatedAligner(float[] samples, string text)

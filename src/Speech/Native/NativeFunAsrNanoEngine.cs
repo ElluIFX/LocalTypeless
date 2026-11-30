@@ -206,7 +206,7 @@ internal sealed class NativeFunAsrNanoEngine : IDisposable
             encodeSw.ElapsedMilliseconds,
             decodeSw.ElapsedMilliseconds,
             isFileTask ? alignSw.ElapsedMilliseconds : 0);
-        if (string.IsNullOrWhiteSpace(text)) return [];
+        if (string.IsNullOrWhiteSpace(text) || text == "/sil") return [];
 
         if (!isFileTask || ctcTokens.Count == 0)
             return [new NativeWorkerSegment(0, duration, text, [])];
