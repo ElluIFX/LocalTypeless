@@ -12,6 +12,7 @@
 - 默认以人工功能验证为主。仅在用户明确要求自动测试或无人值守验证时运行自动化测试、UI 自动化或 Windows Sandbox 验证；临时测试产物放入忽略目录并及时清理。
 - 未经用户明确要求不得提交。每个已完成且验证通过的独立功能单独提交，不混入版本推进；普通功能不得修改 `Directory.Build.props` 中的 `<Version>` 或创建 Tag。
 - 所有可见文字使用 `.resx` 资源键，`en-US`（默认）与 `zh-CN` 键集合及复合格式占位符必须一致，修改文案后运行 `pwsh -File ./tests/show-localization.ps1` 校验。
+- UI 文案必须简短克制，只写用户关心的核心用途或操作结果；禁止使用“A、B、C 与 D”式列功能排比句，禁止在界面中堆砌内部实现细节（如回退机制、环境变量 `PATH`、存储路径、协议/代理实现方式等）或冗余废话。
 - 设置页沿用 Glance 的结构规范：页面标题与副标题 + 卡片外粗体分组标题 + `SettingsPageRegistry` 统一注册设置行与折叠子项；同类操作沿用一致的控件布局与语气，中英文同步。
 - 新增或替换图标前核对 Fluent 官方图标码位与语义，仅使用准确传递操作含义的图标。
 - 严禁在日志、异常信息或仓库中记录用户语音转写正文、按键序列、剪贴板内容、自定义提示词或 API 凭据。
@@ -19,20 +20,20 @@
 ## 技术栈
 
 - Windows x64 桌面应用，.NET 10 (`net10.0-windows10.0.26100.0`)、WinUI 3（`Microsoft.WindowsAppSDK.WinUI`、`Microsoft.WindowsAppSDK.DWrite`）、Win32 原生互操作；最低 Windows 10 2004 (`10.0.19041.0`)。
-- 多进程非单文件自包含分发（`PublishSingleFile=false`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`），三个独立可执行文件共享同一根目录的 .NET 10 / WinUI 3 运行时与便携 C++ CRT：
-  - **`LocalTypeless.exe`**（普通权限 `asInvoker`）：WinUI 3 主进程、系统托盘、状态浮层、录音采集、LLM 后处理以及子进程监督保活。
-  - **`LocalTypeless.InputHost.exe`**（自提权 `runas`，用户拒绝 UAC 时自动降级为普通权限继续服务）：独立全局键鼠 Hook 进程，经按用户与会话隔离的命名管道与主进程通信，支持 500 ms 双向心跳保活，断连或父进程退出时立即卸载 Hook 并退出。
-  - **`LocalTypeless.SpeechHost.exe`**（普通权限）：独立原生语音识别与强制对齐宿主，采用二进制 `float32` PCM 帧管道通信。
-  - **`LocalTypeless.LlamaHost.exe`**（普通权限，纯 C++）：独立 GGUF Vulkan/CPU 解码与对齐宿主，彻底隔离 Vulkan 与 DirectML / .NET 进程上下文，经二进制管道由 `SpeechHost` 调用。
+- 安装根目录的 **`LocalTypeless.exe`** 是原生启动器（`asInvoker`），将启动参数传给 `Bin/LocalTypeless.exe`。应用、各宿主和随包分发的运行时与界面资源都在 `Bin/`（`PublishSingleFile=false`、`SelfContained=true`、`WindowsAppSDKSelfContained=true`）：
+  - **`Bin/LocalTypeless.exe`**：WinUI 3 主进程、系统托盘、状态浮层、录音采集、LLM 后处理以及子进程监督保活。
+  - **`Bin/LocalTypeless.InputHost.exe`**（自提权 `runas`，用户拒绝 UAC 时以普通权限继续服务）：独立全局键鼠 Hook 进程，经按用户与会话隔离的命名管道与主进程通信，支持 500 ms 双向心跳保活，断连或父进程退出时立即卸载 Hook 并退出。
+  - **`Bin/LocalTypeless.SpeechHost.exe`**：独立原生语音识别与强制对齐宿主，采用二进制 `float32` PCM 帧管道通信。
+  - **`Bin/LocalTypeless.LlamaHost.exe`**（纯 C++）：独立 GGUF Vulkan/CPU 解码与对齐宿主，隔离 Vulkan 与 DirectML / .NET 进程上下文，经二进制管道由 `SpeechHost` 调用。
 - 数据存储：SQLite（`Microsoft.Data.Sqlite`）用于听写历史与统计，JSON 用于配置与热词，Windows 当前用户 DPAPI（`System.Security.Cryptography.ProtectedData`）保护模型服务凭据。`Resources/` 目录不随发行包分发，仅在运行期存放用户下载的 `Models/` 与自动生成的 `Config/` 和日志。
-- 音频采集与媒体解码：`NAudio.Wasapi` 采集麦克风音频，同级 `FFmpeg/` 目录中的便携 `ffmpeg.exe` / `ffprobe.exe` 解码音视频文件，`Downloader` 负责模型包分段下载与校验。
-- 全原生本地语音识别运行时：无 Python 依赖，通过 C# P/Invoke 直接调用程序根目录下的 24 个原生 DLL（`onnxruntime.dll`、`DirectML.dll`、`llama.dll`、`ggml*.dll`、`sherpa-onnx-c-api.dll`），支持四套离线识别引擎：
+- 音频采集与媒体解码：`NAudio.Wasapi` 采集麦克风音频，FFmpeg 纳入 `Resources/FFmpeg/` 独立管理（不随发行包携带，可从官方 Windows 构建源一键下载或复用系统 `PATH`），`Downloader` 负责模型包分段下载与校验。
+- 全原生本地语音识别运行时：通过 C# P/Invoke 调用 `Bin/` 中的原生 DLL（`onnxruntime.dll`、`DirectML.dll`、`llama.dll`、`ggml*.dll`、`sherpa-onnx-c-api.dll`），支持四套离线识别引擎：
   - **Qwen3-ASR**（1.7B Q5_K / Q4_K 及本地导入的兼容 0.6B 权重）：ONNX 编码器（DirectML/CPU）+ GGUF 解码器（Vulkan/CPU，异常自动降级 CPU）；文件字幕额外使用 `LocalTypeless.SpeechHost.exe --aligner-worker` 独立进程运行 **Qwen3-ForcedAligner-0.6B** 对齐时间戳。
   - **Fun-ASR-Nano**：ONNX 编码器 + CTC + GGUF 解码器，支持热词与 Needleman-Wunsch 时间戳对齐。
   - **SenseVoice-Small**：ONNX + CTC + 纯 C# SentencePiece 词表解析，支持语言选择、文本规范化与时间戳。
   - **Paraformer**：`sherpa-onnx` C API CPU 识别与原生时间戳，配套 CT-Transformer 标点模型（复用同一份 DirectML 版 `onnxruntime.dll`）。
 - 远程 LLM 后处理与提示词生成：支持 **OpenAI**、**Anthropic**、**Gemini** 三种兼容协议，支持流式输出、首字延迟/吞吐统计、Token 用量累计以及思考模式自动降级。
-- 开源许可证：GNU General Public License v3.0（见根目录 `LICENSE`）；第三方运行时与模型许可集中于 `licenses/`，构建时复制到程序根目录 `Licenses/`。
+- 开源许可证：GNU General Public License v3.0（见根目录 `LICENSE`）。第三方运行时与模型许可集中于 `licenses/`，构建时复制到 `Bin/Licenses/`。
 
 ## 架构索引
 
@@ -43,7 +44,7 @@
 | `LocalTypeless.SpeechHost` | 普通权限独立语音推理与 `--aligner-worker` 强制对齐宿主进程 | `src/SpeechHost/Program.cs` |
 | `LocalTypeless.InputHost` | 自提权全局键鼠 Hook 宿主进程与命名管道客户端 | `src/InputHost/Program.cs`, `src/InputHost/InputHookEngine.cs` |
 | `LocalTypeless` (App) | 普通权限 WinUI 3 主窗口、导航与设置注册、InputHost 保活监督、状态浮层、选区读取与文本投递、系统托盘 | `src/App/Program.cs`, `MainWindow.xaml.cs`, `src/App/Desktop/InputHostSupervisor.cs`, `src/App/Desktop/NativeHotkeys.cs` |
-| 构建与发布脚本 | 三进程自包含发布、24-DLL 原生运行库组装、FFmpeg 构建与不含 `Resources/` 的便携 Release 打包 | `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-native-runtime.ps1`, `scripts/build-ffmpeg.sh` |
+| 构建与发布脚本 | 原生启动器与自包含应用构建、原生运行库组装、FFmpeg 构建及便携发布打包 | `src/Launcher/main.cpp`, `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-native-runtime.ps1`, `scripts/build-ffmpeg.sh` |
 
 运行链路：
 
@@ -77,8 +78,8 @@
 - 角色提示词通过独立系统消息传递规则，通过结构化用户消息传递数据；仅在提示词包含对应 `{{variable}}` 时才采集 `selection` / `clipboard` / `hotword`。
 - 角色编辑器内置的提示词生成与优化功能启用协议对应的思考参数，失败时静默回退至非思考请求；元提示词明确变量会在运行时直接替换为实际正文，禁止用反引号包裹占位符，优化模式保留原结构做最小增量改动。
 - 选区读取优先原生接口与 UIA，回退剪贴板复制路径时必须先备份并在读取后恢复；粘贴后策略（还原、清空、保留）须保护用户在粘贴期间新复制的内容。
-- 所有本地数据、配置、统计、DPAPI 凭据、日志和模型路径均从可执行文件所在目录解析，默认位于同级 `Resources/` 目录。
-- 自动更新通过 GitHub Releases API 检查 `vYYYY.MM.DD[.N]`，严格校验下载域名、文件大小与 SHA-256（优先读取 Release Asset `digest`，回退至 `SHA256SUMS.txt`），通过后台脚本等待主进程及子进程退出后覆盖程序根目录文件并在失败时回滚，全程跳过并保留同级 `Resources/` 目录。
+- 模型、配置、统计、DPAPI 凭据和日志保存在安装根目录的 `Resources/`。Windows 登录计划任务运行外层启动器。
+- 自动更新通过 GitHub Releases API 检查 `vYYYY.MM.DD[.N]`，校验下载域名、文件大小与 SHA-256（优先读取 Release Asset `digest`，回退至 `SHA256SUMS.txt`）。应用退出后，更新器替换 `Bin/`、启动器和根目录的 `LICENSE`，失败时回滚。用户的 `Resources/` 保留在原位。
 
 ### 依赖、配置与可移植性
 
@@ -88,7 +89,7 @@
 
 ### 多进程打包与沙盒回归规则
 
-- 三进程（`LocalTypeless.exe`、`LocalTypeless.InputHost.exe`、`LocalTypeless.SpeechHost.exe`）共享同一根目录下的未裁剪自包含 .NET 10 与 WinUI 3 运行时，避免跨进程共享 BCL 引发的裁剪缺失风险，同时保持 `BuiltInComInteropSupport=true` 与 `JsonSerializerIsReflectionEnabledByDefault=true`。
+- WinUI 主进程、`InputHost` 和 `SpeechHost` 共享 `Bin/` 中未裁剪的自包含 .NET 10 与 WinUI 3 运行时，保持 `BuiltInComInteropSupport=true` 与 `JsonSerializerIsReflectionEnabledByDefault=true`。
 - **发布前强制沙盒回归**：凡涉及依赖升级、发布配置、COM/WinRT 调用、序列化、多进程监督或新增页面/弹窗的改动，发版前使用 `windows-sandbox-automation` 将不含 `Resources/` 的新发布目录推送至 Windows Sandbox，验证普通权限启动、`InputHost` 自动拉起与管道连接、各主页面与设置页就绪、退出后零孤儿进程，并确认 `Resources/Config/diagnostics.log` 零错误记录。
 
 ## 构建、调试与验证
@@ -96,16 +97,16 @@
 常用命令：
 
 ```powershell
-# 完整便携构建（含可执行文件、SpeechRuntime、FFmpeg、默认模型与许可）并启动
+# 组装完整便携目录并通过外层启动器运行
 pwsh -File ./scripts/build.ps1
 
-# 仅编译单文件 Release x64 可执行文件（不重新组装 Resources）
+# 编译 Release x64 应用与托管依赖
 dotnet publish src/App/LocalTypeless.csproj -c Release -r win-x64 --disable-build-servers -p:Platform=x64 -p:PublishProfile=win-x64
 
 # 校验中英文资源键与格式参数一致性
 pwsh -File ./tests/show-localization.ps1
 
-# 生成含 SpeechRuntime、FFmpeg 与 Licenses（不含 Models 与 Config）的版本发布包及 SHA256SUMS.txt
+# 生成便携发布包与 SHA256SUMS.txt
 pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
 ```
 
@@ -131,7 +132,7 @@ pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
 
 1. 仅在用户明确要求时推进。版本采用日期格式 `YYYY.MM.DD[.N]`，同步更新 `Directory.Build.props` 中的 `<Version>`、`CHANGELOG.md` 和 `.github/release-notes/vVERSION.md`，单独提交 `chore(release): VERSION`。
 2. Release note 只写本版本用户可感知变更；不堆砌通用模板章节。
-3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过，并生成含 `LocalTypeless.exe`、`LICENSE` 及 `Resources/{SpeechRuntime,FFmpeg,Licenses}`（不含 `Models` 与 `Config`）的便携发行包与 `SHA256SUMS.txt`。
+3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过。发行包包含 `LocalTypeless.exe`、`Bin/` 和 `LICENSE`，第三方许可位于 `Bin/Licenses/`，`Resources/` 在运行时创建。
 4. 推送 `main`，在 Release 提交上创建 annotated Tag `vVERSION` 并推送。Tag 不移动、不复用，发布失败后使用新修订版本 `YYYY.MM.DD.N`。
 5. 通过 `gh release create` 发布 GitHub Release 并上传 `artifacts/release/` 中的版本资产与 `SHA256SUMS.txt`，公开前核对标题、正文、Tag、资产列表与哈希摘要。
 6. 发布后确认 Release URL、Tag 指向、`main` 同步与本地工作区干净。

@@ -308,55 +308,57 @@ public static class AppUpdater
 
     public static bool StageAndLaunchUpdate(
         string zipPath,
-        string version,
-        string currentExecutablePath,
+        string launcherPath,
         int currentProcessId)
     {
-        if (!File.Exists(zipPath) || string.IsNullOrWhiteSpace(currentExecutablePath))
+        if (!File.Exists(zipPath) || !File.Exists(launcherPath) ||
+            !string.Equals(Path.GetFileName(launcherPath), "LocalTypeless.exe", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        var updatesRoot = Path.Combine(Path.GetTempPath(), "LocalTypeless", "Updates");
-        var stageDir = Path.Combine(updatesRoot, $"stage-{NormalizeVersion(version)}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(stageDir);
-
+        string? stageDir = null;
+        var launched = false;
         try
         {
+            launcherPath = Path.GetFullPath(launcherPath);
+            var installDirectory = Path.GetDirectoryName(launcherPath)!;
+            stageDir = Path.Combine(installDirectory, $".localtypeless-update-{Guid.NewGuid():N}");
             var payloadDir = Path.Combine(stageDir, "payload");
             Directory.CreateDirectory(payloadDir);
+            var payloadPrefix = payloadDir + Path.DirectorySeparatorChar;
 
             using (var archive = ZipFile.OpenRead(zipPath))
             {
                 foreach (var entry in archive.Entries)
                 {
                     if (string.IsNullOrEmpty(entry.Name)) continue;
-                    var normalized = entry.FullName.Replace('\\', '/').TrimStart('/');
-                    if (normalized.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(normalized))
+                    var normalized = entry.FullName.Replace('\\', '/');
+                    if (normalized.Contains("..", StringComparison.Ordinal) || normalized.Contains(':') || Path.IsPathRooted(normalized))
                         return false;
 
-                    // Strip optional single top-level LocalTypeless/ prefix in release archives
                     var relative = normalized.StartsWith("LocalTypeless/", StringComparison.OrdinalIgnoreCase)
                         ? normalized["LocalTypeless/".Length..]
                         : normalized;
-                    if (string.IsNullOrWhiteSpace(relative)) continue;
-
-                    // Never overwrite user Resources/ (Models, Config, logs)
                     if (relative.StartsWith("Resources/", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(relative, "Resources", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    var dest = Path.GetFullPath(Path.Combine(payloadDir, relative));
-                    if (!dest.StartsWith(Path.GetFullPath(payloadDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    if (!relative.StartsWith("Bin/", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(relative, "LocalTypeless.exe", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(relative, "LICENSE", StringComparison.OrdinalIgnoreCase))
                         return false;
 
-                    var parent = Path.GetDirectoryName(dest);
-                    if (!string.IsNullOrEmpty(parent))
-                        Directory.CreateDirectory(parent);
-                    entry.ExtractToFile(dest, overwrite: true);
+                    var dest = Path.GetFullPath(Path.Combine(payloadDir, relative));
+                    if (!dest.StartsWith(payloadPrefix, StringComparison.OrdinalIgnoreCase))
+                        return false;
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                    entry.ExtractToFile(dest);
                 }
             }
 
-            var stagedExe = Path.Combine(payloadDir, "LocalTypeless.exe");
-            if (!File.Exists(stagedExe) || new FileInfo(stagedExe).Length == 0)
+            var launcher = new FileInfo(Path.Combine(payloadDir, "LocalTypeless.exe"));
+            var application = new FileInfo(Path.Combine(payloadDir, "Bin", "LocalTypeless.exe"));
+            if (!launcher.Exists || launcher.Length == 0 || !application.Exists || application.Length == 0)
                 return false;
 
             var scriptPath = Path.Combine(stageDir, "apply-update.ps1");
@@ -364,87 +366,115 @@ public static class AppUpdater
 param(
     [int] $ProcessId,
     [string] $TargetExe,
-    [string] $PayloadDir,
-    [string] $ZipPath,
-    [string] $StageDir
+    [string] $ZipPath
 )
 
 $ErrorActionPreference = 'Stop'
+$targetDir = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($TargetExe))
+$stageDir = [IO.Path]::GetFullPath($PSScriptRoot)
+if ([IO.Directory]::GetParent($stageDir).FullName -ine $targetDir -or
+    [IO.Path]::GetFileName($stageDir) -notmatch '^\.localtypeless-update-[0-9a-f]{32}$') {
+    exit 1
+}
 
-try {
-    $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-    if ($proc) {
-        $null = $proc.WaitForExit(15000)
+$payloadDir = Join-Path $stageDir 'payload'
+$backupDir = Join-Path $stageDir 'backup'
+$components = @('Bin', 'LICENSE', 'LocalTypeless.exe') | Where-Object {
+    Test-Path -LiteralPath (Join-Path $payloadDir $_)
+}
+$existingLicenses = Get-Item -LiteralPath (Join-Path $targetDir 'Licenses') -Force -ErrorAction SilentlyContinue
+$backupComponents = @($components)
+if ($existingLicenses -and $existingLicenses.PSIsContainer -and
+    -not ($existingLicenses.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    $backupComponents += 'Licenses'
+}
+
+function Move-Component([string] $SourceDir, [string] $DestinationDir, [string] $Name) {
+    $source = Join-Path $SourceDir $Name
+    $destination = Join-Path $DestinationDir $Name
+    $item = Get-Item -LiteralPath $source -Force
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'Cannot replace a linked application component.'
     }
-} catch {}
+    if ($item.PSIsContainer) {
+        [IO.Directory]::Move($source, $destination)
+    } else {
+        [IO.File]::Move($source, $destination)
+    }
+}
 
-$targetDir = Split-Path -Parent $TargetExe
-foreach ($childName in @('LocalTypeless.InputHost', 'LocalTypeless.SpeechHost', 'LocalTypeless.LlamaHost')) {
-    try {
-        Get-Process -Name $childName -ErrorAction SilentlyContinue | Where-Object {
-            $_.Path -and $_.Path.StartsWith($targetDir, [StringComparison]::OrdinalIgnoreCase)
-        } | ForEach-Object {
-            if (-not $_.WaitForExit(3000)) {
-                try { $_.Kill() } catch {}
+$removeStage = $true
+try {
+    $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if ($process -and -not $process.WaitForExit(15000)) { exit 1 }
+
+    $processDirectories = @($targetDir, (Join-Path $targetDir 'Bin'))
+    foreach ($childName in @('LocalTypeless.InputHost', 'LocalTypeless.SpeechHost', 'LocalTypeless.LlamaHost')) {
+        try {
+            Get-Process -Name $childName -ErrorAction SilentlyContinue | Where-Object {
+                $_.Path -and $processDirectories -contains [IO.Path]::GetDirectoryName($_.Path)
+            } | ForEach-Object {
+                if (-not $_.WaitForExit(3000)) {
+                    try { $_.Kill() } catch {}
+                }
             }
+        } catch {}
+    }
+
+    $null = [IO.Directory]::CreateDirectory($backupDir)
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        try {
+            foreach ($name in $backupComponents) {
+                if (Test-Path -LiteralPath (Join-Path $targetDir $name)) {
+                    Move-Component $targetDir $backupDir $name
+                }
+                if ($name -in $components) {
+                    Move-Component $payloadDir $targetDir $name
+                }
+            }
+            $launcher = Start-Process -FilePath $TargetExe -WorkingDirectory $targetDir -PassThru
+            if ($launcher.WaitForExit(1000) -and $launcher.ExitCode -ne 0) {
+                throw 'Updated application launcher failed.'
+            }
+            exit 0
+        } catch {
+            foreach ($name in $backupComponents) {
+                try {
+                    if ($name -in $components -and -not (Test-Path -LiteralPath (Join-Path $payloadDir $name))) {
+                        Move-Component $targetDir $payloadDir $name
+                    }
+                    if (Test-Path -LiteralPath (Join-Path $backupDir $name)) {
+                        Move-Component $backupDir $targetDir $name
+                    }
+                } catch {
+                    $removeStage = $false
+                }
+            }
+            if (-not $removeStage) { exit 1 }
+            Start-Sleep -Milliseconds 300
         }
-    } catch {}
-}
+    }
 
-Start-Sleep -Milliseconds 300
-
-$backupExe = "$TargetExe.bak"
-$replaced = $false
-
-for ($attempt = 1; $attempt -le 20; $attempt++) {
     try {
-        if (Test-Path -LiteralPath $backupExe) {
-            Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
-        }
-        if (Test-Path -LiteralPath $TargetExe) {
-            Move-Item -LiteralPath $TargetExe -Destination $backupExe -Force
-        }
-
-        Get-ChildItem -LiteralPath $PayloadDir -Force | ForEach-Object {
-            if ($_.Name -ieq 'Resources') { return }
-            $dest = Join-Path $targetDir $_.Name
-            Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force
-        }
-
-        if (Test-Path -LiteralPath $TargetExe) {
-            $replaced = $true
-            break
-        }
-        throw 'Target executable missing after copy.'
-    } catch {
-        if ((Test-Path -LiteralPath $backupExe) -and -not (Test-Path -LiteralPath $TargetExe)) {
-            try { Move-Item -LiteralPath $backupExe -Destination $TargetExe -Force } catch {}
-        }
-        Start-Sleep -Milliseconds 300
+        Start-Process -FilePath $TargetExe -WorkingDirectory $targetDir
+    } catch {}
+    exit 1
+} finally {
+    if ($removeStage) {
+        Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+        try { [IO.Directory]::Delete($stageDir, $true) } catch {}
     }
 }
-
-if ($replaced -and (Test-Path -LiteralPath $backupExe)) {
-    Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
-}
-
-try {
-    Start-Process -FilePath $TargetExe -WorkingDirectory $targetDir
-} catch {}
-
-Start-Sleep -Seconds 2
-Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath $StageDir -Recurse -Force -ErrorAction SilentlyContinue
 """;
             File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden,
-                WorkingDirectory = updatesRoot
+                WorkingDirectory = installDirectory
             };
             startInfo.ArgumentList.Add("-NoProfile");
             startInfo.ArgumentList.Add("-ExecutionPolicy");
@@ -456,21 +486,24 @@ Remove-Item -LiteralPath $StageDir -Recurse -Force -ErrorAction SilentlyContinue
             startInfo.ArgumentList.Add("-ProcessId");
             startInfo.ArgumentList.Add(currentProcessId.ToString());
             startInfo.ArgumentList.Add("-TargetExe");
-            startInfo.ArgumentList.Add(currentExecutablePath);
-            startInfo.ArgumentList.Add("-PayloadDir");
-            startInfo.ArgumentList.Add(payloadDir);
+            startInfo.ArgumentList.Add(launcherPath);
             startInfo.ArgumentList.Add("-ZipPath");
             startInfo.ArgumentList.Add(zipPath);
-            startInfo.ArgumentList.Add("-StageDir");
-            startInfo.ArgumentList.Add(stageDir);
 
             using var process = Process.Start(startInfo);
-            return process is not null;
+            launched = process is not null;
+            return launched;
         }
         catch
         {
-            try { Directory.Delete(stageDir, recursive: true); } catch { }
             return false;
+        }
+        finally
+        {
+            if (!launched && stageDir is not null)
+            {
+                try { Directory.Delete(stageDir, recursive: true); } catch { }
+            }
         }
     }
 

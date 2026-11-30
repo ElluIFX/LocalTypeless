@@ -27,12 +27,14 @@ function Get-WorkspacePath([string] $Path) {
     return $absolute
 }
 
-function Move-ReleaseDirectory([string] $Source, [string] $Destination) {
+function Move-BuildEntry([string] $Source, [string] $Destination) {
     $sourcePath = Get-WorkspacePath $Source
     $targetPath = Get-WorkspacePath $Destination
+    $isDirectory = Test-Path -LiteralPath $sourcePath -PathType Container
     for ($attempt = 1; $attempt -le 12; $attempt++) {
         try {
-            [IO.Directory]::Move($sourcePath, $targetPath)
+            if ($isDirectory) { [IO.Directory]::Move($sourcePath, $targetPath) }
+            else { [IO.File]::Move($sourcePath, $targetPath) }
             return
         }
         catch {
@@ -48,10 +50,47 @@ function Move-ReleaseDirectory([string] $Source, [string] $Destination) {
 function Remove-BuildWorkspace {
     $directory = Get-WorkspacePath 'artifacts/.build'
     if (Test-Path -LiteralPath $directory -PathType Container) {
-        Get-ChildItem -LiteralPath $directory -Force | Where-Object { $_.Name -notlike 'sandbox-*' } | ForEach-Object {
+        Get-ChildItem -LiteralPath $directory -Force | Where-Object { $_.Name -ne 'previous' -and $_.Name -notlike 'sandbox-*' } | ForEach-Object {
             Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+}
+
+function Install-PortableBuild([string] $Stage, [string] $Destination, [string] $Backup) {
+    $stagedEntries = @(Get-ChildItem -LiteralPath $Stage -Force)
+    $managedNames = @($stagedEntries.Name) + @(Get-ChildItem -LiteralPath (Join-Path $Stage 'Bin') -Force |
+        Where-Object Name -ine 'Licenses' | Select-Object -ExpandProperty Name)
+    $null = New-Item -ItemType Directory -Path $Destination -Force
+    $null = New-Item -ItemType Directory -Path $Backup
+    $movedToBackup = [Collections.Generic.List[string]]::new()
+    $installed = [Collections.Generic.List[string]]::new()
+
+    try {
+        foreach ($entry in Get-ChildItem -LiteralPath $Destination -Force) {
+            $legacyBinary = !$entry.PSIsContainer -and $entry.Name -match '^LocalTypeless\..+\.(dll|exe)$'
+            $legacyLicenses = $entry.Name -ieq 'Licenses' -and $entry.PSIsContainer -and
+                -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)
+            if ($entry.Name -ieq 'Resources' -or ($entry.Name -notin $managedNames -and !$legacyBinary -and !$legacyLicenses)) { continue }
+            Move-BuildEntry $entry.FullName (Join-Path $Backup $entry.Name)
+            $movedToBackup.Add($entry.Name)
+        }
+        foreach ($entry in $stagedEntries) {
+            Move-BuildEntry $entry.FullName (Join-Path $Destination $entry.Name)
+            $installed.Add($entry.Name)
+        }
+    }
+    catch {
+        foreach ($name in $installed) {
+            Move-BuildEntry (Join-Path $Destination $name) (Join-Path $Stage $name)
+        }
+        foreach ($name in $movedToBackup) {
+            Move-BuildEntry (Join-Path $Backup $name) (Join-Path $Destination $name)
+        }
+        Remove-Item -LiteralPath (Get-WorkspacePath $Backup)
+        throw
+    }
+
+    Remove-Item -LiteralPath (Get-WorkspacePath $Backup) -Recurse -Force
 }
 
 function Copy-Notices([string] $Destination) {
@@ -73,7 +112,7 @@ function Copy-Notices([string] $Destination) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-ffmpeg.sh') -Destination $Destination
 }
 
-function Copy-ReleaseModels([string] $Source, [string] $Existing, [string] $Destination) {
+function Copy-ReleaseModels([string] $Source, [string] $Destination) {
     $bundled = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'bundled-models.json') | ConvertFrom-Json -AsHashtable
     foreach ($pack in $bundled.Keys) {
         $folder = New-Item -ItemType Directory -Force -Path (Join-Path $Destination $pack)
@@ -86,15 +125,6 @@ function Copy-ReleaseModels([string] $Source, [string] $Existing, [string] $Dest
         }
         $bundled[$pack] | ConvertTo-Json |
             Set-Content -LiteralPath (Join-Path $folder.FullName '.localtypeless-sha256.json') -Encoding utf8NoBOM
-    }
-    if (Test-Path -LiteralPath $Existing -PathType Container) {
-        foreach ($group in Get-ChildItem -LiteralPath $Existing -Directory) {
-            foreach ($pack in Get-ChildItem -LiteralPath $group.FullName -Directory) {
-                if (Test-Path -LiteralPath (Join-Path $Destination "$($group.Name)/$($pack.Name)")) { continue }
-                $folder = New-Item -ItemType Directory -Force -Path (Join-Path $Destination $group.Name)
-                Copy-Item -LiteralPath $pack.FullName -Destination $folder.FullName -Recurse
-            }
-        }
     }
 }
 
@@ -143,7 +173,7 @@ $isAdministrator = [Security.Principal.WindowsPrincipal]::new($identity).IsInRol
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if (!$isAdministrator -and $appProcesses.Count -gt 0) {
-    $parameters = foreach ($name in 'ModelsDirectory', 'CapsWriterPath', 'FFmpegPath', 'CppRuntimeDirectory') {
+    $parameters = foreach ($name in 'ModelsDirectory', 'NativeRuntimeSource', 'FFmpegPath', 'CppRuntimeDirectory') {
         if ($PSBoundParameters.ContainsKey($name)) {
             $path = (Resolve-Path -LiteralPath $PSBoundParameters[$name]).ProviderPath
             " -$name '" + $path.Replace("'", "''") + "'"
@@ -181,8 +211,11 @@ try {
         }
     }
 
-    if ((Test-Path -LiteralPath $previous) -and !(Test-Path -LiteralPath $output)) {
-        Move-ReleaseDirectory $previous $output
+    if (Test-Path -LiteralPath $previous) {
+        if (Test-Path -LiteralPath $output) {
+            throw "An interrupted deployment left a backup at $previous. Restore the previous build before rebuilding."
+        }
+        Move-BuildEntry $previous $output
     }
     Remove-BuildWorkspace
     try {
@@ -191,34 +224,6 @@ try {
             !(Test-Path -LiteralPath (Join-Path $output 'Resources/Models') -PathType Container)) {
             throw "The release directory contains unrelated files ($output)."
         }
-        $installedResources = Join-Path $output 'Resources'
-        $installedModels = Join-Path $installedResources 'Models'
-        if (!$ModelsDirectory) {
-            $ModelsDirectory = @($installedModels) |
-                Where-Object { Test-Path -LiteralPath (Join-Path $_ 'Qwen3-ASR/Qwen3-ASR-1.7B/qwen3_asr_llm.gguf') } |
-                Select-Object -First 1
-        }
-        if (!$FFmpegPath) {
-            $ffmpegCandidates = @(
-                (Join-Path $output 'FFmpeg/ffmpeg.exe'),
-                (Join-Path $installedResources 'FFmpeg/ffmpeg.exe')
-            )
-            $FFmpegPath = $ffmpegCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-            if (!$FFmpegPath) {
-                $ffmpegCommand = Get-Command ffmpeg.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-                $FFmpegPath = if ($ffmpegCommand) { $ffmpegCommand.Source }
-            }
-        }
-        if (!$FFmpegPath -or !(Test-Path -LiteralPath $FFmpegPath -PathType Leaf)) {
-            throw 'Specify -FFmpegPath with the path to ffmpeg.exe.'
-        }
-        $FFmpegPath = (Resolve-Path -LiteralPath $FFmpegPath).ProviderPath
-        $ffmpegDirectory = Split-Path -Parent $FFmpegPath
-        $probe = Join-Path $ffmpegDirectory 'ffprobe.exe'
-        if (!(Test-Path -LiteralPath $probe -PathType Leaf)) {
-            throw 'Place ffprobe.exe beside ffmpeg.exe.'
-        }
-
         Write-Host 'Building LocalTypeless multi-process Release x64...'
         $appBundle = Join-Path $work 'bundle'
         $inputBundle = Join-Path $work 'bundle-input'
@@ -264,68 +269,55 @@ try {
         }
 
         Write-Host 'Assembling the portable multi-process release...'
-        $null = New-Item -ItemType Directory -Path $stage
-        Copy-Item -Path (Join-Path $appBundle '*') -Destination $stage -Recurse -Force
+        $bin = Join-Path $stage 'Bin'
+        $null = New-Item -ItemType Directory -Path $bin -Force
+        Copy-Item -Path (Join-Path $appBundle '*') -Destination $bin -Recurse -Force
         foreach ($extraBundle in @($inputBundle, $speechBundle)) {
             Get-ChildItem -LiteralPath $extraBundle -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object {
-                $dest = Join-Path $stage $_.Name
+                $dest = Join-Path $bin $_.Name
                 if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'LocalTypeless.*') {
                     Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
                 }
             }
         }
-        Get-ChildItem -LiteralPath $stage -Filter '*.pdb' -Recurse -File | Remove-Item -Force -ErrorAction SilentlyContinue
+        Get-ChildItem -LiteralPath $bin -Filter '*.pdb' -Recurse -File | Remove-Item -Force -ErrorAction SilentlyContinue
+
+        Write-Host 'Compiling the LocalTypeless launcher...'
+        $launcherDir = Join-Path $repository 'src/Launcher'
+        $launcherSrc = Join-Path $launcherDir 'main.cpp'
+        $launcherRc = Join-Path $launcherDir 'Launcher.rc'
+        $launcherRes = Join-Path $work 'Launcher.res'
+        $launcherOut = Join-Path $stage 'LocalTypeless.exe'
+        $launcherObj = Join-Path $work 'Launcher.obj'
+        & cmd.exe /c "call `"$vcvars`" >nul 2>&1 && rc.exe /nologo /I `"$launcherDir`" /fo `"$launcherRes`" `"$launcherRc`" && cl.exe /nologo /std:c++17 /W4 /WX /EHsc /O1 /MT /DUNICODE /D_UNICODE /Fe:`"$launcherOut`" /Fo:`"$launcherObj`" `"$launcherSrc`" `"$launcherRes`" /link /SUBSYSTEM:WINDOWS"
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $launcherOut -PathType Leaf)) {
+            throw "Launcher compilation failed with exit code $LASTEXITCODE."
+        }
 
         $licensePath = Join-Path $repository 'LICENSE'
         if (Test-Path -LiteralPath $licensePath -PathType Leaf) {
             Copy-Item -LiteralPath $licensePath -Destination (Join-Path $stage 'LICENSE') -Force
         }
 
-        $media = New-Item -ItemType Directory -Path (Join-Path $stage 'FFmpeg') -Force
-        Copy-Item -LiteralPath $FFmpegPath, $probe -Destination $media.FullName -Force
-        Get-ChildItem -LiteralPath $ffmpegDirectory -File -Filter '*.dll' |
-            Where-Object Name -Match '^(av(codec|device|filter|format|util)|sw(resample|scale)|postproc|libwinpthread)-\d+\.dll$' |
-            Copy-Item -Destination $media.FullName -Force
-        Copy-Notices (Join-Path $stage 'Licenses')
+        Copy-Notices (Join-Path $bin 'Licenses')
 
-        $nativeArgs = @{ OutputPath = $stage }
+        $nativeArgs = @{ OutputPath = $bin }
         if ($NativeRuntimeSource) { $nativeArgs.SourcePath = $NativeRuntimeSource }
         & (Join-Path $PSScriptRoot 'build-native-runtime.ps1') @nativeArgs
 
-        $resources = Join-Path $stage 'Resources'
-        $null = New-Item -ItemType Directory -Path $resources -Force
         if ($ModelsDirectory) {
-            Copy-ReleaseModels $ModelsDirectory $installedModels (Join-Path $resources 'Models')
-        }
-        $config = Join-Path $installedResources 'Config'
-        if (Test-Path -LiteralPath $config -PathType Container) {
-            Copy-Item -LiteralPath $config -Destination $resources -Recurse
-        } else {
-            $null = New-Item -ItemType Directory -Path (Join-Path $resources 'Config')
+            $stagedModels = Join-Path $work 'bundled-models'
+            Copy-ReleaseModels $ModelsDirectory $stagedModels
         }
 
-        $moved = $false
-        try {
-            if (Test-Path -LiteralPath $output) { Move-ReleaseDirectory $output $previous }
-            Move-ReleaseDirectory $stage $output
-            $moved = $true
-        } catch {
-            if ((Test-Path -LiteralPath $previous) -and -not (Test-Path -LiteralPath $output)) {
-                Move-ReleaseDirectory $previous $output
-            }
-            Write-Host "Directory move blocked ($($_.Exception.Message)); updating $output in-place while preserving Resources/..."
-            if (-not (Test-Path -LiteralPath $output)) {
-                $null = New-Item -ItemType Directory -Path $output -Force
-            }
-            Get-ChildItem -LiteralPath $output -Force | Where-Object { $_.Name -ine 'Resources' } | ForEach-Object {
-                Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            Get-ChildItem -LiteralPath $stage -Force | Where-Object { $_.Name -ine 'Resources' } | ForEach-Object {
-                Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $output $_.Name) -Recurse -Force
-            }
-            $moved = $true
+        Install-PortableBuild $stage $output $previous
+        $resources = Join-Path $output 'Resources'
+        $null = New-Item -ItemType Directory -Path (Join-Path $resources 'Config') -Force
+        if ($ModelsDirectory) {
+            $installedModels = Join-Path $resources 'Models'
+            $null = New-Item -ItemType Directory -Path $installedModels -Force
+            Copy-Item -Path (Join-Path $stagedModels '*') -Destination $installedModels -Recurse -Force
         }
-        if (-not $moved) { throw "Failed to deploy $stage to $output." }
     } finally {
         if ((Test-Path -LiteralPath $output) -or !(Test-Path -LiteralPath $previous)) {
             Remove-BuildWorkspace
@@ -338,8 +330,10 @@ try {
         return
     }
     Write-Host "Launching $executable (normal privilege; InputHost handles elevation)"
-    $running = Start-Process -FilePath $executable -WorkingDirectory $output -PassThru
-    Write-Host "LocalTypeless started (PID $($running.Id))."
+    $launcher = Start-Process -FilePath $executable -WorkingDirectory $output -PassThru
+    if (!$launcher.WaitForExit(15000)) { throw 'LocalTypeless launcher did not exit.' }
+    if ($launcher.ExitCode -ne 0) { throw "LocalTypeless launcher failed with exit code $($launcher.ExitCode)." }
+    Write-Host 'LocalTypeless started.'
 } finally {
     $buildLock.Dispose()
 }

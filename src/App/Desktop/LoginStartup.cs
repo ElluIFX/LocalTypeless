@@ -63,8 +63,7 @@ public static class LoginStartup
 
         internal Scheduler()
         {
-            _executable = Path.GetFullPath(Environment.ProcessPath ??
-                throw new InvalidOperationException("Could not determine the executable path."));
+            _executable = PortableResources.LauncherPath;
             using var identity = WindowsIdentity.GetCurrent();
             _user = identity.User ?? throw new InvalidOperationException("Could not determine the current Windows user.");
             string pathHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_executable.ToUpperInvariant())));

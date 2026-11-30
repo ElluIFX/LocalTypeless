@@ -299,9 +299,8 @@ public sealed partial class MainWindow
         SetUpdateDownloadUi(active: true, indeterminate: true, progressPercent: 100,
             SettingsText("UpdateInstallingStatus"), canCancel: false);
 
-        var currentExe = Environment.ProcessPath ?? "";
         var launched = await Task.Run(() =>
-            AppUpdater.StageAndLaunchUpdate(download.ZipPath, asset.Version, currentExe, Environment.ProcessId));
+            AppUpdater.StageAndLaunchUpdate(download.ZipPath, PortableResources.LauncherPath, Environment.ProcessId));
 
         _updateDownloadBusy = false;
         if (launched)

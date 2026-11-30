@@ -33,28 +33,24 @@ Write-Host "Checking localization resources..."
 & (Join-Path $repository 'tests/show-localization.ps1') | Out-Null
 
 $artifactsDirectory = Join-Path $repository 'artifacts'
-$installedResources = Join-Path $artifactsDirectory 'LocalTypeless/Resources'
 $workDirectory = Join-Path $artifactsDirectory '.build'
-$releaseDirectory = Join-Path $artifactsDirectory 'release'
-$stagingDirectory = Join-Path $artifactsDirectory 'release-staging'
-$bundleExecutable = Join-Path $workDirectory 'bundle/LocalTypeless.exe'
-
-if (-not $FFmpegPath) {
-    $FFmpegPath = Join-Path $installedResources 'FFmpeg/ffmpeg.exe'
-    if (-not (Test-Path -LiteralPath $FFmpegPath -PathType Leaf)) {
-        $ffmpegCommand = Get-Command ffmpeg.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $FFmpegPath = if ($ffmpegCommand) { $ffmpegCommand.Source }
+function Get-ReleaseDirectory([string] $Name) {
+    $directory = [IO.Path]::GetFullPath((Join-Path $artifactsDirectory $Name))
+    if ([IO.Path]::GetDirectoryName($directory) -ne $artifactsDirectory) {
+        throw "The release directory must be inside $artifactsDirectory ($directory)."
     }
+    foreach ($path in $artifactsDirectory, $directory) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if ($item -and (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+            throw "The release directory must not use a file or directory link ($path)."
+        }
+    }
+    return $directory
 }
-if (-not $FFmpegPath -or -not (Test-Path -LiteralPath $FFmpegPath -PathType Leaf)) {
-    throw 'Specify -FFmpegPath with the path to ffmpeg.exe.'
-}
-$FFmpegPath = (Resolve-Path -LiteralPath $FFmpegPath).ProviderPath
-$ffmpegDirectory = Split-Path -Parent $FFmpegPath
-$ffprobePath = Join-Path $ffmpegDirectory 'ffprobe.exe'
-if (-not (Test-Path -LiteralPath $ffprobePath -PathType Leaf)) {
-    throw 'Place ffprobe.exe beside ffmpeg.exe.'
-}
+
+$releaseDirectory = Get-ReleaseDirectory 'release'
+$stagingDirectory = Get-ReleaseDirectory 'release-staging'
+$bundleExecutable = Join-Path $workDirectory 'bundle/LocalTypeless.exe'
 
 if (Test-Path -LiteralPath $releaseDirectory) {
     Remove-Item -LiteralPath $releaseDirectory -Recurse -Force
@@ -65,7 +61,7 @@ if (Test-Path -LiteralPath $stagingDirectory) {
 $null = New-Item -ItemType Directory -Path $releaseDirectory -Force
 $null = New-Item -ItemType Directory -Path $stagingDirectory -Force
 
-Write-Host "Publishing LocalTypeless $version ($Platform, multi-process native runtime + FFmpeg, no Resources/)..."
+Write-Host "Publishing LocalTypeless $version ($Platform, multi-process native runtime, no Resources/)..."
 $project = Join-Path $repository 'src/App/LocalTypeless.csproj'
 $publishArgs = @(
     'publish', $project,
@@ -146,36 +142,48 @@ function Copy-Notices([string] $Destination) {
 
 $packageName = "LocalTypeless-$version-win-$Platform"
 $packageRoot = Join-Path $stagingDirectory $packageName
-$null = New-Item -ItemType Directory -Path $packageRoot -Force
+$bin = Join-Path $packageRoot 'Bin'
+$null = New-Item -ItemType Directory -Path $bin -Force
 
-Copy-Item -Path (Join-Path $workDirectory 'bundle\*') -Destination $packageRoot -Recurse -Force
+Copy-Item -Path (Join-Path $workDirectory 'bundle\*') -Destination $bin -Recurse -Force
 foreach ($extraBundle in @($inputBundle, $speechBundle)) {
     Get-ChildItem -LiteralPath $extraBundle -File | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object {
-        $dest = Join-Path $packageRoot $_.Name
+        $dest = Join-Path $bin $_.Name
         if (-not (Test-Path -LiteralPath $dest) -or $_.Name -like 'LocalTypeless.*') {
             Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
         }
     }
 }
-Get-ChildItem -LiteralPath $packageRoot -Filter '*.pdb' -Recurse -File | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath $bin -Filter '*.pdb' -Recurse -File | Remove-Item -Force -ErrorAction SilentlyContinue
+
+Write-Host 'Compiling the LocalTypeless launcher...'
+$launcherDir = Join-Path $repository 'src/Launcher'
+$launcherSrc = Join-Path $launcherDir 'main.cpp'
+$launcherRc = Join-Path $launcherDir 'Launcher.rc'
+$launcherRes = Join-Path $workDirectory 'Launcher.res'
+$launcherOut = Join-Path $packageRoot 'LocalTypeless.exe'
+$launcherObj = Join-Path $workDirectory 'Launcher.obj'
+& cmd.exe /c "call `"$vcvars`" >nul 2>&1 && rc.exe /nologo /I `"$launcherDir`" /fo `"$launcherRes`" `"$launcherRc`" && cl.exe /nologo /std:c++17 /W4 /WX /EHsc /O1 /MT /DUNICODE /D_UNICODE /Fe:`"$launcherOut`" /Fo:`"$launcherObj`" `"$launcherSrc`" `"$launcherRes`" /link /SUBSYSTEM:WINDOWS"
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $launcherOut -PathType Leaf)) {
+    throw "Launcher compilation failed with exit code $LASTEXITCODE."
+}
 
 $licensePath = Join-Path $repository 'LICENSE'
 if (Test-Path -LiteralPath $licensePath -PathType Leaf) {
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageRoot 'LICENSE') -Force
 }
 
-Write-Host "Bundling FFmpeg..."
-$mediaDir = New-Item -ItemType Directory -Path (Join-Path $packageRoot 'FFmpeg') -Force
-Copy-Item -LiteralPath $FFmpegPath, $ffprobePath -Destination $mediaDir.FullName -Force
-Get-ChildItem -LiteralPath $ffmpegDirectory -File -Filter '*.dll' |
-    Where-Object Name -Match '^(av(codec|device|filter|format|util)|sw(resample|scale)|postproc|libwinpthread)-\d+\.dll$' |
-    Copy-Item -Destination $mediaDir.FullName -Force
-
 Write-Host "Bundling third-party licenses..."
-Copy-Notices (Join-Path $packageRoot 'Licenses')
+Copy-Notices (Join-Path $bin 'Licenses')
 
 Write-Host "Bundling native speech runtime DLLs..."
-& (Join-Path $PSScriptRoot 'build-native-runtime.ps1') -OutputPath $packageRoot
+& (Join-Path $PSScriptRoot 'build-native-runtime.ps1') -OutputPath $bin
+
+$resourcesDirectory = Get-ChildItem -LiteralPath $packageRoot -Recurse -Directory -Force -Filter 'Resources' |
+    Select-Object -First 1
+if ($resourcesDirectory) {
+    throw "Resources directories are not allowed in a release package ($($resourcesDirectory.FullName))."
+}
 
 $archivePath = Join-Path $releaseDirectory "$packageName.zip"
 Write-Host "Creating archive $archivePath..."
@@ -187,6 +195,18 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
     $false
 )
 
+$archive = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
+try {
+    $resourcesEntry = $archive.Entries | Where-Object FullName -Match '(^|[\\/])Resources([\\/]|$)' |
+        Select-Object -First 1
+} finally {
+    $archive.Dispose()
+}
+if ($resourcesEntry) {
+    Remove-Item -LiteralPath $archivePath -Force
+    throw "Resources entries are not allowed in a release archive ($($resourcesEntry.FullName))."
+}
+
 $checksumPath = Join-Path $releaseDirectory 'SHA256SUMS.txt'
 $checksumLines = Get-ChildItem -LiteralPath $releaseDirectory -File |
     Where-Object { $_.Name -ne 'SHA256SUMS.txt' } |
@@ -197,7 +217,7 @@ $checksumLines = Get-ChildItem -LiteralPath $releaseDirectory -File |
     }
 [System.IO.File]::WriteAllLines($checksumPath, $checksumLines, [System.Text.UTF8Encoding]::new($false))
 
-Remove-Item -LiteralPath $stagingDirectory -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Get-ReleaseDirectory 'release-staging') -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host "Release assets ($tag):"
 Get-ChildItem -LiteralPath $releaseDirectory -File | Sort-Object Name | ForEach-Object {

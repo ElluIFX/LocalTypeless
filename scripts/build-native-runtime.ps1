@@ -16,6 +16,7 @@ function Resolve-SourceRoot([string] $candidate) {
         return (Resolve-Path -LiteralPath $candidate).Path
     }
     $defaults = @(
+        (Join-Path $repoRoot 'artifacts\LocalTypeless\Bin'),
         (Join-Path $repoRoot 'artifacts\LocalTypeless\NativeRuntime'),
         (Join-Path $repoRoot 'artifacts\LocalTypeless'),
         (Join-Path $repoRoot 'artifacts\LocalTypeless\Resources\SpeechRuntime'),

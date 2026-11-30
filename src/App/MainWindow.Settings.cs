@@ -507,7 +507,7 @@ public sealed partial class MainWindow
                 SettingsText("ModelFiles"), SettingsText("ModelSource"),
                 AboutLinkButton(SettingsText("OpenModelReleases"), SpeechModelStore.DownloadUrl))
         };
-        var licensesPath = Path.Combine(PortableResources.DirectoryPath, "Licenses");
+        var licensesPath = Path.Combine(AppContext.BaseDirectory, "Licenses");
         if (Directory.Exists(licensesPath))
         {
             cards.Add(AboutActionCard(
