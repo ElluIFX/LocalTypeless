@@ -57,7 +57,7 @@
   <data name="FilePickerFailed" xml:space="preserve"><value>无法打开文件选择器。{0}</value></data>
   <data name="ReadingAudio" xml:space="preserve"><value>正在读取音轨</value></data>
   <data name="InstallSubtitleModel" xml:space="preserve"><value>请在「语音识别」页安装所选模型及字幕对齐组件</value></data>
-  <data name="FfmpegMissing" xml:space="preserve"><value>找不到 FFmpeg。请将 ffmpeg.exe 和 ffprobe.exe 放入 Resources/FFmpeg，或加入 PATH</value></data>
+  <data name="FfmpegMissing" xml:space="preserve"><value>缺少 FFmpeg 组件，请在下方下载。</value></data>
   <data name="TranscribedDuration" xml:space="preserve"><value>已转写 {0}</value></data>
   <data name="TranscribedDurationWithTotal" xml:space="preserve"><value>已转写 {0} / {1}</value></data>
   <data name="Completed" xml:space="preserve"><value>已完成</value></data>

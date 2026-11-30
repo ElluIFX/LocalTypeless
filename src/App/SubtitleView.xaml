@@ -5,27 +5,58 @@
     xmlns:local="using:LocalTypeless"
     AllowDrop="True">
     <Grid Background="Transparent" Margin="0,4,12,20" SizeChanged="OnWorkspaceSizeChanged">
-        <Border x:Name="EmptyFiles" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource HeroCardBorderBrush}"
-                BorderThickness="1" CornerRadius="12" MinHeight="272" Padding="24" VerticalAlignment="Top">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="540" Spacing="12">
-                <FontIcon Glyph="&#xE8B2;" FontSize="36" Style="{StaticResource SignalIconStyle}"
-                          AutomationProperties.AccessibilityView="Raw" Margin="0,0,0,4"/>
-                <TextBlock Text="{local:Loc Key=Settings.ChooseMedia}" TextAlignment="Center" TextWrapping="Wrap"
-                           Style="{StaticResource SectionHeadingText}" AutomationProperties.HeadingLevel="Level2"/>
-                <TextBlock Text="{local:Loc Key=Settings.SubtitleDescription}" TextAlignment="Center"
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                <StackPanel x:Name="EmptyActions" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
-                    <Button x:Name="AddFilesEmpty" x:FieldModifier="internal" Content="{local:Loc Key=Settings.AddMedia}"
-                            Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Stretch"
-                            AutomationProperties.AutomationId="Subtitles.AddFilesEmpty"/>
-                    <Button x:Name="OpenSavedEmpty" x:FieldModifier="internal" Content="{local:Loc Key=Settings.OpenSavedTranscript}"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.AutomationId="Subtitles.OpenSavedEmpty"/>
+        <StackPanel x:Name="EmptyStateContainer" Spacing="14" VerticalAlignment="Top">
+            <Border x:Name="EmptyFiles" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource HeroCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="12" MinHeight="272" Padding="24" VerticalAlignment="Top">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="540" Spacing="12">
+                    <FontIcon Glyph="&#xE8B2;" FontSize="36" Style="{StaticResource SignalIconStyle}"
+                              AutomationProperties.AccessibilityView="Raw" Margin="0,0,0,4"/>
+                    <TextBlock Text="{local:Loc Key=Settings.ChooseMedia}" TextAlignment="Center" TextWrapping="Wrap"
+                               Style="{StaticResource SectionHeadingText}" AutomationProperties.HeadingLevel="Level2"/>
+                    <TextBlock Text="{local:Loc Key=Settings.SubtitleDescription}" TextAlignment="Center"
+                               TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <StackPanel x:Name="EmptyActions" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                        <Button x:Name="AddFilesEmpty" x:FieldModifier="internal" Content="{local:Loc Key=Settings.AddMedia}"
+                                Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="Subtitles.AddFilesEmpty"/>
+                        <Button x:Name="OpenSavedEmpty" x:FieldModifier="internal" Content="{local:Loc Key=Settings.OpenSavedTranscript}"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="Subtitles.OpenSavedEmpty"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DropHint" Text="{local:Loc Key=Settings.SubtitleDropReady}" TextAlignment="Center"
+                               TextWrapping="Wrap" Style="{StaticResource SettingsDescriptionText}" Visibility="Collapsed"/>
                 </StackPanel>
-                <TextBlock x:Name="DropHint" Text="{local:Loc Key=Settings.SubtitleDropReady}" TextAlignment="Center"
-                           TextWrapping="Wrap" Style="{StaticResource SettingsDescriptionText}" Visibility="Collapsed"/>
-            </StackPanel>
-        </Border>
+            </Border>
+
+            <Border x:Name="FfmpegPanel" x:FieldModifier="internal" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource BadgeWarningBorder}" Padding="8" CornerRadius="8" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE896;" FontSize="16" Style="{StaticResource BadgeWarningIcon}"
+                                      AutomationProperties.AccessibilityView="Raw"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{local:Loc Key=Settings.FfmpegPanelTitle}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{local:Loc Key=Settings.FfmpegComponentHint}" Style="{StaticResource SettingsDescriptionText}"/>
+                        </StackPanel>
+                    </Grid>
+                    <InfoBar x:Name="FfmpegError" x:FieldModifier="internal" Severity="Error" IsClosable="True" IsOpen="False"/>
+                    <ProgressBar x:Name="FfmpegProgress" x:FieldModifier="internal" Minimum="0" Maximum="100" Visibility="Collapsed"/>
+                    <TextBlock x:Name="FfmpegProgressText" x:FieldModifier="internal" Style="{StaticResource SettingsDescriptionText}" Visibility="Collapsed"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="FfmpegDownload" x:FieldModifier="internal" Content="{local:Loc Key=Settings.FfmpegDownloadAction}"
+                                Style="{ThemeResource AccentButtonStyle}"/>
+                        <Button x:Name="FfmpegCancel" x:FieldModifier="internal" Content="{local:Loc Key=Settings.Cancel}" Visibility="Collapsed"/>
+                        <Button x:Name="FfmpegImport" x:FieldModifier="internal" Content="{local:Loc Key=Settings.ImportFolder}"/>
+                        <Button x:Name="FfmpegRefresh" x:FieldModifier="internal" Content="{local:Loc Key=Settings.RefreshInstallation}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <Grid x:Name="Workspace" Visibility="Collapsed" ColumnSpacing="16">
             <Grid.ColumnDefinitions>

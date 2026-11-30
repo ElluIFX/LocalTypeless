@@ -377,7 +377,7 @@
     <value>Subtitle cues</value>
   </data>
   <data name="SubtitleDescription" xml:space="preserve">
-    <value>Add or drop audio and video files to transcribe locally into subtitles, plain text, or LLM-polished scripts</value>
+    <value>Select or drop audio and video files to generate subtitles offline</value>
   </data>
   <data name="SubtitlePreview" xml:space="preserve">
     <value>Subtitle preview</value>
@@ -465,6 +465,9 @@
   <data name="OnboardingQuickTipTitle" xml:space="preserve"><value>Quick start</value></data>
   <data name="OnboardingQuickTipBody" xml:space="preserve"><value>Press {0} anywhere to start dictating.</value></data>
   <data name="OnboardingFinish" xml:space="preserve"><value>Get started</value></data>
+  <data name="FfmpegComponentHint" xml:space="preserve"><value>Required to decode audio and video for subtitles.</value></data>
+  <data name="FfmpegPanelTitle" xml:space="preserve"><value>FFmpeg component required</value></data>
+  <data name="FfmpegDownloadAction" xml:space="preserve"><value>Download FFmpeg</value></data>
   <data name="ClipboardRestore" xml:space="preserve"><value>Restore previous contents</value></data>
   <data name="ClipboardClear" xml:space="preserve"><value>Clear clipboard</value></data>
   <data name="ClipboardKeep" xml:space="preserve"><value>Keep transcript</value></data>

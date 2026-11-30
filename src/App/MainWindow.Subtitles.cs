@@ -40,12 +40,15 @@ public sealed partial class MainWindow
     }
 
     private CancellationTokenSource? _fileCancel;
+    private CancellationTokenSource? _ffmpegDownloadCts;
     private string? _fileSpeechModelId;
     private MediaJob? _runningMedia;
     private MediaJob? _selectedMedia;
     private readonly List<MediaJob> _mediaQueue = [];
     private bool _savingSubtitles;
+    private bool IsFfmpegReady => FfmpegTools.Find() is not null;
     private bool CanChooseSubtitleFiles => !_quitting && _fileCancel is null && !_savingSubtitles;
+    private bool CanAddMediaFiles => CanChooseSubtitleFiles && IsFfmpegReady && _ffmpegDownloadCts is null;
     private MediaJob? SelectedMedia => _selectedMedia;
     private static readonly SubtitleFormat[] StandardExports = [SubtitleFormat.SubRip, SubtitleFormat.Text, SubtitleFormat.Timeline];
 
@@ -54,7 +57,7 @@ public sealed partial class MainWindow
         _files.DragOver += (_, args) =>
         {
             if (!args.DataView.Contains(StandardDataFormats.StorageItems)) return;
-            var accepting = CanChooseSubtitleFiles;
+            var accepting = CanAddMediaFiles;
             _files.SetDropHint(accepting);
             args.AcceptedOperation = accepting ? DataPackageOperation.Copy : DataPackageOperation.None;
             if (accepting) args.DragUIOverride.Caption = L10n.Get("Settings.SubtitleDropReady");
@@ -66,6 +69,10 @@ public sealed partial class MainWindow
         _files.AddFiles.Click += (_, _) => DispatcherQueue.TryEnqueue(SelectMedia);
         _files.OpenSavedEmpty.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = OpenSavedTranscriptAsync());
         _files.OpenSaved.Click += (_, _) => DispatcherQueue.TryEnqueue(() => _ = OpenSavedTranscriptAsync());
+        _files.FfmpegDownload.Click += async (_, _) => await DownloadFfmpegAsync();
+        _files.FfmpegCancel.Click += (_, _) => _ffmpegDownloadCts?.Cancel();
+        _files.FfmpegImport.Click += async (_, _) => await ImportFfmpegFolderAsync();
+        _files.FfmpegRefresh.Click += (_, _) => RefreshSubtitleActions();
         _files.RemoveMedia.Click += (_, _) => RemoveSelectedMedia();
         _files.ClearQueue.Click += (_, _) => ClearMediaQueue();
         _files.Convert.Click += async (_, _) => await TranscribeMediaAsync();
@@ -89,7 +96,7 @@ public sealed partial class MainWindow
     private async void DropMedia(object sender, DragEventArgs args)
     {
         _files.SetDropHint(false);
-        if (!CanChooseSubtitleFiles || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        if (!CanAddMediaFiles || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
         args.Handled = true;
         var deferral = args.GetDeferral();
         try
@@ -106,9 +113,82 @@ public sealed partial class MainWindow
 
     private void SelectMedia()
     {
-        if (!CanChooseSubtitleFiles) return;
+        if (!CanAddMediaFiles) return;
         try { AddMedia(NativeDialogs.OpenMedia(_hwnd)); }
         catch (Exception exception) { Inform(L10n.Get("Desktop.FilePickerFailed", exception.Message), InfoBarSeverity.Error); }
+    }
+
+    private async Task DownloadFfmpegAsync()
+    {
+        if (_ffmpegDownloadCts is not null || _quitting) return;
+        var cts = new CancellationTokenSource();
+        _ffmpegDownloadCts = cts;
+        _files.FfmpegError.IsOpen = false;
+        _files.FfmpegProgress.Value = 0;
+        _files.FfmpegProgress.Visibility = Visibility.Visible;
+        _files.FfmpegProgressText.Text = L10n.Get("Settings.OnboardingDownloading", 0);
+        _files.FfmpegProgressText.Visibility = Visibility.Visible;
+        RefreshSubtitleActions();
+
+        var progress = new Progress<double>(ratio =>
+        {
+            var pct = Math.Clamp((int)Math.Round(ratio * 100), 0, 100);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                _files.FfmpegProgress.Value = pct;
+                _files.FfmpegProgressText.Text = L10n.Get("Settings.OnboardingDownloading", pct);
+            });
+        });
+
+        try
+        {
+            await FfmpegTools.InstallAsync(progress, Settings.ModelDownloadProxy, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _files.FfmpegError.Message = ex.Message;
+            _files.FfmpegError.IsOpen = true;
+        }
+        finally
+        {
+            _ffmpegDownloadCts = null;
+            cts.Dispose();
+            _files.FfmpegProgress.Visibility = Visibility.Collapsed;
+            _files.FfmpegProgressText.Visibility = Visibility.Collapsed;
+            if (!_quitting) RefreshSubtitleActions();
+        }
+    }
+
+    private async Task ImportFfmpegFolderAsync()
+    {
+        if (_ffmpegDownloadCts is not null || _quitting) return;
+        var folder = NativeDialogs.OpenFolder(_hwnd);
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        var cts = new CancellationTokenSource();
+        _ffmpegDownloadCts = cts;
+        _files.FfmpegError.IsOpen = false;
+        RefreshSubtitleActions();
+        try
+        {
+            await FfmpegTools.ImportAsync(folder, null, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _files.FfmpegError.Message = ex.Message;
+            _files.FfmpegError.IsOpen = true;
+        }
+        finally
+        {
+            _ffmpegDownloadCts = null;
+            cts.Dispose();
+            if (!_quitting) RefreshSubtitleActions();
+        }
     }
 
     private void AddMedia(IReadOnlyList<string> paths)
@@ -735,9 +815,17 @@ public sealed partial class MainWindow
         var hasCompletedTimeline = _mediaQueue.Any(job => job.CanExport && !job.FromSaved && job.HasTokens);
         var canExportSelected = selected is { CanExport: true };
         _files.SetWorkspaceVisible(hasFiles);
+        var ffmpegReady = IsFfmpegReady;
+        var ffmpegBusy = _ffmpegDownloadCts is not null;
+        _files.AllowDrop = CanAddMediaFiles;
+        _files.FfmpegPanel.Visibility = !ffmpegReady ? Visibility.Visible : Visibility.Collapsed;
+        _files.FfmpegDownload.IsEnabled = !ffmpegBusy;
+        _files.FfmpegImport.IsEnabled = !ffmpegBusy;
+        _files.FfmpegRefresh.IsEnabled = !ffmpegBusy;
+        _files.FfmpegCancel.Visibility = ffmpegBusy ? Visibility.Visible : Visibility.Collapsed;
         foreach (var job in _mediaQueue)
             UpdateJobPolishVisual(job, available);
-        _files.AddFilesEmpty.IsEnabled = _files.AddFiles.IsEnabled = available;
+        _files.AddFilesEmpty.IsEnabled = _files.AddFiles.IsEnabled = CanAddMediaFiles;
         _files.OpenSavedEmpty.IsEnabled = _files.OpenSaved.IsEnabled = available;
         _files.RemoveMedia.IsEnabled = available && selected is not null;
         _files.ClearQueue.IsEnabled = available && hasFiles;

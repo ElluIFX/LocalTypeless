@@ -40,7 +40,7 @@ public sealed partial class SubtitleView : UserControl
 
     internal void SetWorkspaceVisible(bool visible)
     {
-        EmptyFiles.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        EmptyStateContainer.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
         Workspace.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (visible) SetDropHint(false);
     }

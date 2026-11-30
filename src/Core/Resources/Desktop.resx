@@ -57,7 +57,7 @@
   <data name="FilePickerFailed" xml:space="preserve"><value>Could not open the file picker. {0}</value></data>
   <data name="ReadingAudio" xml:space="preserve"><value>Reading audio track</value></data>
   <data name="InstallSubtitleModel" xml:space="preserve"><value>Install the selected model and required subtitle components in “Speech recognition”</value></data>
-  <data name="FfmpegMissing" xml:space="preserve"><value>FFmpeg was not found. Place ffmpeg.exe and ffprobe.exe in Resources/FFmpeg or add them to PATH.</value></data>
+  <data name="FfmpegMissing" xml:space="preserve"><value>FFmpeg is required. Download it below.</value></data>
   <data name="TranscribedDuration" xml:space="preserve"><value>Transcribed {0}</value></data>
   <data name="TranscribedDurationWithTotal" xml:space="preserve"><value>Transcribed {0} / {1}</value></data>
   <data name="Completed" xml:space="preserve"><value>Completed</value></data>

@@ -377,7 +377,7 @@
     <value>字幕片段</value>
   </data>
   <data name="SubtitleDescription" xml:space="preserve">
-    <value>添加或拖放音频与视频文件，离线生成带时间戳的字幕与文稿，支持批量导出与 LLM 润色</value>
+    <value>选择或拖放音视频文件，离线生成字幕与文稿</value>
   </data>
   <data name="SubtitlePreview" xml:space="preserve">
     <value>字幕预览</value>
@@ -465,6 +465,9 @@
   <data name="OnboardingQuickTipTitle" xml:space="preserve"><value>快速开始</value></data>
   <data name="OnboardingQuickTipBody" xml:space="preserve"><value>在任意输入框按下 {0} 即可开始说话。</value></data>
   <data name="OnboardingFinish" xml:space="preserve"><value>开始使用</value></data>
+  <data name="FfmpegComponentHint" xml:space="preserve"><value>音视频解码所需组件，下载后即可生成字幕。</value></data>
+  <data name="FfmpegPanelTitle" xml:space="preserve"><value>需要 FFmpeg 组件</value></data>
+  <data name="FfmpegDownloadAction" xml:space="preserve"><value>下载 FFmpeg</value></data>
   <data name="ClipboardRestore" xml:space="preserve"><value>还原原有内容</value></data>
   <data name="ClipboardClear" xml:space="preserve"><value>清空剪贴板</value></data>
   <data name="ClipboardKeep" xml:space="preserve"><value>保留转写结果</value></data>

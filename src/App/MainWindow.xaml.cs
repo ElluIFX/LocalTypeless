@@ -409,6 +409,7 @@ public sealed partial class MainWindow : Window
         _historyMaintenance?.Stop();
         CancelSession();
         _fileCancel?.Cancel();
+        _ffmpegDownloadCts?.Cancel();
         _updateDownloadCancel?.Cancel();
         _modelProgressTimer.Stop();
         foreach (var transfer in _modelTransfers.Values.ToArray()) transfer.Cancellation.Cancel();
