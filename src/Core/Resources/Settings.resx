@@ -7,7 +7,7 @@
     <value>2.0</value>
   </resheader>
   <data name="AboutDescription" xml:space="preserve">
-    <value>Recognize speech on this device. Dictate with a shortcut or transcribe files to SRT subtitles</value>
+    <value>Offline speech input with AI polishing</value>
   </data>
   <data name="Acrylic" xml:space="preserve">
     <value>Acrylic</value>
@@ -427,13 +427,13 @@
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>Clipboard after pasting</value></data>
   <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>Choose what the clipboard holds after pasting dictation</value></data>
   <data name="PostDeliveryKey" xml:space="preserve"><value>Send key after transcription</value></data>
-  <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>Optional key pressed automatically after dictation text is inserted, such as Enter to send chat messages</value></data>
+  <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>Key pressed automatically after dictation, leave empty to disable</value></data>
   <data name="PostDeliveryKeyUnset" xml:space="preserve"><value>Leave empty to disable</value></data>
   <data name="NetworkProxy" xml:space="preserve"><value>Network proxy</value></data>
   <data name="ModelDownloadProxy" xml:space="preserve"><value>Model downloads</value></data>
-  <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>Proxy used for downloading speech models and app updates</value></data>
+  <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>Proxy used for model downloads and updates</value></data>
   <data name="LlmProxy" xml:space="preserve"><value>LLM requests</value></data>
-  <data name="LlmProxyHelp" xml:space="preserve"><value>Proxy used for remote LLM API calls; direct mode skips proxy lookup for lowest latency</value></data>
+  <data name="LlmProxyHelp" xml:space="preserve"><value>Proxy used for remote LLM API calls</value></data>
   <data name="ProxyDirect" xml:space="preserve"><value>No proxy (direct)</value></data>
   <data name="ProxySystem" xml:space="preserve"><value>System proxy</value></data>
   <data name="ProxyCustom" xml:space="preserve"><value>Custom HTTP proxy</value></data>
@@ -557,14 +557,14 @@
   <data name="CopyModelPath" xml:space="preserve"><value>Copy folder path</value></data>
   <data name="ModelPathCopied" xml:space="preserve"><value>Folder path copied</value></data>
   <data name="SubtitleAlignmentHint" xml:space="preserve"><value>Generates word timestamps for file subtitles when using Qwen3-ASR or Fun-ASR-Nano without CTC timestamps</value></data>
-  <data name="PageSubtitleDictation" xml:space="preserve"><value>Global shortcut trigger, live status, recent transcript details, and dictation history</value></data>
-  <data name="PageSubtitleSpeech" xml:space="preserve"><value>Local speech models, hardware acceleration, memory release policy, and installed packs</value></data>
-  <data name="PageSubtitleRoles" xml:space="preserve"><value>Built-in automatic polishing and custom LLM post-processing roles with shortcuts or spoken prefixes</value></data>
-  <data name="PageSubtitleProviders" xml:space="preserve"><value>OpenAI, Anthropic, and Google Gemini compatible endpoints, encrypted credentials, and usage metrics</value></data>
-  <data name="PageSubtitleVocabulary" xml:space="preserve"><value>Preferred terms for local engines and ordered replacement rules for recognized text</value></data>
-  <data name="PageSubtitleSubtitles" xml:space="preserve"><value>Offline audio and video transcription with live preview, batch export, and optional LLM polishing</value></data>
-  <data name="PageSubtitleSettings" xml:space="preserve"><value>Window appearance, interface language, audio input, text insertion, and tray lifecycle</value></data>
-  <data name="PageSubtitleAbout" xml:space="preserve"><value>Application version, developer links, bundled open-source notices, and local diagnostic logs</value></data>
+  <data name="PageSubtitleDictation" xml:space="preserve"><value>Dictation shortcut and recent transcripts</value></data>
+  <data name="PageSubtitleSpeech" xml:space="preserve"><value>Local speech models and runtime settings</value></data>
+  <data name="PageSubtitleRoles" xml:space="preserve"><value>Automatic polishing and custom roles</value></data>
+  <data name="PageSubtitleProviders" xml:space="preserve"><value>LLM services for polishing and roles</value></data>
+  <data name="PageSubtitleVocabulary" xml:space="preserve"><value>Preferred terms and text replacement rules</value></data>
+  <data name="PageSubtitleSubtitles" xml:space="preserve"><value>Transcribe audio and video into subtitles offline</value></data>
+  <data name="PageSubtitleSettings" xml:space="preserve"><value>Appearance, input, and general preferences</value></data>
+  <data name="PageSubtitleAbout" xml:space="preserve"><value>Version and open-source licenses</value></data>
   <data name="Developer" xml:space="preserve"><value>Developer</value></data>
   <data name="DeveloperDescription" xml:space="preserve"><value>Maintained by ElluIFX on GitHub</value></data>
   <data name="ClearQueue" xml:space="preserve"><value>Clear queue</value></data>
@@ -579,10 +579,10 @@
   <data name="UpdateFrequencyWeekly" xml:space="preserve"><value>Weekly</value></data>
   <data name="UpdateFrequencyMonthly" xml:space="preserve"><value>Monthly</value></data>
   <data name="SoftwareUpdates" xml:space="preserve"><value>Software updates</value></data>
-  <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>Check GitHub Releases and update the application binary while keeping local Resources intact</value></data>
+  <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>Check and install new versions while keeping local data intact</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="UpdateAvailableTitle" xml:space="preserve"><value>Update available</value></data>
-  <data name="UpdateAvailableMessage" xml:space="preserve"><value>LocalTypeless {0} is available. Download and install the updated binary? Local models, settings, and history in Resources will be preserved.</value></data>
+  <data name="UpdateAvailableMessage" xml:space="preserve"><value>LocalTypeless {0} is available. Download and install now? Your local data will be preserved.</value></data>
   <data name="UpdateAvailableNoAssetMessage" xml:space="preserve"><value>LocalTypeless {0} is available on GitHub Releases. Open the release page to download it manually.</value></data>
   <data name="UpdateAvailableBanner" xml:space="preserve"><value>LocalTypeless {0} is available</value></data>
   <data name="ViewUpdate" xml:space="preserve"><value>View update</value></data>

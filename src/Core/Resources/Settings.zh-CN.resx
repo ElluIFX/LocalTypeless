@@ -7,7 +7,7 @@
     <value>2.0</value>
   </resheader>
   <data name="AboutDescription" xml:space="preserve">
-    <value>在此设备上识别语音，用快捷键听写，或将文件转写为 SRT 字幕</value>
+    <value>支持 AI 润色的本地离线语音输入工具</value>
   </data>
   <data name="Acrylic" xml:space="preserve">
     <value>亚克力</value>
@@ -427,13 +427,13 @@
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>粘贴后剪贴板</value></data>
   <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>选择粘贴听写结果后剪贴板保留的内容</value></data>
   <data name="PostDeliveryKey" xml:space="preserve"><value>转录后发送按键</value></data>
-  <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>听写文本输入完成后自动按下的按键，留空关闭（如录入 Enter 用于自动发送聊天）</value></data>
+  <data name="PostDeliveryKeyHelp" xml:space="preserve"><value>听写完成后自动按下的按键，留空关闭</value></data>
   <data name="PostDeliveryKeyUnset" xml:space="preserve"><value>留空关闭</value></data>
   <data name="NetworkProxy" xml:space="preserve"><value>网络代理</value></data>
   <data name="ModelDownloadProxy" xml:space="preserve"><value>模型下载代理</value></data>
-  <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>用于下载语音模型与检查应用更新的网络代理</value></data>
+  <data name="ModelDownloadProxyHelp" xml:space="preserve"><value>用于下载模型组件与检查更新</value></data>
   <data name="LlmProxy" xml:space="preserve"><value>LLM 请求代理</value></data>
-  <data name="LlmProxyHelp" xml:space="preserve"><value>用于远程 LLM 接口请求；选择不走代理时将完全跳过代理查询以保持最低延迟</value></data>
+  <data name="LlmProxyHelp" xml:space="preserve"><value>用于远程 LLM 接口请求</value></data>
   <data name="ProxyDirect" xml:space="preserve"><value>不走代理</value></data>
   <data name="ProxySystem" xml:space="preserve"><value>系统代理</value></data>
   <data name="ProxyCustom" xml:space="preserve"><value>自定义 HTTP 代理</value></data>
@@ -557,14 +557,14 @@
   <data name="CopyModelPath" xml:space="preserve"><value>复制路径</value></data>
   <data name="ModelPathCopied" xml:space="preserve"><value>已复制目录路径</value></data>
   <data name="SubtitleAlignmentHint" xml:space="preserve"><value>用于为 Qwen3-ASR 或未启用 CTC 时间戳的 Fun-ASR-Nano 生成文件字幕时间轴</value></data>
-  <data name="PageSubtitleDictation" xml:space="preserve"><value>全局听写快捷键设置、状态监测、最近转写详情与本地历史记录</value></data>
-  <data name="PageSubtitleSpeech" xml:space="preserve"><value>选择本地语音识别引擎、硬件加速、内存释放策略与模型文件包</value></data>
-  <data name="PageSubtitleRoles" xml:space="preserve"><value>配置内置自动润色和自定义后处理角色，支持独立快捷键、句首触发词与上下文变量</value></data>
-  <data name="PageSubtitleProviders" xml:space="preserve"><value>管理兼容 OpenAI、Anthropic 与 Google Gemini 协议的模型服务、加密凭据及调用统计</value></data>
-  <data name="PageSubtitleVocabulary" xml:space="preserve"><value>添加提升本地识别准确率的专有首选词，以及按从上到下顺序生效的文本替换规则</value></data>
-  <data name="PageSubtitleSubtitles" xml:space="preserve"><value>在本地离线将音视频转写为带时间戳的字幕与文稿，支持批量导出及可选 LLM 润色</value></data>
-  <data name="PageSubtitleSettings" xml:space="preserve"><value>调整窗口外观、界面语言、麦克风、文本输入方式与托盘生命周期偏好</value></data>
-  <data name="PageSubtitleAbout" xml:space="preserve"><value>查看应用版本、开发者信息、随附第三方开源组件许可证及本地诊断日志目录</value></data>
+  <data name="PageSubtitleDictation" xml:space="preserve"><value>听写快捷键与近期转写记录</value></data>
+  <data name="PageSubtitleSpeech" xml:space="preserve"><value>本地语音模型与推理设置</value></data>
+  <data name="PageSubtitleRoles" xml:space="preserve"><value>自动润色与自定义处理角色</value></data>
+  <data name="PageSubtitleProviders" xml:space="preserve"><value>用于润色与角色的 LLM 服务</value></data>
+  <data name="PageSubtitleVocabulary" xml:space="preserve"><value>专有词汇与文本替换规则</value></data>
+  <data name="PageSubtitleSubtitles" xml:space="preserve"><value>离线将音视频转写为字幕与文稿</value></data>
+  <data name="PageSubtitleSettings" xml:space="preserve"><value>外观、输入与常规偏好</value></data>
+  <data name="PageSubtitleAbout" xml:space="preserve"><value>版本信息与开源许可</value></data>
   <data name="Developer" xml:space="preserve"><value>开发者</value></data>
   <data name="DeveloperDescription" xml:space="preserve"><value>由 ElluIFX 开发与维护</value></data>
   <data name="ClearQueue" xml:space="preserve"><value>清空队列</value></data>
@@ -579,10 +579,10 @@
   <data name="UpdateFrequencyWeekly" xml:space="preserve"><value>每周</value></data>
   <data name="UpdateFrequencyMonthly" xml:space="preserve"><value>每月</value></data>
   <data name="SoftwareUpdates" xml:space="preserve"><value>软件更新</value></data>
-  <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>检查 GitHub Releases 并自动替换主程序，保留本地 Resources 中的模型、配置与历史</value></data>
+  <data name="SoftwareUpdatesDescription" xml:space="preserve"><value>检查并安装新版本，本地数据将完整保留</value></data>
   <data name="CheckForUpdates" xml:space="preserve"><value>检查更新</value></data>
   <data name="UpdateAvailableTitle" xml:space="preserve"><value>发现新版本</value></data>
-  <data name="UpdateAvailableMessage" xml:space="preserve"><value>发现 LocalTypeless {0}。是否立即下载并安装更新？本地 Resources 中的模型、设置与听写历史将完整保留。</value></data>
+  <data name="UpdateAvailableMessage" xml:space="preserve"><value>发现 LocalTypeless {0}，是否立即下载并安装？本地数据将完整保留。</value></data>
   <data name="UpdateAvailableNoAssetMessage" xml:space="preserve"><value>GitHub Releases 已发布 LocalTypeless {0}，请打开发布页手动下载。</value></data>
   <data name="UpdateAvailableBanner" xml:space="preserve"><value>发现新版本 LocalTypeless {0}</value></data>
   <data name="ViewUpdate" xml:space="preserve"><value>查看更新</value></data>
