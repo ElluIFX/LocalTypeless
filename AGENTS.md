@@ -132,7 +132,7 @@ pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
 正式发布：
 
 1. 仅在用户明确要求时推进。版本采用日期格式 `YYYY.MM.DD[.N]`，同步更新 `Directory.Build.props` 中的 `<Version>`、`CHANGELOG.md` 和 `.github/release-notes/vVERSION.md`，单独提交 `chore(release): VERSION`。
-2. Release note 只写本版本用户可感知变更；不堆砌通用模板章节。
+2. `CHANGELOG.md` 的新增版本条目同时提供简体中文和英文，两种语言记录同一组变更。Release note 只写本版本用户可感知变更。
 3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过。发行包包含 `LocalTypeless.exe`、`Bin/` 和 `LICENSE`，第三方许可位于 `Bin/Licenses/`，`Resources/` 在运行时创建。
 4. 推送 `main`，在 Release 提交上创建 annotated Tag `vVERSION` 并推送。Tag 不移动、不复用，发布失败后使用新修订版本 `YYYY.MM.DD.N`。
 5. 通过 `gh release create` 发布 GitHub Release 并上传 `artifacts/release/` 中的版本资产与 `SHA256SUMS.txt`，公开前核对标题、正文、Tag、资产列表与哈希摘要。
