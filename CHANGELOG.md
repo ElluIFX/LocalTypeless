@@ -4,6 +4,18 @@ All notable changes to LocalTypeless are documented in this file.
 
 The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
 
+## [2026.12.01.1] - 2026-12-01
+
+### 简体中文
+
+- 从 LocalTypeless 自己的模型 Release 下载语音模型和字幕所需组件。
+- 修复 GitHub 更新下载。新版启动器启动失败时，更新器会恢复原来的安装。
+
+### English
+
+- Download speech models and subtitle components from the LocalTypeless model release.
+- Follow GitHub download redirects during updates and restore the previous installation when the new launcher cannot start the app.
+
 ## [2026.12.01] - 2026-12-01
 
 - Renamed OpenTypeless to LocalTypeless and moved offline speech recognition to a native runtime without Python.
