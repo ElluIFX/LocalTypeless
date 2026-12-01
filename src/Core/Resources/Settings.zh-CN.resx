@@ -281,7 +281,7 @@
     <value>关于</value>
   </data>
   <data name="NavDictation" xml:space="preserve">
-    <value>听写</value>
+    <value>主页</value>
   </data>
   <data name="NavRoles" xml:space="preserve">
     <value>后处理角色</value>
@@ -406,7 +406,8 @@
   <data name="WindowBackground" xml:space="preserve">
     <value>窗口背景</value>
   </data>
-  <data name="RecordingAndInput" xml:space="preserve"><value>录音与输入</value></data>
+  <data name="Recording" xml:space="preserve"><value>录音</value></data>
+  <data name="Input" xml:space="preserve"><value>输入</value></data>
   <data name="NavSpeech" xml:space="preserve"><value>语音识别</value></data>
   <data name="NavProviders" xml:space="preserve"><value>LLM 服务</value></data>
   <data name="RecordingDevice" xml:space="preserve"><value>录音设备</value></data>
@@ -424,6 +425,11 @@
   <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>优先模拟按键，按键方式无法输入时尝试粘贴</value></data>
   <data name="DeliveryClipboard" xml:space="preserve"><value>剪贴板粘贴</value></data>
   <data name="DeliveryClipboardHelp" xml:space="preserve"><value>通过粘贴快捷键输入转写结果</value></data>
+  <data name="DeliveryForcedKeystrokes" xml:space="preserve"><value>强制模拟按键</value></data>
+  <data name="DeliveryForcedKeystrokesHelp" xml:space="preserve"><value>向当前焦点直接发送模拟按键</value></data>
+  <data name="PasteShortcut" xml:space="preserve"><value>粘贴方式</value></data>
+  <data name="PasteShortcutCtrlV" xml:space="preserve"><value>Ctrl+V</value></data>
+  <data name="PasteShortcutShiftInsert" xml:space="preserve"><value>Shift+Insert</value></data>
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>粘贴后剪贴板</value></data>
   <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>选择粘贴听写结果后剪贴板保留的内容</value></data>
   <data name="PostDeliveryKey" xml:space="preserve"><value>转录后发送按键</value></data>
@@ -516,7 +522,7 @@
   <data name="HistoryOneDay" xml:space="preserve"><value>1 天</value></data>
   <data name="HistoryOff" xml:space="preserve"><value>关闭</value></data>
   <data name="DisableHistoryTitle" xml:space="preserve"><value>关闭听写历史？</value></data>
-  <data name="DisableHistoryConfirmation" xml:space="preserve"><value>关闭会删除此设备上已保存的听写历史，并隐藏听写页的历史区域。</value></data>
+  <data name="DisableHistoryConfirmation" xml:space="preserve"><value>关闭会删除此设备上已保存的听写历史，并隐藏主页的历史区域。</value></data>
   <data name="DisableHistoryAction" xml:space="preserve"><value>关闭并删除</value></data>
   <data name="SearchHistory" xml:space="preserve"><value>搜索听写历史</value></data>
   <data name="HistoryDate" xml:space="preserve"><value>听写日期</value></data>

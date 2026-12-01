@@ -281,7 +281,7 @@
     <value>About</value>
   </data>
   <data name="NavDictation" xml:space="preserve">
-    <value>Dictation</value>
+    <value>Home</value>
   </data>
   <data name="NavRoles" xml:space="preserve">
     <value>Post-processing roles</value>
@@ -406,7 +406,8 @@
   <data name="WindowBackground" xml:space="preserve">
     <value>Window background</value>
   </data>
-  <data name="RecordingAndInput" xml:space="preserve"><value>Recording and input</value></data>
+  <data name="Recording" xml:space="preserve"><value>Recording</value></data>
+  <data name="Input" xml:space="preserve"><value>Input</value></data>
   <data name="NavSpeech" xml:space="preserve"><value>Speech recognition</value></data>
   <data name="NavProviders" xml:space="preserve"><value>LLM services</value></data>
   <data name="RecordingDevice" xml:space="preserve"><value>Recording device</value></data>
@@ -424,6 +425,11 @@
   <data name="DeliveryKeystrokesHelp" xml:space="preserve"><value>Prefer simulated keystrokes. Use paste if the keystroke method cannot insert the text.</value></data>
   <data name="DeliveryClipboard" xml:space="preserve"><value>Paste from clipboard</value></data>
   <data name="DeliveryClipboardHelp" xml:space="preserve"><value>Send the transcript using the paste shortcut</value></data>
+  <data name="DeliveryForcedKeystrokes" xml:space="preserve"><value>Force simulated keystrokes</value></data>
+  <data name="DeliveryForcedKeystrokesHelp" xml:space="preserve"><value>Send simulated keystrokes directly to the current focus</value></data>
+  <data name="PasteShortcut" xml:space="preserve"><value>Paste shortcut</value></data>
+  <data name="PasteShortcutCtrlV" xml:space="preserve"><value>Ctrl+V</value></data>
+  <data name="PasteShortcutShiftInsert" xml:space="preserve"><value>Shift+Insert</value></data>
   <data name="ClipboardAfterPaste" xml:space="preserve"><value>Clipboard after pasting</value></data>
   <data name="ClipboardAfterPasteHelp" xml:space="preserve"><value>Choose what the clipboard holds after pasting dictation</value></data>
   <data name="PostDeliveryKey" xml:space="preserve"><value>Send key after transcription</value></data>
@@ -516,7 +522,7 @@
   <data name="HistoryOneDay" xml:space="preserve"><value>1 day</value></data>
   <data name="HistoryOff" xml:space="preserve"><value>Off</value></data>
   <data name="DisableHistoryTitle" xml:space="preserve"><value>Turn off dictation history?</value></data>
-  <data name="DisableHistoryConfirmation" xml:space="preserve"><value>This deletes saved dictations from this device and removes history from the dictation page.</value></data>
+  <data name="DisableHistoryConfirmation" xml:space="preserve"><value>This deletes saved dictations from this device and hides history on the home page.</value></data>
   <data name="DisableHistoryAction" xml:space="preserve"><value>Turn off and delete</value></data>
   <data name="SearchHistory" xml:space="preserve"><value>Search dictation history</value></data>
   <data name="HistoryDate" xml:space="preserve"><value>Dictation date</value></data>

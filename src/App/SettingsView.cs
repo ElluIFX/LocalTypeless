@@ -11,6 +11,7 @@ public sealed class SettingsView : UserControl
     internal ComboBox InterfaceLanguageChoice { get; } = Choice(nameof(InterfaceLanguageChoice));
     internal ComboBox RecordingDeviceChoice { get; } = Choice(nameof(RecordingDeviceChoice));
     internal ComboBox TextDeliveryChoice { get; } = Choice(nameof(TextDeliveryChoice));
+    internal ComboBox PasteShortcutChoice { get; } = Choice(nameof(PasteShortcutChoice));
     internal ComboBox ClipboardAfterPasteChoice { get; } = Choice(nameof(ClipboardAfterPasteChoice));
     internal ShortcutField PostDeliveryKeyChoice { get; } = new(null, showMode: false, allowMouse: false, unsetTextKey: "Settings.PostDeliveryKeyUnset");
     internal ComboBox CloseBehaviorChoice { get; } = Choice(nameof(CloseBehaviorChoice));
@@ -47,6 +48,9 @@ public sealed class SettingsView : UserControl
         LargeChange = 5,
         SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline
     };
+    private readonly RegisteredSettingsRow _pasteShortcutRow;
+    private readonly RegisteredSettingsRow _clipboardAfterPasteRow;
+    private readonly RegisteredSettingsRow _inputFailureOverlayRow;
 
     public SettingsView()
     {
@@ -76,24 +80,29 @@ public sealed class SettingsView : UserControl
             Icon = new SymbolIcon { Symbol = Symbol.World }
         });
 
-        var input = registry.RegisterGroup("Settings.RecordingAndInput");
-        input.RegisterRow(new("Settings.RecordingDevice", RecordingDeviceChoice)
+        var recording = registry.RegisterGroup("Settings.Recording");
+        recording.RegisterRow(new("Settings.RecordingDevice", RecordingDeviceChoice)
         {
             DescriptionKey = "Settings.RecordingDeviceHelp",
             Details = [RecordingDeviceStatus],
             Icon = new FontIcon { Glyph = "\uE720", FontSize = 20 }
         });
-        input.RegisterRow(new("Settings.MuteMediaDuringDictation", MuteMediaDuringDictationChoice)
+        recording.RegisterRow(new("Settings.MuteMediaDuringDictation", MuteMediaDuringDictationChoice)
         {
             DescriptionKey = "Settings.MuteMediaDuringDictationHelp",
             Icon = new FontIcon { Glyph = "\uE74F", FontSize = 20 }
         });
+        var input = registry.RegisterGroup("Settings.Input");
         input.RegisterRow(new("Settings.TextDeliveryMode", TextDeliveryChoice)
         {
             Description = TextDeliveryHelp,
             Icon = new FontIcon { Glyph = "\uE765", FontSize = 20 }
         });
-        input.RegisterRow(new("Settings.ClipboardAfterPaste", ClipboardAfterPasteChoice)
+        _pasteShortcutRow = input.RegisterRow(new("Settings.PasteShortcut", PasteShortcutChoice)
+        {
+            Icon = new SymbolIcon { Symbol = Symbol.Paste }
+        });
+        _clipboardAfterPasteRow = input.RegisterRow(new("Settings.ClipboardAfterPaste", ClipboardAfterPasteChoice)
         {
             DescriptionKey = "Settings.ClipboardAfterPasteHelp",
             Icon = new SymbolIcon { Symbol = Symbol.Paste }
@@ -103,7 +112,7 @@ public sealed class SettingsView : UserControl
             DescriptionKey = "Settings.PostDeliveryKeyHelp",
             Icon = new FontIcon { Glyph = "\uE724", FontSize = 20 }
         });
-        input.RegisterRow(new("Settings.InputFailureOverlayDuration", InputFailureOverlaySecondsChoice)
+        _inputFailureOverlayRow = input.RegisterRow(new("Settings.InputFailureOverlayDuration", InputFailureOverlaySecondsChoice)
         {
             DescriptionKey = "Settings.InputFailureOverlayDurationHelp",
             Icon = new FontIcon { Glyph = "\uE916", FontSize = 20 }
@@ -162,6 +171,14 @@ public sealed class SettingsView : UserControl
         });
 
         Content = registry.Render();
+    }
+
+    internal void UpdateDeliveryRows(TextDeliveryMode mode)
+    {
+        var pasteVisibility = mode == TextDeliveryMode.Clipboard ? Visibility.Visible : Visibility.Collapsed;
+        _pasteShortcutRow.Element.Visibility = pasteVisibility;
+        _clipboardAfterPasteRow.Element.Visibility = pasteVisibility;
+        _inputFailureOverlayRow.Element.Visibility = mode == TextDeliveryMode.ForcedKeystrokes ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static ComboBox Choice(string name, params string[] values)

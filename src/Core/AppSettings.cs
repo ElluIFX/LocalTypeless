@@ -29,6 +29,7 @@ public sealed record AppSettings
         init => field = Math.Clamp(value, 1, MaximumInputFailureOverlaySeconds);
     } = 5;
     public ClipboardAfterPaste ClipboardAfterPaste { get; init; }
+    public PasteShortcut PasteShortcut { get; init; } = PasteShortcut.ShiftInsert;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Hotkey? PostDeliveryKey { get; init; }
     public WindowCloseBehavior CloseBehavior { get; init; }
@@ -45,9 +46,11 @@ public enum AppTheme { System, Light, Dark }
 
 public enum AppMaterial { Mica, Acrylic, Solid }
 
-public enum TextDeliveryMode { Automatic, Keystrokes, Clipboard }
+public enum TextDeliveryMode { Automatic, Keystrokes, Clipboard, ForcedKeystrokes }
 
 public enum ClipboardAfterPaste { Restore, Clear, Keep }
+
+public enum PasteShortcut { ShiftInsert, CtrlV }
 
 public enum WindowCloseBehavior { HideToTray, Exit }
 

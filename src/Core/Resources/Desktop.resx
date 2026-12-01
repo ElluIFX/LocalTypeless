@@ -41,6 +41,7 @@
   <data name="DeliveryFailed" xml:space="preserve"><value>Could not insert the text. You can copy the result from Dictation. {0}</value></data>
   <data name="PreviewComplete" xml:space="preserve"><value>Done</value></data>
   <data name="ResultDelivered" xml:space="preserve"><value>Sent</value></data>
+  <data name="ResultKeystrokesSent" xml:space="preserve"><value>Keystrokes sent</value></data>
   <data name="ResultInputFailed" xml:space="preserve"><value>Text insertion failed</value></data>
   <data name="OverlayInputFailed" xml:space="preserve"><value>Input failed</value></data>
   <data name="OverlayCopied" xml:space="preserve"><value>Copied</value></data>

@@ -15,6 +15,9 @@ public sealed partial class MainWindow
         AddInputOption(_settingsView.TextDeliveryChoice, TextDeliveryMode.Automatic, "DeliveryAutomatic");
         AddInputOption(_settingsView.TextDeliveryChoice, TextDeliveryMode.Keystrokes, "DeliveryKeystrokes");
         AddInputOption(_settingsView.TextDeliveryChoice, TextDeliveryMode.Clipboard, "DeliveryClipboard");
+        AddInputOption(_settingsView.TextDeliveryChoice, TextDeliveryMode.ForcedKeystrokes, "DeliveryForcedKeystrokes");
+        AddInputOption(_settingsView.PasteShortcutChoice, PasteShortcut.ShiftInsert, "PasteShortcutShiftInsert");
+        AddInputOption(_settingsView.PasteShortcutChoice, PasteShortcut.CtrlV, "PasteShortcutCtrlV");
         AddInputOption(_settingsView.ClipboardAfterPasteChoice, ClipboardAfterPaste.Restore, "ClipboardRestore");
         AddInputOption(_settingsView.ClipboardAfterPasteChoice, ClipboardAfterPaste.Clear, "ClipboardClear");
         AddInputOption(_settingsView.ClipboardAfterPasteChoice, ClipboardAfterPaste.Keep, "ClipboardKeep");
@@ -30,6 +33,11 @@ public sealed partial class MainWindow
         {
             if (_settingsView.TextDeliveryChoice.SelectedItem is ComboBoxItem { Tag: TextDeliveryMode mode })
                 ChangeSetting(Settings with { TextDeliveryMode = mode });
+        };
+        _settingsView.PasteShortcutChoice.SelectionChanged += (_, _) =>
+        {
+            if (_settingsView.PasteShortcutChoice.SelectedItem is ComboBoxItem { Tag: PasteShortcut shortcut })
+                ChangeSetting(Settings with { PasteShortcut = shortcut });
         };
         _settingsView.ClipboardAfterPasteChoice.SelectionChanged += (_, _) =>
         {
@@ -63,12 +71,15 @@ public sealed partial class MainWindow
         SelectRecordingDevice();
         _settingsView.MuteMediaDuringDictationChoice.IsOn = Settings.MuteMediaDuringDictation;
         SelectInputOption(_settingsView.TextDeliveryChoice, Settings.TextDeliveryMode);
+        SelectInputOption(_settingsView.PasteShortcutChoice, Settings.PasteShortcut);
         SelectInputOption(_settingsView.ClipboardAfterPasteChoice, Settings.ClipboardAfterPaste);
         _settingsView.InputFailureOverlaySecondsChoice.Value = Settings.InputFailureOverlaySeconds;
+        _settingsView.UpdateDeliveryRows(Settings.TextDeliveryMode);
         _settingsView.TextDeliveryHelp.Text = SettingsText(Settings.TextDeliveryMode switch
         {
             TextDeliveryMode.Keystrokes => "DeliveryKeystrokesHelp",
             TextDeliveryMode.Clipboard => "DeliveryClipboardHelp",
+            TextDeliveryMode.ForcedKeystrokes => "DeliveryForcedKeystrokesHelp",
             _ => "DeliveryAutomaticHelp"
         });
     }

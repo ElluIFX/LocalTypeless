@@ -27,9 +27,9 @@ public sealed partial class MainWindow
 
         DestinationPage[] pages =
         [
-            new(Destination.Dictation, "Settings.NavDictation", "\uE720", () => _home,
+            new(Destination.Dictation, "Settings.NavDictation", "\uE80F", () => _home,
                 SubtitleKey: "Settings.PageSubtitleDictation"),
-            new(Destination.Speech, "Settings.NavSpeech", "\uE8D6", () => _speechView, Refresh: RefreshSettings,
+            new(Destination.Speech, "Settings.NavSpeech", "\uE720", () => _speechView, Refresh: RefreshSettings,
                 SubtitleKey: "Settings.PageSubtitleSpeech"),
             new(Destination.Roles, "Settings.NavRoles", "\uE716", BuildRoles,
                 CreateAction: () => EditorAction(L10n.Get("Editor.AddRole"), () => EditRoleAsync(null), accent: true),

@@ -38,9 +38,10 @@
   <data name="RoleFailed" xml:space="preserve"><value>角色处理失败</value></data>
   <data name="RoleFailedOriginalKept" xml:space="preserve"><value>{0}。已保留原始转写结果供复制</value></data>
   <data name="Delivering" xml:space="preserve"><value>正在输入</value></data>
-  <data name="DeliveryFailed" xml:space="preserve"><value>输入失败，可在听写页复制结果。{0}</value></data>
+  <data name="DeliveryFailed" xml:space="preserve"><value>输入失败，可在主页复制结果。{0}</value></data>
   <data name="PreviewComplete" xml:space="preserve"><value>已完成</value></data>
   <data name="ResultDelivered" xml:space="preserve"><value>已发送</value></data>
+  <data name="ResultKeystrokesSent" xml:space="preserve"><value>已发送按键</value></data>
   <data name="ResultInputFailed" xml:space="preserve"><value>结果输入失败</value></data>
   <data name="OverlayInputFailed" xml:space="preserve"><value>输入失败</value></data>
   <data name="OverlayCopied" xml:space="preserve"><value>已复制</value></data>

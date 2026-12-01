@@ -172,12 +172,13 @@ public sealed class TargetSnapshot
     }
 
     public Task<TextDeliveryResult> DeliverAsync(string text, TextDeliveryMode mode, ClipboardAfterPaste clipboard,
-        CancellationToken cancellationToken = default) => DeliverAsync(text, mode, clipboard, cancellationToken, null);
+        CancellationToken cancellationToken = default) => DeliverAsync(text, mode, clipboard, PasteShortcut.ShiftInsert, cancellationToken, null);
 
     internal async Task<TextDeliveryResult> DeliverAsync(string text, TextDeliveryMode mode, ClipboardAfterPaste clipboard,
-        CancellationToken cancellationToken, SelectionRead? expectedSelection)
+        PasteShortcut pasteShortcut, CancellationToken cancellationToken, SelectionRead? expectedSelection)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (mode == TextDeliveryMode.ForcedKeystrokes) return await SendForcedKeystrokesAsync(text, cancellationToken);
         if (!IsCurrent()) return TextDeliveryResult.FocusChanged;
         if (text.Length == 0 || text.Contains('\0')) return TextDeliveryResult.Rejected;
         if (expectedSelection?.Status == SelectionReadStatus.FocusChanged) return TextDeliveryResult.FocusChanged;
@@ -222,10 +223,10 @@ public sealed class TargetSnapshot
             if (paste is not (TextDeliveryResult.ClipboardUnavailable or TextDeliveryResult.InputRejected)) return paste;
             target = await VerifyTargetAsync(focus, expectedSelection, cancellationToken);
             return target.Result == TextDeliveryResult.Delivered
-                ? await SendUnicodeAsync(text, clipboardInputRevision, cancellationToken) : target.Result;
+                ? await SendUnicodeAsync(text, cancellationToken, () => ValidateInputTarget(clipboardInputRevision)) : target.Result;
         }
 
-        var typed = await SendUnicodeAsync(text, clipboardInputRevision, cancellationToken);
+        var typed = await SendUnicodeAsync(text, cancellationToken, () => ValidateInputTarget(clipboardInputRevision));
         return typed == TextDeliveryResult.InputRejected ? await PasteAsync() : typed;
 
         async Task<TextDeliveryResult> PasteAsync()
@@ -254,11 +255,17 @@ public sealed class TargetSnapshot
                 var confirmed = await VerifyTargetAsync(focus, expectedSelection, token, allowCapturedTarget: true);
                 pasteRevision = confirmed.InputRevision ?? pasteRevision;
                 return confirmed.Result;
-            }, token => SendPasteAsync(pasteRevision, token), cancellationToken);
+            }, token => SendPasteAsync(pasteShortcut, pasteRevision, token), cancellationToken);
         }
     }
 
-    private async Task<TextDeliveryResult> SendUnicodeAsync(string text, long? clipboardInputRevision, CancellationToken cancellationToken)
+    internal static Task<TextDeliveryResult> SendForcedKeystrokesAsync(string text, CancellationToken cancellationToken) =>
+        text.Length == 0 || text.Contains('\0')
+            ? Task.FromResult(TextDeliveryResult.Rejected)
+            : SendUnicodeAsync(text, cancellationToken);
+
+    private static async Task<TextDeliveryResult> SendUnicodeAsync(string text, CancellationToken cancellationToken,
+        Func<TextDeliveryResult>? validateTarget = null)
     {
         // Send in small paced batches so target message queues and IME/Electron editors do not drop characters.
         const int maxBatchChars = 8;
@@ -270,8 +277,7 @@ public sealed class TargetSnapshot
             while (offset < text.Length)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var validation = ValidateInputTarget(clipboardInputRevision);
-                if (validation != TextDeliveryResult.Delivered) return validation;
+                if (validateTarget?.Invoke() is { } validation && validation != TextDeliveryResult.Delivered) return validation;
 
                 var chunkLength = Math.Min(maxBatchChars, text.Length - offset);
                 if (offset + chunkLength < text.Length && char.IsHighSurrogate(text[offset + chunkLength - 1]))
@@ -399,15 +405,19 @@ public sealed class TargetSnapshot
         return sent >= 2;
     }
 
-    private async Task<TextDeliveryResult> SendPasteAsync(long? clipboardInputRevision, CancellationToken cancellationToken)
+    private async Task<TextDeliveryResult> SendPasteAsync(PasteShortcut shortcut, long? clipboardInputRevision,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var validation = ValidateInputTarget(clipboardInputRevision);
         if (validation != TextDeliveryResult.Delivered) return validation;
-        const ushort leftControlScan = 0x1D;
-        var pasteScan = (ushort)MapVirtualKeyEx(0x56, 0, GetKeyboardLayout(_focus.Thread));
+        var shiftInsert = shortcut != PasteShortcut.CtrlV;
+        var modifierScan = shiftInsert ? (ushort)0x2A : (ushort)0x1D;
+        var pasteScan = shiftInsert ? (ushort)0x52 : (ushort)MapVirtualKeyEx(0x56, 0, GetKeyboardLayout(_focus.Thread));
         if (pasteScan == 0) return TextDeliveryResult.InputRejected;
-        Input[] input = [ScanInput(leftControlScan, false), ScanInput(pasteScan, false), ScanInput(pasteScan, true)];
+        var pasteUp = ScanInput(pasteScan, true, extended: shiftInsert);
+        var modifierUp = ScanInput(modifierScan, true);
+        Input[] input = [ScanInput(modifierScan, false), ScanInput(pasteScan, false, extended: shiftInsert), pasteUp];
         var sent = NativeInput.Send(input);
         if (sent == 0) return TextDeliveryResult.InputRejected;
         try
@@ -418,10 +428,8 @@ public sealed class TargetSnapshot
         }
         finally
         {
-            Input[] release = sent == input.Length
-                ? [ScanInput(leftControlScan, true)]
-                : [ScanInput(pasteScan, true), ScanInput(leftControlScan, true)];
-            NativeInput.Send(release);
+            if (sent == input.Length) NativeInput.Send(modifierUp);
+            else NativeInput.Send(pasteUp, modifierUp);
         }
     }
 
@@ -473,7 +481,8 @@ public sealed class TargetSnapshot
 
     private static Input UnicodeInput(char codeUnit, bool keyUp) => NativeInput.Keyboard(0, codeUnit, keyUp ? 0x0006u : 0x0004u);
 
-    private static Input ScanInput(ushort scan, bool keyUp) => NativeInput.Keyboard(0, scan, keyUp ? 0x000Au : 0x0008u);
+    private static Input ScanInput(ushort scan, bool keyUp, bool extended = false) =>
+        NativeInput.Keyboard(0, scan, 0x0008u | (keyUp ? 0x0002u : 0u) | (extended ? 0x0001u : 0u));
 
     private readonly record struct FocusIdentity(nint Window, nint Control, uint Thread, uint Process, bool InputBlocked);
 

@@ -334,20 +334,21 @@ public sealed partial class MainWindow
             }
             else
             {
+                var forced = session.Settings.TextDeliveryMode == TextDeliveryMode.ForcedKeystrokes;
                 var delivery = TextDeliveryResult.TargetUnavailable;
-                if (session.Target is not null)
+                try
                 {
-                    try
-                    {
+                    if (forced)
+                        delivery = await TargetSnapshot.SendForcedKeystrokesAsync(result.Text, token);
+                    else if (session.Target is not null)
                         delivery = await session.Target.DeliverAsync(result.Text, session.Settings.TextDeliveryMode,
-                            session.Settings.ClipboardAfterPaste, token, selection);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        DiagnosticLog.Failure("dictation.delivery", ex);
-                        delivery = TextDeliveryResult.Rejected;
-                        Inform(L10n.Get("Desktop.DeliveryFailed", ex.Message), InfoBarSeverity.Warning);
-                    }
+                            session.Settings.ClipboardAfterPaste, session.Settings.PasteShortcut, token, selection);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    DiagnosticLog.Failure("dictation.delivery", ex);
+                    delivery = TextDeliveryResult.Rejected;
+                    if (!forced) Inform(L10n.Get("Desktop.DeliveryFailed", ex.Message), InfoBarSeverity.Warning);
                 }
                 var delivered = delivery is TextDeliveryResult.Delivered or TextDeliveryResult.DeliveredClipboardCleanupFailed;
                 if (delivered && session.Settings.PostDeliveryKey is { } postKey)
@@ -357,29 +358,39 @@ public sealed partial class MainWindow
                 }
                 if (!delivered && delivery != TextDeliveryResult.DeliveryUnconfirmed) token.ThrowIfCancellationRequested();
                 if (!delivered) DiagnosticLog.Write("dictation.delivery", $"{session.Settings.TextDeliveryMode} {delivery}");
-                terminal = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.OverlayInputFailed");
-                terminalOutcome = delivered ? OverlayOutcome.Success : OverlayOutcome.InputFailed;
-                terminalPreview = delivered ? null : result.Text;
-                terminalDelay = delivered ? 850 : session.Settings.InputFailureOverlaySeconds * 1000;
-                badge = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.ResultInputFailed");
-                outcomeTone = delivery == TextDeliveryResult.Delivered ? DictationOutcomeTone.Success
-                    : delivered ? DictationOutcomeTone.Warning : DictationOutcomeTone.Warning;
-                status = delivery switch
+                if (forced)
                 {
-                    TextDeliveryResult.DeliveredClipboardCleanupFailed => L10n.Get("Desktop.ClipboardCleanupFailed"),
-                    TextDeliveryResult.ClipboardUnavailable => L10n.Get("Desktop.ClipboardPasteUnavailable"),
-                    TextDeliveryResult.SelectionUnavailable => L10n.Get("Desktop.DictationSelectionUnavailable"),
-                    TextDeliveryResult.MultilineUnavailable => L10n.Get("Desktop.KeystrokesMultilineUnavailable"),
-                    TextDeliveryResult.TargetNotEditable => L10n.Get("Desktop.DictationTargetNotEditable"),
-                    TextDeliveryResult.TargetUnavailable => L10n.Get("Desktop.DictationTargetUnavailable"),
-                    TextDeliveryResult.FocusChanged or TextDeliveryResult.AccessibilityFocusChanged or TextDeliveryResult.InputChanged
-                        => L10n.Get("Desktop.DictationFocusChanged"),
-                    TextDeliveryResult.DeliveryUnconfirmed => L10n.Get("Desktop.DictationDeliveryUnconfirmed"),
-                    TextDeliveryResult.InputRejected => L10n.Get("Desktop.DictationInputRejected"),
-                    TextDeliveryResult.ModifiersHeld => L10n.Get("Desktop.ModifiersHeld"),
-                    _ when delivered => null,
-                    _ => L10n.Get("Desktop.ResultNotDelivered")
-                };
+                    terminal = L10n.Get(delivered ? "Desktop.ResultKeystrokesSent" : "Desktop.DictationEnded");
+                    terminalOutcome = delivered ? OverlayOutcome.Success : OverlayOutcome.Neutral;
+                    terminalDelay = 850;
+                    badge = terminal;
+                    outcomeTone = delivered ? DictationOutcomeTone.Success : DictationOutcomeTone.Neutral;
+                }
+                else
+                {
+                    terminal = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.OverlayInputFailed");
+                    terminalOutcome = delivered ? OverlayOutcome.Success : OverlayOutcome.InputFailed;
+                    terminalPreview = delivered ? null : result.Text;
+                    terminalDelay = delivered ? 850 : session.Settings.InputFailureOverlaySeconds * 1000;
+                    badge = L10n.Get(delivered ? "Desktop.ResultDelivered" : "Desktop.ResultInputFailed");
+                    outcomeTone = delivery == TextDeliveryResult.Delivered ? DictationOutcomeTone.Success : DictationOutcomeTone.Warning;
+                    status = delivery switch
+                    {
+                        TextDeliveryResult.DeliveredClipboardCleanupFailed => L10n.Get("Desktop.ClipboardCleanupFailed"),
+                        TextDeliveryResult.ClipboardUnavailable => L10n.Get("Desktop.ClipboardPasteUnavailable"),
+                        TextDeliveryResult.SelectionUnavailable => L10n.Get("Desktop.DictationSelectionUnavailable"),
+                        TextDeliveryResult.MultilineUnavailable => L10n.Get("Desktop.KeystrokesMultilineUnavailable"),
+                        TextDeliveryResult.TargetNotEditable => L10n.Get("Desktop.DictationTargetNotEditable"),
+                        TextDeliveryResult.TargetUnavailable => L10n.Get("Desktop.DictationTargetUnavailable"),
+                        TextDeliveryResult.FocusChanged or TextDeliveryResult.AccessibilityFocusChanged or TextDeliveryResult.InputChanged
+                            => L10n.Get("Desktop.DictationFocusChanged"),
+                        TextDeliveryResult.DeliveryUnconfirmed => L10n.Get("Desktop.DictationDeliveryUnconfirmed"),
+                        TextDeliveryResult.InputRejected => L10n.Get("Desktop.DictationInputRejected"),
+                        TextDeliveryResult.ModifiersHeld => L10n.Get("Desktop.ModifiersHeld"),
+                        _ when delivered => null,
+                        _ => L10n.Get("Desktop.ResultNotDelivered")
+                    };
+                }
             }
             var duration = TimeSpan.FromSeconds(samples.Length / 16000d);
             var runtime = _recognizer.LastRuntime;
