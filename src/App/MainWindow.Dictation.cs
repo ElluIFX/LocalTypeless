@@ -481,7 +481,8 @@ public sealed partial class MainWindow
                 try
                 {
                     if (forced)
-                        delivery = await TargetSnapshot.SendForcedKeystrokesAsync(result.Text, token);
+                        delivery = await TargetSnapshot.SendForcedKeystrokesAsync(result.Text, session.Settings.ClipboardAfterPaste,
+                            session.Settings.PasteShortcut, token);
                     else if (session.Target is not null)
                         delivery = await session.Target.DeliverAsync(result.Text, session.Settings.TextDeliveryMode,
                             session.Settings.ClipboardAfterPaste, session.Settings.PasteShortcut, token, selection);

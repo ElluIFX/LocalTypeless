@@ -178,7 +178,8 @@ public sealed class TargetSnapshot
         PasteShortcut pasteShortcut, CancellationToken cancellationToken, SelectionRead? expectedSelection)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (mode == TextDeliveryMode.ForcedKeystrokes) return await SendForcedKeystrokesAsync(text, cancellationToken);
+        if (mode == TextDeliveryMode.ForcedKeystrokes)
+            return await SendForcedKeystrokesAsync(text, clipboard, pasteShortcut, cancellationToken);
         if (!IsCurrent()) return TextDeliveryResult.FocusChanged;
         if (text.Length == 0 || text.Contains('\0')) return TextDeliveryResult.Rejected;
         if (expectedSelection?.Status == SelectionReadStatus.FocusChanged) return TextDeliveryResult.FocusChanged;
@@ -201,7 +202,8 @@ public sealed class TargetSnapshot
         if (target.Result != TextDeliveryResult.Delivered) return target.Result;
         var clipboardInputRevision = expectedSelection?.ClipboardInputRevision;
 
-        var multiline = text.AsSpan().IndexOfAny('\r', '\n') >= 0;
+        text = text.ReplaceLineEndings("\n");
+        var multiline = text.Contains('\n');
         if (mode == TextDeliveryMode.Clipboard)
             return await PasteAsync();
 
@@ -255,14 +257,31 @@ public sealed class TargetSnapshot
                 var confirmed = await VerifyTargetAsync(focus, expectedSelection, token, allowCapturedTarget: true);
                 pasteRevision = confirmed.InputRevision ?? pasteRevision;
                 return confirmed.Result;
-            }, token => SendPasteAsync(pasteShortcut, pasteRevision, token), cancellationToken);
+            }, token => SendPasteAsync(pasteShortcut, _focus.Thread, () => ValidateInputTarget(pasteRevision), token),
+                cancellationToken);
         }
     }
 
-    internal static Task<TextDeliveryResult> SendForcedKeystrokesAsync(string text, CancellationToken cancellationToken) =>
-        text.Length == 0 || text.Contains('\0')
-            ? Task.FromResult(TextDeliveryResult.Rejected)
-            : SendUnicodeAsync(text, cancellationToken);
+    internal static async Task<TextDeliveryResult> SendForcedKeystrokesAsync(string text, ClipboardAfterPaste clipboard,
+        PasteShortcut pasteShortcut, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (text.Length == 0 || text.Contains('\0')) return TextDeliveryResult.Rejected;
+        text = text.ReplaceLineEndings("\n");
+        if (!text.Contains('\n')) return await SendUnicodeAsync(text, cancellationToken);
+
+        var window = GetForegroundWindow();
+        var thread = GetWindowThreadProcessId(window, out _);
+        if (thread == 0) return TextDeliveryResult.TargetUnavailable;
+        if (!await WaitForReleaseModifiersAsync(cancellationToken)) return TextDeliveryResult.ModifiersHeld;
+
+        // Paste the line breaks as text. Packet characters are filtered as control input by some editors.
+        return await ClipboardPaste.DispatchAsync(text, clipboard, _ => Task.FromResult(ValidateForeground()),
+            token => SendPasteAsync(pasteShortcut, thread, ValidateForeground, token), cancellationToken);
+
+        TextDeliveryResult ValidateForeground() => GetForegroundWindow() != window
+            ? TextDeliveryResult.FocusChanged : ModifiersDown() ? TextDeliveryResult.ModifiersHeld : TextDeliveryResult.Delivered;
+    }
 
     private static async Task<TextDeliveryResult> SendUnicodeAsync(string text, CancellationToken cancellationToken,
         Func<TextDeliveryResult>? validateTarget = null)
@@ -405,15 +424,15 @@ public sealed class TargetSnapshot
         return sent >= 2;
     }
 
-    private async Task<TextDeliveryResult> SendPasteAsync(PasteShortcut shortcut, long? clipboardInputRevision,
-        CancellationToken cancellationToken)
+    private static async Task<TextDeliveryResult> SendPasteAsync(PasteShortcut shortcut, uint targetThread,
+        Func<TextDeliveryResult> validateTarget, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var validation = ValidateInputTarget(clipboardInputRevision);
+        var validation = validateTarget();
         if (validation != TextDeliveryResult.Delivered) return validation;
         var shiftInsert = shortcut != PasteShortcut.CtrlV;
         var modifierScan = shiftInsert ? (ushort)0x2A : (ushort)0x1D;
-        var pasteScan = shiftInsert ? (ushort)0x52 : (ushort)MapVirtualKeyEx(0x56, 0, GetKeyboardLayout(_focus.Thread));
+        var pasteScan = shiftInsert ? (ushort)0x52 : (ushort)MapVirtualKeyEx(0x56, 0, GetKeyboardLayout(targetThread));
         if (pasteScan == 0) return TextDeliveryResult.InputRejected;
         var pasteUp = ScanInput(pasteScan, true, extended: shiftInsert);
         var modifierUp = ScanInput(modifierScan, true);
