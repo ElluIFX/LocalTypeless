@@ -181,7 +181,8 @@ public sealed class SettingsView : UserControl
 
     internal void UpdateDeliveryRows(TextDeliveryMode mode)
     {
-        var pasteVisibility = mode == TextDeliveryMode.Clipboard ? Visibility.Visible : Visibility.Collapsed;
+        var pasteVisibility = mode is TextDeliveryMode.Automatic or TextDeliveryMode.Clipboard
+            ? Visibility.Visible : Visibility.Collapsed;
         _pasteShortcutRow.Element.Visibility = pasteVisibility;
         _clipboardAfterPasteRow.Element.Visibility = pasteVisibility;
         _inputFailureOverlayRow.Element.Visibility = mode == TextDeliveryMode.ForcedKeystrokes ? Visibility.Collapsed : Visibility.Visible;
