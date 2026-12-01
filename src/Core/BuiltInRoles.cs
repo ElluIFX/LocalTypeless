@@ -75,17 +75,19 @@ public static class BuiltInRoles
     {
         if (role.Kind == RoleKind.Polish)
         {
-            bool useNewPrompt = IsPresetValue(role.Prompt, "LegacyPolishRolePrompt") ||
+            bool useDefaultPrompt = IsPresetValue(role.Prompt, "PolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "LegacyPolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousPolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousTaggedPolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousV3PolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousV4PolishRolePrompt") ||
                 IsPresetValue(role.Prompt, "PreviousV5PolishRolePrompt") ||
-                IsPresetValue(role.Prompt, "PreviousV6PolishRolePrompt");
+                IsPresetValue(role.Prompt, "PreviousV6PolishRolePrompt") ||
+                IsPresetValue(role.Prompt, "PreviousV7PolishRolePrompt");
             return role with
             {
                 Name = L10n.Get("Core.PolishRoleName"),
-                Prompt = useNewPrompt ? L10n.Get("Core.PolishRolePrompt") : role.Prompt
+                Prompt = useDefaultPrompt ? L10n.Get("Core.PolishRolePrompt") : role.Prompt
             };
         }
 
