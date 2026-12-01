@@ -319,6 +319,21 @@ public sealed partial class MainWindow
         return button;
     }
 
+    private Button DuplicateEditorAction(Action duplicate) => EditorAction(L10n.Get("Editor.Duplicate"), () =>
+    {
+        duplicate();
+        return Task.CompletedTask;
+    }, glyph: "\uE8C8");
+
+    private static string DuplicateEditorName(string name, IEnumerable<string> existingNames)
+    {
+        var used = existingNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var copy = L10n.Get("Editor.DuplicateName", name);
+        for (var number = 2; used.Contains(copy); number++)
+            copy = L10n.Get("Editor.NumberedDuplicateName", name, number);
+        return copy;
+    }
+
     private ToggleSwitch EditorToggle(string label, bool saved, Action<bool> save)
     {
         var toggle = new ToggleSwitch

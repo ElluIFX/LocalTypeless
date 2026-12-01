@@ -7,6 +7,9 @@
   <data name="Save" xml:space="preserve"><value>保存</value></data>
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Edit" xml:space="preserve"><value>编辑</value></data>
+  <data name="Duplicate" xml:space="preserve"><value>复制</value></data>
+  <data name="DuplicateName" xml:space="preserve"><value>{0}（副本）</value></data>
+  <data name="NumberedDuplicateName" xml:space="preserve"><value>{0}（副本 {1}）</value></data>
   <data name="Delete" xml:space="preserve"><value>删除</value></data>
   <data name="AddProvider" xml:space="preserve"><value>添加 LLM 服务</value></data>
   <data name="EditProvider" xml:space="preserve"><value>编辑 LLM 服务</value></data>

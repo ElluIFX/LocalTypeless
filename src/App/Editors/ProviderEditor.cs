@@ -81,6 +81,7 @@ public sealed partial class MainWindow
             Children =
             {
                 EditorAction(L10n.Get("Editor.Edit"), () => EditProviderAsync(provider), glyph: "\uE713"),
+                DuplicateEditorAction(() => DuplicateProvider(provider)),
                 EditorAction(L10n.Get("Editor.Delete"), () => DeleteProviderAsync(provider), glyph: "\uE74D")
             }
         };
@@ -469,6 +470,18 @@ public sealed partial class MainWindow
         return row;
     }
 
+    private void DuplicateProvider(ProviderSettings provider)
+    {
+        var copy = provider with
+        {
+            Id = Guid.NewGuid(),
+            Name = DuplicateEditorName(provider.Name, Settings.Providers.Select(item => item.Name)),
+            CredentialId = provider.CredentialKey
+        };
+        SaveSettings(Settings with { Providers = [.. Settings.Providers, copy] });
+        RefreshPage();
+    }
+
     private async Task DeleteProviderAsync(ProviderSettings provider)
     {
         var roles = Settings.Roles.Where(role => role.ProviderId == provider.Id).Select(role => role.Name).ToArray();
@@ -478,7 +491,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!await ConfirmAsync(L10n.Get("Editor.DeleteProvider"), L10n.Get("Editor.DeleteProviderAndKey", provider.Name), L10n.Get("Editor.Delete"))) return;
+        var sharedKey = Settings.Providers.Any(item => item.Id != provider.Id && item.CredentialKey == provider.CredentialKey);
+        var message = L10n.Get(sharedKey ? "Editor.DeleteNamed" : "Editor.DeleteProviderAndKey", provider.Name);
+        if (!await ConfirmAsync(L10n.Get("Editor.DeleteProvider"), message, L10n.Get("Editor.Delete"))) return;
         try
         {
             var services = Settings.Providers.Where(item => item.Id != provider.Id).ToList();

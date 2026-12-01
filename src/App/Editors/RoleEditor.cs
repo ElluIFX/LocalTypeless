@@ -118,7 +118,7 @@ public sealed partial class MainWindow
             role = updated;
         });
         var edit = EditorAction(L10n.Get("Editor.Edit"), () => EditRoleAsync(role), glyph: "\uE713");
-        var actions = new List<Control> { enabled, edit };
+        var actions = new List<Control> { enabled, edit, DuplicateEditorAction(() => DuplicateRole(role)) };
         if (isBuiltIn)
             actions.Add(EditorAction(L10n.Get("Editor.ResetRole"), () => ResetPolishRoleAsync(role), glyph: "\uE72C"));
         else if (role.Kind == RoleKind.Custom)
@@ -548,6 +548,20 @@ public sealed partial class MainWindow
         if (index < 0) roles.Add(role);
         else roles[index] = role;
         SaveSettings(Settings with { Roles = roles });
+    }
+
+    private void DuplicateRole(RoleSettings role)
+    {
+        SaveRole(role with
+        {
+            Id = Guid.NewGuid(),
+            Name = DuplicateEditorName(role.Name, Settings.Roles.Select(item => item.Name)),
+            Kind = RoleKind.Custom,
+            Enabled = false,
+            Shortcut = null,
+            TriggerPrefix = ""
+        });
+        RefreshPage();
     }
 
     private async Task ResetPolishRoleAsync(RoleSettings role)
