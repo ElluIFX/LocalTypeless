@@ -154,10 +154,8 @@ public sealed partial class MainWindow
 
     private void OnHeroQuickAction() => _heroQuickAction?.Invoke();
 
-    private void CopyLatestDictation()
-    {
-        if (_latestDictation is { Text.Length: > 0 } latest) DesktopClipboard.WriteText(latest.Text, _hwnd);
-    }
+    private bool CopyLatestDictation() =>
+        _latestDictation is { Text.Length: > 0 } latest && DesktopClipboard.WriteText(latest.Text, _hwnd);
 
     private void RefreshHome()
     {
@@ -259,8 +257,7 @@ public sealed partial class MainWindow
                 if (bindingId == 0 || MatchesActiveRecording(bindingId, timestamp)) CancelSession();
                 break;
             case InputHostAction.CopyLastTranscript:
-                if (CanBeginRecording() && _registered.ContainsKey(bindingId) && _latestDictation is { Transcript.Length: > 0 } latest &&
-                    DesktopClipboard.WriteText(latest.Transcript, _hwnd))
+                if (CanBeginRecording() && _registered.ContainsKey(bindingId) && CopyLatestDictation())
                     EndOverlay(L10n.Get("Desktop.OverlayCopied"), OverlayOutcome.Copied);
                 break;
         }

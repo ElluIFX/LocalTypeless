@@ -365,7 +365,7 @@
     <value>快捷键</value>
   </data>
   <data name="CopyLastTranscriptOnDoubleTap" xml:space="preserve"><value>双击复制最后的转录结果</value></data>
-  <data name="CopyLastTranscriptOnDoubleTapHelp" xml:space="preserve"><value>在 400 毫秒内短按两次默认快捷键</value></data>
+  <data name="CopyLastTranscriptOnDoubleTapHelp" xml:space="preserve"><value>输入失败时快速双击录制键即可获取转录结果</value></data>
   <data name="Solid" xml:space="preserve">
     <value>纯色</value>
   </data>

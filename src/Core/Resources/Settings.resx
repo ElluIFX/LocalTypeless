@@ -365,7 +365,7 @@
     <value>Shortcuts</value>
   </data>
   <data name="CopyLastTranscriptOnDoubleTap" xml:space="preserve"><value>Copy the last transcript on double tap</value></data>
-  <data name="CopyLastTranscriptOnDoubleTapHelp" xml:space="preserve"><value>Tap the default shortcut twice within 400 ms</value></data>
+  <data name="CopyLastTranscriptOnDoubleTapHelp" xml:space="preserve"><value>Double-tap the recording key to get the transcript if text insertion fails</value></data>
   <data name="Solid" xml:space="preserve">
     <value>Solid</value>
   </data>
