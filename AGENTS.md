@@ -44,7 +44,7 @@
 | `LocalTypeless.SpeechHost` | 普通权限独立语音推理与 `--aligner-worker` 强制对齐宿主进程 | `src/SpeechHost/Program.cs` |
 | `LocalTypeless.InputHost` | 自提权全局键鼠 Hook、快捷键序列注册与手势判定，经命名管道向主进程发送录音和复制动作 | `src/InputHost/Program.cs`, `src/InputHost/InputHookEngine.cs`, `src/InputHost/RecordingGesture.cs` |
 | `LocalTypeless` (App) | 普通权限 WinUI 3 主窗口、导航与设置注册、InputHost 保活监督、状态浮层、选区读取与文本投递、系统托盘 | `src/App/Program.cs`, `MainWindow.xaml.cs`, `src/App/Desktop/InputHostSupervisor.cs`, `src/App/Desktop/NativeHotkeys.cs` |
-| 构建与发布脚本 | 原生启动器与自包含应用构建、原生运行库组装、FFmpeg 构建及便携发布打包 | `src/Launcher/main.cpp`, `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-native-runtime.ps1`, `scripts/build-ffmpeg.sh` |
+| 构建与发布 | 原生启动器、自包含应用、原生运行库组装、FFmpeg 构建、便携打包及 GitHub Actions 发布 | `src/Launcher/main.cpp`, `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-native-runtime.ps1`, `scripts/build-ffmpeg.sh`, `scripts/publish-release.ps1`, `.github/workflows/` |
 
 运行链路：
 
@@ -91,7 +91,7 @@
 ### 多进程打包与沙盒回归规则
 
 - WinUI 主进程、`InputHost` 和 `SpeechHost` 共享 `Bin/` 中未裁剪的自包含 .NET 10 与 WinUI 3 运行时，保持 `BuiltInComInteropSupport=true` 与 `JsonSerializerIsReflectionEnabledByDefault=true`。
-- **发布前强制沙盒回归**：凡涉及依赖升级、发布配置、COM/WinRT 调用、序列化、多进程监督或新增页面/弹窗的改动，发版前使用 `windows-sandbox-automation` 将不含 `Resources/` 的新发布目录推送至 Windows Sandbox，验证普通权限启动、`InputHost` 自动拉起与管道连接、各主页面与设置页就绪、退出后零孤儿进程，并确认 `Resources/Config/diagnostics.log` 零错误记录。
+- **发布前强制沙盒回归**：凡涉及依赖升级、发布配置、COM/WinRT 调用、序列化、多进程监督或新增页面/弹窗的改动，在推送版本 Tag 前使用 `windows-sandbox-automation` 测试从便携 ZIP 解压的目录。验证普通权限启动、`InputHost` 自动拉起并连接管道、各主页面和设置页就绪、退出后无孤儿进程，并检查 `Resources/Config/diagnostics.log` 无错误记录。完成后关闭沙盒。
 
 ## 构建、调试与验证
 
@@ -107,12 +107,13 @@ dotnet publish src/App/LocalTypeless.csproj -c Release -r win-x64 --disable-buil
 # 校验中英文资源键与格式参数一致性
 pwsh -File ./tests/show-localization.ps1
 
-# 生成便携发布包与 SHA256SUMS.txt
-pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
+# 使用云端同一份原生语音运行库生成便携发布包与 SHA256SUMS.txt
+pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD -DownloadNativeRuntime
 ```
 
 - 构建临时目录位于 `artifacts/.build`，本地完整运行目录位于 `artifacts/LocalTypeless`，正式发布产物位于 `artifacts/release`。
 - 诊断日志位于 `artifacts/LocalTypeless/Resources/Config`（按大小轮转），严禁写入敏感输入内容。
+- `.github/workflows/ci.yml` 在 `main` 推送、PR 或手动运行时使用 `windows-2025` 构建 x64 便携包，将 ZIP 和 `SHA256SUMS.txt` 上传为 `LocalTypeless-win-x64` 工作流产物。`release.ps1 -DownloadNativeRuntime` 校验固定发行包的 SHA-256，按清单取用原生语音 DLL，并从当前源码编译应用和各宿主。原生语音运行库升级时同步更新下载地址和固定摘要。
 
 高风险修改的最小回归范围：
 
@@ -129,11 +130,12 @@ pwsh -File ./scripts/release.ps1 -ExpectedTag vYYYY.MM.DD
 2. 一个验证完成的功能对应一个 `feat:`/`fix:`/`refactor:`/`build:`/`docs:`/`chore:` 等提交；用户未要求时不提交。
 3. UI 资源、本地化键与文档必须在对应功能提交中同步完成，不拖到发布阶段。
 
-正式发布：
+### 正式发布
 
 1. 仅在用户明确要求时推进。版本采用日期格式 `YYYY.MM.DD[.N]`，同步更新 `Directory.Build.props` 中的 `<Version>`、`CHANGELOG.md` 和 `.github/release-notes/vVERSION.md`，单独提交 `chore(release): VERSION`。
 2. `CHANGELOG.md` 的新增版本条目同时提供简体中文和英文，两种语言记录同一组变更。Release note 只写本版本用户可感知变更。
-3. Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION`，确认工作区干净、版本与 Tag 一致、资源校验通过。发行包包含 `LocalTypeless.exe`、`Bin/` 和 `LICENSE`，第三方许可位于 `Bin/Licenses/`，`Resources/` 在运行时创建。
-4. 推送 `main`，在 Release 提交上创建 annotated Tag `vVERSION` 并推送。Tag 不移动、不复用，发布失败后使用新修订版本 `YYYY.MM.DD.N`。
-5. 通过 `gh release create` 发布 GitHub Release 并上传 `artifacts/release/` 中的版本资产与 `SHA256SUMS.txt`，公开前核对标题、正文、Tag、资产列表与哈希摘要。
-6. 发布后确认 Release URL、Tag 指向、`main` 同步与本地工作区干净。
+3. 推送 Tag 前运行 `pwsh -File ./scripts/release.ps1 -ExpectedTag vVERSION -DownloadNativeRuntime`。确认工作区干净、版本与 Tag 一致，完成适用的沙盒回归。发行包包含 `LocalTypeless.exe`、`Bin/` 和 `LICENSE`，第三方许可位于 `Bin/Licenses/`，`Resources/` 在运行时创建。
+4. 推送 `main`，在发布提交上创建并推送 annotated Tag `vVERSION`。推送版本 Tag 会触发 `.github/workflows/release.yml`，由 CI 生成正式资产。
+5. 发布作业核对远端 Tag 与 `main` 上的发布提交，按 `.github/release-notes/vVERSION.md` 创建草稿并上传云端 ZIP 和 `SHA256SUMS.txt`。校验标题、正文、资产大小和 GitHub SHA-256 摘要后，工作流自动公开为 Latest。
+6. 遇到临时下载或上传失败时，在 Actions 重跑失败的作业。重跑发布作业沿用同一次构建的资产，补齐草稿中缺失的文件。若需修改源码、说明或资产，使用新的修订版本 `YYYY.MM.DD.N`。现有 Tag 保持原位，已发布的资产永久固定。
+7. 发布后确认 Actions 成功、Release URL 和远端资产、Tag 指向、`main` 同步与工作区状态。正式发行以本次 CI 产物为准。

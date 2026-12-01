@@ -10,7 +10,9 @@ param(
 
     [string] $FFmpegPath,
 
-    [string] $CppRuntimeDirectory
+    [string] $CppRuntimeDirectory,
+
+    [switch] $DownloadNativeRuntime
 )
 
 Set-StrictMode -Version Latest
@@ -60,6 +62,22 @@ if (Test-Path -LiteralPath $stagingDirectory) {
 }
 $null = New-Item -ItemType Directory -Path $releaseDirectory -Force
 $null = New-Item -ItemType Directory -Path $stagingDirectory -Force
+
+$nativeRuntimeSource = $null
+if ($DownloadNativeRuntime) {
+    # The hosted runner has no local speech runtime. Restore the tested native DLLs from a pinned release.
+    $runtimeArchive = Join-Path $stagingDirectory 'native-runtime.zip'
+    $runtimeDirectory = Join-Path $stagingDirectory 'native-runtime'
+    $runtimeUrl = 'https://github.com/ElluIFX/LocalTypeless/releases/download/v2026.12.01.2/LocalTypeless-2026.12.01.2-win-x64.zip'
+    $runtimeSha256 = 'd0adfab8b5c016ac294d7ba1e84e3134cbc0222c48d519a3b51744e7d6d8b2d1'
+    Write-Host 'Downloading pinned native speech runtime...'
+    Invoke-WebRequest -Uri $runtimeUrl -OutFile $runtimeArchive -MaximumRetryCount 3 -RetryIntervalSec 3
+    if ((Get-FileHash -LiteralPath $runtimeArchive -Algorithm SHA256).Hash -ne $runtimeSha256) {
+        throw 'The pinned native speech runtime archive failed SHA-256 verification.'
+    }
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($runtimeArchive, $runtimeDirectory)
+    $nativeRuntimeSource = (Resolve-Path -LiteralPath (Join-Path $runtimeDirectory 'Bin')).ProviderPath
+}
 
 Write-Host "Publishing LocalTypeless $version ($Platform, multi-process native runtime, no Resources/)..."
 $project = Join-Path $repository 'src/App/LocalTypeless.csproj'
@@ -177,7 +195,9 @@ Write-Host "Bundling third-party licenses..."
 Copy-Notices (Join-Path $bin 'Licenses')
 
 Write-Host "Bundling native speech runtime DLLs..."
-& (Join-Path $PSScriptRoot 'build-native-runtime.ps1') -OutputPath $bin
+$nativeRuntimeArgs = @{ OutputPath = $bin }
+if ($nativeRuntimeSource) { $nativeRuntimeArgs.SourcePath = $nativeRuntimeSource }
+& (Join-Path $PSScriptRoot 'build-native-runtime.ps1') @nativeRuntimeArgs
 
 $resourcesDirectory = Get-ChildItem -LiteralPath $packageRoot -Recurse -Directory -Force -Filter 'Resources' |
     Select-Object -First 1

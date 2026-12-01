@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README*.md'
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - '.github/release-notes/**'
+  pull_request:
+    paths-ignore:
+      - 'README*.md'
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - '.github/release-notes/**'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      expected-tag:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build portable x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/localtypeless-dotnet
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build release assets
+        shell: pwsh
+        env:
+          EXPECTED_TAG: ${{ inputs.expected-tag }}
+        run: ./scripts/release.ps1 -ExpectedTag $env:EXPECTED_TAG -DownloadNativeRuntime
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalTypeless-win-x64
+          path: artifacts/release/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
