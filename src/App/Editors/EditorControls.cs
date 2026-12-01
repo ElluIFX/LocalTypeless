@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.UI.Text;
 using LocalTypeless.Core;
 using Microsoft.UI.Xaml;
@@ -99,6 +101,21 @@ public sealed partial class MainWindow
     };
 
     private enum BadgeTone { Neutral, Accent, Info, Teal, Indigo, Violet, Rose, Warm, Amber, Success, Warning, Error }
+
+    private static readonly BadgeTone[] EditorIconPalette =
+    [
+        BadgeTone.Info, BadgeTone.Rose, BadgeTone.Teal, BadgeTone.Warm,
+        BadgeTone.Indigo, BadgeTone.Amber, BadgeTone.Violet
+    ];
+
+    private static BadgeTone NamedEditorIconTone(string name, BadgeTone? previousTone)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(name));
+        int index = hash[0] % EditorIconPalette.Length;
+        if (EditorIconPalette[index] == previousTone)
+            index = (index + 1) % EditorIconPalette.Length;
+        return EditorIconPalette[index];
+    }
 
     private static (string Border, string Text, string Icon) BadgeStyleKeys(BadgeTone tone) => tone switch
     {

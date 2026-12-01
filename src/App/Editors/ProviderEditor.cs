@@ -43,7 +43,13 @@ public sealed partial class MainWindow
                 EditorAction(L10n.Get("Editor.AddService"), () => EditProviderAsync(null), accent: true)));
             return EditorPage(content);
         }
-        foreach (var provider in Settings.Providers) content.Children.Add(ProviderRow(provider));
+        BadgeTone? previousIconTone = null;
+        foreach (var provider in Settings.Providers)
+        {
+            var iconTone = NamedEditorIconTone(provider.Name, previousIconTone);
+            content.Children.Add(ProviderRow(provider, iconTone));
+            previousIconTone = iconTone;
+        }
         try { foreach (var usage in _providerUsage.Load()) UpdateProviderUsage(usage); }
         catch (Exception exception) { DiagnosticLog.Failure("provider.usage.load", exception); }
         return EditorPage(content);
@@ -56,10 +62,10 @@ public sealed partial class MainWindow
         _ => BadgeTone.Teal
     };
 
-    private FrameworkElement ProviderRow(ProviderSettings provider)
+    private FrameworkElement ProviderRow(ProviderSettings provider, BadgeTone iconTone)
     {
         var protocolTone = ProtocolTone(provider.Protocol);
-        var iconTile = EditorIconTile("\uE909", protocolTone);
+        var iconTile = EditorIconTile("\uE909", iconTone);
 
         var name = EditorText(provider.Name);
         name.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];

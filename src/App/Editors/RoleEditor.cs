@@ -38,7 +38,7 @@ public sealed partial class MainWindow
             heading.Style = (Style)Application.Current.Resources["SectionHeadingText"];
             AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
             section.Children.Add(heading);
-            foreach (var role in builtIn) section.Children.Add(RoleRow(role));
+            foreach (var role in builtIn) section.Children.Add(RoleRow(role, BadgeTone.Accent));
             content.Children.Add(section);
         }
 
@@ -57,19 +57,25 @@ public sealed partial class MainWindow
         }
         else
         {
-            foreach (var role in custom) customSection.Children.Add(RoleRow(role));
+            BadgeTone? previousIconTone = null;
+            foreach (var role in custom)
+            {
+                var iconTone = NamedEditorIconTone(role.Name, previousIconTone);
+                customSection.Children.Add(RoleRow(role, iconTone));
+                previousIconTone = iconTone;
+            }
         }
         content.Children.Add(customSection);
         return EditorPage(content);
     }
 
-    private FrameworkElement RoleRow(RoleSettings role)
+    private FrameworkElement RoleRow(RoleSettings role, BadgeTone iconTone)
     {
         var provider = Settings.Providers.Find(item => item.Id == role.ProviderId);
         var hasModel = provider is not null && !string.IsNullOrWhiteSpace(provider.Model);
         var isBuiltIn = role.Kind == RoleKind.Polish;
 
-        var iconTile = EditorIconTile(isBuiltIn ? "\uE734" : "\uE716", isBuiltIn ? BadgeTone.Accent : BadgeTone.Info);
+        var iconTile = EditorIconTile(isBuiltIn ? "\uE734" : "\uE716", iconTone);
 
         var title = EditorText(role.Name);
         title.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
