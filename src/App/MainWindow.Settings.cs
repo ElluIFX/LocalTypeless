@@ -347,7 +347,7 @@ public sealed partial class MainWindow
         RefreshSubtitleActions();
     }
 
-    private bool CanReleaseIdleSpeech => !_quitting && _active is null && _fileCancel is null &&
+    private bool CanReleaseIdleSpeech => !_quitting && _active is null && _fileCancel is null && !IsLiveBusy &&
         !_preparingAtStartup && !_releasingIdleSpeech && _recognizer.LastRuntime is not null;
 
     private void ResetSpeechIdleTime()

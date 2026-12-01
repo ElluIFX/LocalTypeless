@@ -81,6 +81,9 @@ public sealed partial class MainWindow : Window
         _overlay = new(DispatcherQueue);
         _overlay.CancelRequested += CancelSession;
         _meterTimer = DispatcherQueue.CreateTimer();
+        _liveTimer = DispatcherQueue.CreateTimer();
+        _liveCaptionTimer = DispatcherQueue.CreateTimer();
+        _livePreferencesTimer = DispatcherQueue.CreateTimer();
         _speechReleaseTimer = DispatcherQueue.CreateTimer();
         _speechReleaseTimer.IsRepeating = false;
         _speechReleaseTimer.Tick += (_, _) => ScheduleSpeechRelease();
@@ -138,6 +141,7 @@ public sealed partial class MainWindow : Window
         SetupHome();
         SetupFiles();
         SetupSettings();
+        SetupLiveTranscription();
         StartupShortcuts();
         RegisterDestinations();
         ShowDestination(Destination.Dictation);
@@ -168,7 +172,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_active is not null || _retrying)
+        if (_active is not null || _retrying || IsLiveBusy)
         {
             _onboardingPending = true;
             return;
@@ -291,7 +295,7 @@ public sealed partial class MainWindow : Window
 
     private IEnumerable<(InputHostBindingDto Binding, Guid? Role)> Bindings(AppSettings settings)
     {
-        if (_shortcutsPaused || _onboardingDialog is not null) yield break;
+        if (_shortcutsPaused || _onboardingDialog is not null || IsLiveBusy) yield break;
         if (settings.DefaultShortcut is { } shortcut)
             yield return (new(MainKey, shortcut, settings.CopyLastTranscriptOnDoubleTap), null);
         foreach (var role in settings.Roles.Where(r => r.Kind == RoleKind.Custom && r.Enabled && r.Shortcut is not null))
@@ -338,11 +342,11 @@ public sealed partial class MainWindow : Window
         _captureField = field;
         _capturingKey = field is not null;
         _hotkeys.IsSuspended = _capturingKey;
-        _tray.CanToggleShortcuts = !_capturingKey && _active is null;
+        _tray.CanToggleShortcuts = !_capturingKey && _active is null && !IsLiveBusy;
     }
 
     private bool CanBeginRecording() =>
-        !_quitting && !_capturingKey && !_shortcutsPaused && _onboardingDialog is null && _active is null && !_retrying &&
+        !_quitting && !_capturingKey && !_shortcutsPaused && _onboardingDialog is null && _active is null && !_retrying && !IsLiveBusy &&
         (Layout.XamlRoot is not { } root || VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count == 0);
 
     private void ExecuteTrayCommand(TrayCommand command)
@@ -358,11 +362,11 @@ public sealed partial class MainWindow : Window
                     ShowDestination(command == TrayCommand.Speech ? Destination.Speech : Destination.Settings);
                 break;
             case TrayCommand.CopyLatest:
-                if (_active is null) CopyLatestDictation();
+                if (_active is null && !IsLiveBusy) CopyLatestDictation();
                 break;
             case TrayCommand.Cancel: CancelSession(); break;
             case TrayCommand.ToggleShortcuts:
-                if (_active is not null || _capturingKey) return;
+                if (_active is not null || _capturingKey || IsLiveBusy) return;
                 _shortcutsPaused = !_shortcutsPaused;
                 StartupShortcuts();
                 RefreshHome();
@@ -374,6 +378,8 @@ public sealed partial class MainWindow : Window
     private async void RequestQuit()
     {
         if (_quitting) return;
+        UpdateLivePreferences();
+        SaveLivePreferences();
         _quitting = true;
         ResetSpeechIdleTime();
         _closing.Cancel();
@@ -387,8 +393,8 @@ public sealed partial class MainWindow : Window
         foreach (var transfer in _modelTransfers.Values.ToArray()) transfer.Cancellation.Cancel();
         try
         {
-            while (_active is not null || _fileCancel is not null || _modelTransfers.Count > 0 ||
-                _retrying || _savingSubtitles || _loginStartupBusy || !_historyPolicyUpdate.IsCompleted || !_recordingCleanup.IsCompleted)
+            while (_active is not null || _fileCancel is not null || _modelTransfers.Count > 0 || IsLiveBusy ||
+                _retrying || _savingSubtitles || _savingLiveTranscript || _loginStartupBusy || !_historyPolicyUpdate.IsCompleted || !_recordingCleanup.IsCompleted)
                 await Task.Delay(50);
             ShortcutField.CaptureChanged -= CaptureChanged;
             _hotkeys.Dispose();

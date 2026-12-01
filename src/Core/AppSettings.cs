@@ -16,6 +16,7 @@ public sealed record AppSettings
     public List<ProviderSettings> Providers { get; init; } = [];
     public List<VocabularyEntry> Vocabulary { get; init; } = [];
     public LocalSpeechSettings Speech { get; init; } = new();
+    public LiveTranscriptionSettings LiveTranscription { get; init; } = new();
     public HistoryRetention DictationHistoryRetention { get; init; } = HistoryRetention.SevenDays;
     public AppTheme Theme { get; init; }
     public AppMaterial Material { get; init; } = AppMaterial.Acrylic;

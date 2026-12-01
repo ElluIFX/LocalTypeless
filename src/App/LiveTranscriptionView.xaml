@@ -1,0 +1,256 @@
+<UserControl
+    x:Class="LocalTypeless.LiveTranscriptionView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:LocalTypeless">
+    <UserControl.Resources>
+        <Style x:Key="LivePresetSlider" TargetType="Slider">
+            <Setter Property="StepFrequency" Value="1"/>
+            <Setter Property="TickFrequency" Value="1"/>
+            <Setter Property="TickPlacement" Value="Outside"/>
+            <Setter Property="SnapsTo" Value="StepValues"/>
+            <Setter Property="IsThumbToolTipEnabled" Value="False"/>
+        </Style>
+        <Style x:Key="LiveMeterBar" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SignalBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="Workspace" Margin="0,4,12,18" ColumnSpacing="16" SizeChanged="WorkspaceSizeChanged">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ControlColumn" Width="268"/>
+            <ColumnDefinition x:Name="TranscriptColumn" Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="ControlRow" Height="*"/>
+            <RowDefinition x:Name="TranscriptRow" Height="0"/>
+        </Grid.RowDefinitions>
+
+        <Border Style="{StaticResource PanelCard}" Padding="14" CornerRadius="12">
+            <Grid x:Name="Recorder">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="CompactOptionsColumn" Width="0"/>
+                    <ColumnDefinition x:Name="CompactStartColumn" Width="0"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition x:Name="WideOptionsRow" Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border Grid.ColumnSpan="3" Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource HeroCardBorderBrush}"
+                        BorderThickness="1" CornerRadius="9" Padding="13,9,13,12" Margin="0,0,0,13">
+                    <StackPanel Spacing="6">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Clock" Text="00:00" FontSize="31" FontWeight="SemiBold"
+                                       FontFamily="Segoe UI Variable Display" Style="{StaticResource SettingsLabelText}"
+                                       AutomationProperties.AutomationId="Live.Clock"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Ellipse x:Name="ActivityDot" Width="6" Height="6" Fill="{ThemeResource SignalBrush}" Opacity="0.55"/>
+                                <TextBlock x:Name="Activity" Text="{local:Loc Key=Desktop.LiveReady}" Style="{StaticResource SettingsDescriptionText}"
+                                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="Live.Activity"/>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel x:Name="MicMeter" Spacing="2">
+                            <TextBlock Text="{local:Loc Key=Desktop.LiveMicrophone}" Style="{StaticResource SettingsDescriptionText}"/>
+                            <Grid x:Name="MicBars" Height="12" ColumnSpacing="3" AutomationProperties.AccessibilityView="Raw"/>
+                        </StackPanel>
+                        <StackPanel x:Name="SystemMeter" Spacing="2" Visibility="Collapsed">
+                            <TextBlock Text="{local:Loc Key=Desktop.LiveSystemAudio}" Style="{StaticResource SettingsDescriptionText}"/>
+                            <Grid x:Name="SystemBars" Height="12" ColumnSpacing="3" AutomationProperties.AccessibilityView="Raw"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <ComboBox x:Name="SourceChoice" x:FieldModifier="internal" Grid.Row="1" Header="{local:Loc Key=Desktop.LiveAudioInput}"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="2,0,4,0" AutomationProperties.AutomationId="Live.Source"/>
+                <Button x:Name="CompactOptionsButton" Grid.Row="1" Grid.Column="1" MinWidth="40" MinHeight="40" Padding="0"
+                        VerticalAlignment="Bottom" Visibility="Collapsed" ToolTipService.ToolTip="{local:Loc Key=Desktop.LiveOptions}"
+                        AutomationProperties.Name="{local:Loc Key=Desktop.LiveOptions}" AutomationProperties.AutomationId="Live.Options">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <ContentControl x:Name="CompactOptions" Width="258" MaxHeight="350"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <ContentControl x:Name="WideOptions" Grid.Row="2" Margin="2,12,4,10"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ScrollViewer x:Name="OptionsScroll" HorizontalScrollMode="Disabled"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="9" Padding="0,0,0,4">
+                            <StackPanel Spacing="1">
+                                <Slider x:Name="SegmentChoice" x:FieldModifier="internal" Style="{StaticResource LivePresetSlider}"
+                                        AutomationProperties.AutomationId="Live.Segmentation"/>
+                                <Grid>
+                                    <TextBlock Text="{local:Loc Key=Desktop.LiveShortestSegments}" Style="{StaticResource SettingsDescriptionText}"/>
+                                    <TextBlock Text="{local:Loc Key=Desktop.LiveLongestSegments}" HorizontalAlignment="Right" Style="{StaticResource SettingsDescriptionText}"/>
+                                </Grid>
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource SettingsGroupDivider}"/>
+                            <StackPanel Spacing="4">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{local:Loc Key=Desktop.LivePolish}" Style="{StaticResource SettingsLabelText}" VerticalAlignment="Center"/>
+                                    <ToggleSwitch x:Name="PolishToggle" x:FieldModifier="internal" Grid.Column="1" Style="{StaticResource SettingsToggleStyle}"
+                                                  AutomationProperties.Name="{local:Loc Key=Desktop.LivePolish}" AutomationProperties.AutomationId="Live.Polish"/>
+                                </Grid>
+                                <TextBlock x:Name="PolishServiceHint" Style="{StaticResource SettingsDescriptionText}" Visibility="Collapsed"
+                                           Text="{local:Loc Key=Desktop.LivePolishServiceHint}"/>
+                                <StackPanel x:Name="PolishOptions" Visibility="Collapsed" Spacing="6">
+                                    <StackPanel Spacing="1">
+                                        <Slider x:Name="PaceChoice" x:FieldModifier="internal" Style="{StaticResource LivePresetSlider}"
+                                                AutomationProperties.AutomationId="Live.Pace"/>
+                                        <Grid>
+                                            <TextBlock Text="{local:Loc Key=Desktop.LiveContextFirst}" Style="{StaticResource SettingsDescriptionText}"/>
+                                            <TextBlock Text="{local:Loc Key=Desktop.LiveSpeedFirst}" HorizontalAlignment="Right" Style="{StaticResource SettingsDescriptionText}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{local:Loc Key=Desktop.LiveTranslate}" Style="{StaticResource SettingsLabelText}" VerticalAlignment="Center"/>
+                                        <ToggleSwitch x:Name="TranslateToggle" x:FieldModifier="internal" Grid.Column="1" Style="{StaticResource SettingsToggleStyle}"
+                                                      AutomationProperties.Name="{local:Loc Key=Desktop.LiveTranslate}" AutomationProperties.AutomationId="Live.Translate"/>
+                                    </Grid>
+                                    <TextBox x:Name="TranslationLanguageBox" x:FieldModifier="internal" Visibility="Collapsed" MaxLength="120"
+                                             Header="{local:Loc Key=Desktop.LiveTranslationLanguage}" PlaceholderText="{local:Loc Key=Desktop.LiveTranslationLanguageExample}"
+                                             AutomationProperties.AutomationId="Live.TranslationLanguage"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource SettingsGroupDivider}"/>
+                            <StackPanel Spacing="6">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{local:Loc Key=Desktop.LiveCaptions}" Style="{StaticResource SettingsLabelText}" VerticalAlignment="Center"/>
+                                    <ToggleSwitch x:Name="CaptionsToggle" x:FieldModifier="internal" Grid.Column="1" Style="{StaticResource SettingsToggleStyle}"
+                                                  AutomationProperties.Name="{local:Loc Key=Desktop.LiveCaptions}" AutomationProperties.AutomationId="Live.Captions"/>
+                                </Grid>
+                                <StackPanel x:Name="CaptionOptions" Spacing="4" Visibility="Collapsed">
+                                    <NumberBox x:Name="CaptionLinger" x:FieldModifier="internal" Minimum="1" Maximum="30"
+                                               SpinButtonPlacementMode="Compact" Header="{local:Loc Key=Desktop.LiveCaptionLinger}"
+                                               AutomationProperties.AutomationId="Live.CaptionLinger"/>
+                                    <Slider x:Name="CaptionSegments" x:FieldModifier="internal" Minimum="1" Maximum="5" StepFrequency="1"
+                                            AutomationProperties.AutomationId="Live.CaptionSegments"/>
+                                    <Slider x:Name="CaptionOpacity" x:FieldModifier="internal" Minimum="0" Maximum="100" StepFrequency="1"
+                                            AutomationProperties.AutomationId="Live.CaptionOpacity"/>
+                                    <Slider x:Name="CaptionFontSize" x:FieldModifier="internal" Minimum="14" Maximum="36" StepFrequency="1"
+                                            AutomationProperties.AutomationId="Live.CaptionFont"/>
+                                    <Slider x:Name="CaptionWidth" x:FieldModifier="internal" Minimum="20" Maximum="90" StepFrequency="1"
+                                            AutomationProperties.AutomationId="Live.CaptionWidth"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </ContentControl>
+
+                <StackPanel x:Name="StartControls" Grid.Row="3" Spacing="7" VerticalAlignment="Bottom">
+                    <TextBlock x:Name="StartHint" Style="{StaticResource SettingsDescriptionText}" Visibility="Collapsed"/>
+                    <Button x:Name="StartStop" x:FieldModifier="internal" Style="{ThemeResource AccentButtonStyle}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="40" AutomationProperties.AutomationId="Live.StartStop">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon x:Name="StartGlyph" Glyph="&#xE7C8;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock x:Name="StartText" Text="{local:Loc Key=Desktop.LiveStart}" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border x:Name="TranscriptPane" Grid.Column="1" Style="{StaticResource PanelCard}" Padding="0" CornerRadius="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid x:Name="TranscriptHeader" ColumnSpacing="8" RowSpacing="8" Margin="16,13,15,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{local:Loc Key=Desktop.LiveTranscript}" Style="{StaticResource SectionHeadingText}"
+                               VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
+                    <StackPanel x:Name="TranscriptActions" Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                        <ToggleButton x:Name="TimestampsToggle" x:FieldModifier="internal" Content="{local:Loc Key=Desktop.LiveTimestamps}"
+                                      AutomationProperties.AutomationId="Live.Timestamps"/>
+                        <DropDownButton x:Name="SaveMenu" IsEnabled="False" AutomationProperties.Name="{local:Loc Key=Desktop.LiveSave}"
+                                        AutomationProperties.AutomationId="Live.Save">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE74E;" FontSize="14" AutomationProperties.AccessibilityView="Raw"/>
+                                <TextBlock Text="{local:Loc Key=Desktop.LiveSave}"/>
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Name="ExportText" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportText}" AutomationProperties.AutomationId="Live.ExportText"/>
+                                    <MenuFlyoutItem x:Name="ExportSrt" x:FieldModifier="internal" Text="{local:Loc Key=Settings.ExportSrt}" AutomationProperties.AutomationId="Live.ExportSrt"/>
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                </Grid>
+                <Rectangle Grid.Row="1" Style="{StaticResource SettingsGroupDivider}"/>
+                <Grid Grid.Row="2">
+                    <StackPanel x:Name="EmptyTranscript" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="16">
+                        <Border Background="{ThemeResource DictationSurface}" BorderBrush="{ThemeResource HeroCardBorderBrush}"
+                                BorderThickness="1" CornerRadius="13" Width="55" Height="55" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xED1F;" FontSize="25" Style="{StaticResource SignalIconStyle}" AutomationProperties.AccessibilityView="Raw"/>
+                        </Border>
+                        <TextBlock x:Name="EmptyHint" Text="{local:Loc Key=Desktop.LiveEmpty}" Style="{StaticResource SettingsDescriptionText}"
+                                   TextAlignment="Center"/>
+                    </StackPanel>
+                    <ListView x:Name="Transcript" SelectionMode="None" IsItemClickEnabled="False" IsTabStop="False"
+                              Padding="0,5" Visibility="Collapsed" AutomationProperties.AutomationId="Live.Transcript"
+                              ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:LiveTranscriptRow">
+                                <Grid Padding="16,11,17,11" ColumnSpacing="13" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                      BorderThickness="0,0,0,1" Opacity="{x:Bind TextOpacity, Mode=OneWay}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Timestamp, Mode=OneWay}" Visibility="{x:Bind TimestampVisibility, Mode=OneWay}"
+                                               FontFamily="Consolas" FontSize="12" Margin="0,4,0,0" Foreground="{ThemeResource SignalBrush}"/>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Text, Mode=OneWay}" FontSize="17" LineHeight="26"
+                                               TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <Button x:Name="JumpToTail" Content="{local:Loc Key=Desktop.LiveJumpToTail}" Visibility="Collapsed"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,12" Click="JumpToTailClicked"/>
+                </Grid>
+                <InfoBar x:Name="Notice" Grid.Row="3" IsOpen="False" IsClosable="True" Margin="12,4,12,10"
+                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

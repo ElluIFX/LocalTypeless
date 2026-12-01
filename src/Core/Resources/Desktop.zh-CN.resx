@@ -136,4 +136,56 @@
   <data name="OverlayPreparing" xml:space="preserve"><value>加载模型中…</value></data>
   <data name="DetailFallbackNotice" xml:space="preserve"><value>加速已降级：请求 {0} → 实际 {1}</value></data>
   <data name="DetailFallbackNoticeWithReason" xml:space="preserve"><value>加速已降级：请求 {0} → 实际 {1}（{2}）</value></data>
+  <data name="LiveNavigation" xml:space="preserve"><value>实时转录</value></data>
+  <data name="LiveSubtitle" xml:space="preserve"><value>转录播放音频或麦克风输入</value></data>
+  <data name="LiveAudioInput" xml:space="preserve"><value>输入音源</value></data>
+  <data name="LiveOptions" xml:space="preserve"><value>转录选项</value></data>
+  <data name="LiveSegmentation" xml:space="preserve"><value>分段长度</value></data>
+  <data name="LiveShortestSegments" xml:space="preserve"><value>最短</value></data>
+  <data name="LiveShortSegments" xml:space="preserve"><value>较短</value></data>
+  <data name="LiveLongSegments" xml:space="preserve"><value>较长</value></data>
+  <data name="LiveLongestSegments" xml:space="preserve"><value>最长</value></data>
+  <data name="LiveBalancedPace" xml:space="preserve"><value>均衡</value></data>
+  <data name="LiveCustomPace" xml:space="preserve"><value>自定义</value></data>
+  <data name="LivePresetLabel" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="LiveSystemAudio" xml:space="preserve"><value>电脑音频</value></data>
+  <data name="LiveMicrophone" xml:space="preserve"><value>麦克风</value></data>
+  <data name="LiveMixedAudio" xml:space="preserve"><value>混合</value></data>
+  <data name="LiveTranscript" xml:space="preserve"><value>转录正文</value></data>
+  <data name="LiveTimestamps" xml:space="preserve"><value>时间戳</value></data>
+  <data name="LiveSave" xml:space="preserve"><value>保存</value></data>
+  <data name="LiveReady" xml:space="preserve"><value>就绪</value></data>
+  <data name="LivePreparing" xml:space="preserve"><value>正在启动</value></data>
+  <data name="LiveListening" xml:space="preserve"><value>转录中</value></data>
+  <data name="LiveFinishing" xml:space="preserve"><value>正在收尾</value></data>
+  <data name="LiveFinished" xml:space="preserve"><value>已结束</value></data>
+  <data name="LiveStart" xml:space="preserve"><value>开始转录</value></data>
+  <data name="LiveStop" xml:space="preserve"><value>停止</value></data>
+  <data name="LiveWaiting" xml:space="preserve"><value>等待语音</value></data>
+  <data name="LiveEmpty" xml:space="preserve"><value>开始后，转录将在此显示</value></data>
+  <data name="LiveJumpToTail" xml:space="preserve"><value>查看最新</value></data>
+  <data name="LivePolish" xml:space="preserve"><value>字幕润色（LLM）</value></data>
+  <data name="LivePolishPace" xml:space="preserve"><value>润色节奏</value></data>
+  <data name="LiveContextFirst" xml:space="preserve"><value>上下文优先</value></data>
+  <data name="LivePreferContext" xml:space="preserve"><value>偏重上下文</value></data>
+  <data name="LivePreferSpeed" xml:space="preserve"><value>偏重速度</value></data>
+  <data name="LiveSpeedFirst" xml:space="preserve"><value>速度优先</value></data>
+  <data name="LivePolishServiceHint" xml:space="preserve"><value>请先配置字幕润色服务</value></data>
+  <data name="LivePolishUnavailable" xml:space="preserve"><value>润色中断，已保留原文</value></data>
+  <data name="LiveTranslate" xml:space="preserve"><value>翻译字幕</value></data>
+  <data name="LiveTranslationLanguage" xml:space="preserve"><value>目标语言</value></data>
+  <data name="LiveTranslationLanguageExample" xml:space="preserve"><value>例如法语</value></data>
+  <data name="LiveCaptions" xml:space="preserve"><value>字幕浮窗</value></data>
+  <data name="LiveCaptionLinger" xml:space="preserve"><value>停留时间（秒）</value></data>
+  <data name="LiveCaptionSegments" xml:space="preserve"><value>显示段数（{0}）</value></data>
+  <data name="LiveCaptionOpacity" xml:space="preserve"><value>背景不透明度（{0}%）</value></data>
+  <data name="LiveCaptionFontSize" xml:space="preserve"><value>字号（{0}）</value></data>
+  <data name="LiveCaptionWidth" xml:space="preserve"><value>最大宽度（{0}%）</value></data>
+  <data name="LiveOtherTaskActive" xml:space="preserve"><value>请等待当前任务结束</value></data>
+  <data name="LiveAudioInterrupted" xml:space="preserve"><value>音频采集中断</value></data>
+  <data name="LiveBacklogLimit" xml:space="preserve"><value>识别积压过长，已停止采集</value></data>
+  <data name="LiveCaptureFailed" xml:space="preserve"><value>实时转录已停止，请检查音频设备和语音模型</value></data>
+  <data name="LiveExported" xml:space="preserve"><value>已保存转录</value></data>
+  <data name="LiveExportedPending" xml:space="preserve"><value>已保存转录，{0} 段待润色内容使用原文</value></data>
+  <data name="LiveExportName" xml:space="preserve"><value>实时转录</value></data>
 </root>

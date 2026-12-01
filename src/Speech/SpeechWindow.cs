@@ -2,17 +2,18 @@ namespace LocalTypeless.Speech;
 
 public static class SpeechWindow
 {
-    public static int Split(ReadOnlySpan<float> samples, int maximum)
+    public static int Split(ReadOnlySpan<float> samples, int maximum) => Split(samples, maximum, 1600, 32000);
+
+    internal static int Split(ReadOnlySpan<float> samples, int maximum, int frame, int lookback)
     {
         if (samples.Length <= maximum)
         {
             return samples.Length;
         }
 
-        const int frame = 1600;
         var quietestFrame = maximum;
         var quietestPeak = 0.02f;
-        for (var end = maximum; end > maximum - 32000; end -= frame)
+        for (var end = maximum; end >= frame && end > maximum - lookback; end -= frame)
         {
             var peak = 0f;
             foreach (var sample in samples.Slice(end - frame, frame))

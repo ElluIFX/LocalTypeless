@@ -31,6 +31,8 @@ internal sealed class StatusOverlay : IDisposable
     private const float PreviewMinimumHeight = 64;
     private const float PreviewCornerRadius = 13;
     private const float PreviewAspectRatio = 1.5f;
+    private const float CaptionHorizontalPadding = 17;
+    private const float CaptionVerticalPadding = 11;
     private const int ShadowInset = 16;
     private const int BottomMargin = 18;
     private const int ShadowLayers = 12;
@@ -68,6 +70,7 @@ internal sealed class StatusOverlay : IDisposable
     private readonly SolidBrush _fill = new(Color.Transparent);
     private readonly SolidBrush _ink = new(Color.Transparent);
     private readonly SolidBrush _previewInk = new(Color.Transparent);
+    private readonly SolidBrush _captionShadow = new(Color.FromArgb(180, Color.Black));
     private readonly SolidBrush _accent = new(Color.Transparent);
     private readonly Pen _border = new(Color.Transparent);
     private readonly Pen _indicator = new(Color.Transparent, 1.55f)
@@ -96,6 +99,10 @@ internal sealed class StatusOverlay : IDisposable
     private AppMaterial _material;
     private string _text = "";
     private string? _preview;
+    private CaptionDisplay? _caption;
+    private Font? _captionFont;
+    private string _fittedCaption = "";
+    private float _maximumCaptionWidth, _maximumCaptionHeight;
     private bool _visible, _recording, _working, _dismissing;
     private OverlayAction _action;
     private bool HasAction => _action != OverlayAction.None;
@@ -245,6 +252,7 @@ internal sealed class StatusOverlay : IDisposable
     public void Show(string text, bool listening = false, bool working = true, OverlayOutcome outcome = OverlayOutcome.Neutral,
         bool cancellable = false, string? preview = null)
     {
+        _caption = null;
         if (listening || string.IsNullOrWhiteSpace(preview)) preview = null;
         var alreadyVisible = _visible;
         var changedText = text != _text;
@@ -290,6 +298,39 @@ internal sealed class StatusOverlay : IDisposable
         if (!_visible) return;
         if (!alreadyVisible) ShowWindow(_window, 4); // SW_SHOWNOACTIVATE
         if (announce) NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
+    }
+
+    public void ShowCaption(string text, int opacity, int fontSize, int width)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            Hide();
+            return;
+        }
+        var caption = new CaptionDisplay(text, opacity, fontSize, width);
+        if (_caption == caption && _visible && !_dismissing) return;
+        var alreadyVisible = _visible;
+        var firstCaption = _caption is null || !alreadyVisible;
+        _caption = caption;
+        if (_captionFont?.Size != fontSize)
+        {
+            _captionFont?.Dispose();
+            _captionFont = new Font(_labelFont.FontFamily, fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
+        }
+        _visible = true;
+        _recording = _working = _dismissing = _recordingFrameReady = false;
+        _preview = null;
+        _outcome = OverlayOutcome.Neutral;
+        _action = OverlayAction.None;
+        _actionAnimStart = 0;
+        _actionProgress = 0;
+        ResetActionPointer();
+        SetClickThrough(true);
+        if (!alreadyVisible) _current = new(CollapsedWidth, CollapsedHeight, 0);
+        if (!RefreshEnvironment()) return;
+        if (firstCaption) SetWindowText(_window, L10n.Get("Desktop.LiveCaptions"));
+        MoveTo(GetTargetMotion(), alreadyVisible ? 210 : 230);
+        if (!alreadyVisible && _visible) ShowWindow(_window, 4);
     }
 
     public void SetLevel(float level)
@@ -407,6 +448,31 @@ internal sealed class StatusOverlay : IDisposable
     {
         using var bitmap = new Bitmap(1, 1);
         using var graphics = Graphics.FromImage(bitmap);
+        if (_caption is { } caption && _captionFont is { } font)
+        {
+            graphics.PageUnit = GraphicsUnit.Pixel;
+            graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            var desired = graphics.MeasureString(caption.Text, font, PointF.Empty, _previewLayout);
+            var captionWidth = Math.Clamp(MathF.Ceiling(desired.Width) + 2 * CaptionHorizontalPadding,
+                Math.Min(126, _maximumCaptionWidth), _maximumCaptionWidth);
+            var textSize = CaptionBounds(new RectangleF(0, 0, captionWidth, _maximumCaptionHeight)).Size;
+            _fittedCaption = caption.Text;
+            var measuredCaption = MeasureCaption(graphics, font, textSize, out var fittedCharacters);
+            while (fittedCharacters < _fittedCaption.Length && _fittedCaption.IndexOf('\n') is var lineEnd && lineEnd >= 0)
+            {
+                _fittedCaption = _fittedCaption[(lineEnd + 1)..];
+                measuredCaption = MeasureCaption(graphics, font, textSize, out fittedCharacters);
+            }
+            if (fittedCharacters > 0 && fittedCharacters < _fittedCaption.Length)
+            {
+                var index = _fittedCaption.Length - Math.Max(1, fittedCharacters - 1);
+                if (index < _fittedCaption.Length && char.IsLowSurrogate(_fittedCaption[index])) index++;
+                _fittedCaption = "…" + _fittedCaption[index..];
+                measuredCaption = MeasureCaption(graphics, font, textSize, out _);
+            }
+            return new(captionWidth, Math.Clamp(MathF.Ceiling(measuredCaption.Height) + 2 * CaptionVerticalPadding,
+                Math.Min(font.Height + 2 * CaptionVerticalPadding, _maximumCaptionHeight), _maximumCaptionHeight), 1);
+        }
         var labelWidth = MathF.Ceiling(graphics.MeasureString(_text, _labelFont, PointF.Empty, _textLayout).Width);
         if (_preview is not { } preview)
         {
@@ -441,6 +507,13 @@ internal sealed class StatusOverlay : IDisposable
 
     private static float GetMaximumPreviewHeight(float width) => Math.Max(PreviewMinimumHeight, width / PreviewAspectRatio);
 
+    private SizeF MeasureCaption(Graphics graphics, Font font, SizeF size, out int fitted) =>
+        graphics.MeasureString(_fittedCaption, font, size, _previewLayout, out fitted, out _);
+
+    private static RectangleF CaptionBounds(RectangleF card) => new(
+        card.Left + CaptionHorizontalPadding, card.Top + CaptionVerticalPadding,
+        Math.Max(0, card.Width - 2 * CaptionHorizontalPadding), Math.Max(0, card.Height - 2 * CaptionVerticalPadding));
+
     private static RectangleF GetPreviewTextBounds(RectangleF card) => new(
         card.Left + PreviewPadding, card.Top + PreviewHeaderHeight,
         Math.Max(0, card.Width - 2 * PreviewPadding), Math.Max(0, card.Height - PreviewHeaderHeight - PreviewPadding));
@@ -449,7 +522,7 @@ internal sealed class StatusOverlay : IDisposable
     {
         _recordingFrameReady = false;
         if (!_visible || !RefreshEnvironment()) return;
-        if (_preview is not null && !_dismissing)
+        if ((_preview is not null || _caption is not null) && !_dismissing)
         {
             var target = GetTargetMotion();
             if (target != _to)
@@ -473,6 +546,13 @@ internal sealed class StatusOverlay : IDisposable
             _maximumPreviewWidth = Math.Max(1, (int)((bounds.Monitor.Right - bounds.Monitor.Left) / (8 * _scale)));
             var width = _preview is null ? Math.Max(MaximumWidth, _current.Width) : _maximumPreviewWidth;
             var height = Math.Max(_current.Height, _preview is null ? Height : GetMaximumPreviewHeight(width));
+            if (_caption is { } caption)
+            {
+                _maximumCaptionWidth = Math.Max(90, (bounds.Work.Right - bounds.Work.Left) / _scale * caption.Width / 100);
+                _maximumCaptionHeight = Math.Clamp((bounds.Work.Bottom - bounds.Work.Top) / _scale * .38f, 82, 360);
+                width = Math.Max(_current.Width, _maximumCaptionWidth);
+                height = Math.Max(_current.Height, _maximumCaptionHeight);
+            }
             var size = new Size((int)Math.Ceiling((width + 2 * ShadowInset) * _scale),
                 (int)Math.Ceiling((height + 2 * ShadowInset) * _scale));
             if (_surface?.Size != size)
@@ -506,6 +586,12 @@ internal sealed class StatusOverlay : IDisposable
             _actionFillPressed = _contrast ? FromSystemColor(UIColorType.Accent) : Color.FromArgb(dark ? 82 : 58, labelInk);
             _actionGlyphColor = inputFailed || _contrast ? labelInk : Color.FromArgb(dark ? 215 : 185, ink);
             _border.Color = _contrast ? ink : Color.FromArgb(inputFailed ? 130 : dark ? 78 : 50, accent);
+            if (_caption is { } currentCaption && !_contrast)
+            {
+                _fill.Color = Color.FromArgb(currentCaption.Opacity * 255 / 100, 24, 29, 32);
+                _ink.Color = Color.FromArgb(247, 249, 250);
+                _border.Color = Color.FromArgb(currentCaption.Opacity * 76 / 100, 174, 213, 207);
+            }
             _backgroundValid = false;
             return true;
         }
@@ -547,7 +633,7 @@ internal sealed class StatusOverlay : IDisposable
         var width = _preview is null ? _current.Width : Math.Min(_current.Width, _maximumPreviewWidth);
         var capsule = _capsule = new RectangleF((size.Width / _scale - width) / 2,
             size.Height / _scale - ShadowInset - _current.Height, width, _current.Height);
-        if (!_contrast)
+        if (!_contrast && _caption is not { Opacity: 0 })
         {
             for (var index = 0; index < _shadow.Length; index++)
             {
@@ -556,7 +642,12 @@ internal sealed class StatusOverlay : IDisposable
                 halo.Offset(0, 3);
                 _detail.Reset();
                 AddBackgroundShape(_detail, halo, radius);
-                graphics.FillPath(_shadow[index], _detail);
+                if (_caption is { } caption)
+                {
+                    using var shadow = new SolidBrush(Color.FromArgb(_shadow[index].Color.A * caption.Opacity / 100, Color.Black));
+                    graphics.FillPath(shadow, _detail);
+                }
+                else graphics.FillPath(_shadow[index], _detail);
             }
         }
         _outline.Reset();
@@ -565,7 +656,21 @@ internal sealed class StatusOverlay : IDisposable
         graphics.DrawPath(_border, _outline);
 
         graphics.SetClip(_outline);
-        if (_preview is { } preview)
+        if (_caption is not null && _captionFont is { } captionFont)
+        {
+            var area = CaptionBounds(capsule);
+            if (area.Width > 0 && area.Height >= captionFont.Height)
+            {
+                if (!_contrast)
+                {
+                    var shadow = area;
+                    shadow.Offset(0.9f, 1.3f);
+                    graphics.DrawString(_fittedCaption, captionFont, _captionShadow, shadow, _previewLayout);
+                }
+                graphics.DrawString(_fittedCaption, captionFont, _ink, area, _previewLayout);
+            }
+        }
+        else if (_preview is { } preview)
         {
             var titleWidth = capsule.Width - PreviewPadding - ActionRightMargin - ActionButtonSize - 8;
             if (titleWidth > 0)
@@ -588,7 +693,7 @@ internal sealed class StatusOverlay : IDisposable
 
     private void AddBackgroundShape(GraphicsPath path, RectangleF bounds, float spread = 0)
     {
-        if (_preview is null) AddCapsule(path, bounds);
+        if (_preview is null && _caption is null) AddCapsule(path, bounds);
         else
         {
             var radius = Math.Min(PreviewCornerRadius + spread, Math.Min(bounds.Width, bounds.Height) / 2);
@@ -806,6 +911,8 @@ internal sealed class StatusOverlay : IDisposable
         _visible = _dismissing = _recording = _working = _copied = false;
         _action = OverlayAction.None;
         _preview = null;
+        _caption = null;
+        _fittedCaption = "";
         _actionAnimStart = 0;
         _actionProgress = 0;
         ResetActionPointer();
@@ -837,6 +944,8 @@ internal sealed class StatusOverlay : IDisposable
         _border.Dispose();
         _accent.Dispose();
         _previewInk.Dispose();
+        _captionShadow.Dispose();
+        _captionFont?.Dispose();
         _ink.Dispose();
         _fill.Dispose();
         foreach (var brush in _shadow) brush.Dispose();
@@ -849,6 +958,8 @@ internal sealed class StatusOverlay : IDisposable
     }
 
     private readonly record struct Motion(float Width, float Height, float Opacity);
+
+    private sealed record CaptionDisplay(string Text, int Opacity, int FontSize, int Width);
 
     [StructLayout(LayoutKind.Sequential)] private struct MonitorRect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public MonitorRect Monitor, Work; public uint Flags; }

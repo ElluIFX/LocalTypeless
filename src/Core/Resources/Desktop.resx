@@ -136,4 +136,56 @@
   <data name="OverlayPreparing" xml:space="preserve"><value>Loading model…</value></data>
   <data name="DetailFallbackNotice" xml:space="preserve"><value>Acceleration fell back: requested {0} → actual {1}</value></data>
   <data name="DetailFallbackNoticeWithReason" xml:space="preserve"><value>Acceleration fell back: requested {0} → actual {1} ({2})</value></data>
+  <data name="LiveNavigation" xml:space="preserve"><value>Live transcription</value></data>
+  <data name="LiveSubtitle" xml:space="preserve"><value>Transcribe computer audio or microphone input</value></data>
+  <data name="LiveAudioInput" xml:space="preserve"><value>Audio input</value></data>
+  <data name="LiveOptions" xml:space="preserve"><value>Transcription options</value></data>
+  <data name="LiveSegmentation" xml:space="preserve"><value>Segment length</value></data>
+  <data name="LiveShortestSegments" xml:space="preserve"><value>Shortest</value></data>
+  <data name="LiveShortSegments" xml:space="preserve"><value>Short</value></data>
+  <data name="LiveLongSegments" xml:space="preserve"><value>Long</value></data>
+  <data name="LiveLongestSegments" xml:space="preserve"><value>Longest</value></data>
+  <data name="LiveBalancedPace" xml:space="preserve"><value>Balanced</value></data>
+  <data name="LiveCustomPace" xml:space="preserve"><value>Custom</value></data>
+  <data name="LivePresetLabel" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="LiveSystemAudio" xml:space="preserve"><value>Computer audio</value></data>
+  <data name="LiveMicrophone" xml:space="preserve"><value>Microphone</value></data>
+  <data name="LiveMixedAudio" xml:space="preserve"><value>Mixed</value></data>
+  <data name="LiveTranscript" xml:space="preserve"><value>Transcript</value></data>
+  <data name="LiveTimestamps" xml:space="preserve"><value>Timestamps</value></data>
+  <data name="LiveSave" xml:space="preserve"><value>Save</value></data>
+  <data name="LiveReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="LivePreparing" xml:space="preserve"><value>Starting</value></data>
+  <data name="LiveListening" xml:space="preserve"><value>Listening</value></data>
+  <data name="LiveFinishing" xml:space="preserve"><value>Finishing</value></data>
+  <data name="LiveFinished" xml:space="preserve"><value>Finished</value></data>
+  <data name="LiveStart" xml:space="preserve"><value>Start transcription</value></data>
+  <data name="LiveStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="LiveWaiting" xml:space="preserve"><value>Waiting for speech</value></data>
+  <data name="LiveEmpty" xml:space="preserve"><value>Your transcript will appear here</value></data>
+  <data name="LiveJumpToTail" xml:space="preserve"><value>Latest text</value></data>
+  <data name="LivePolish" xml:space="preserve"><value>Subtitle polishing (LLM)</value></data>
+  <data name="LivePolishPace" xml:space="preserve"><value>Polishing pace</value></data>
+  <data name="LiveContextFirst" xml:space="preserve"><value>Context first</value></data>
+  <data name="LivePreferContext" xml:space="preserve"><value>More context</value></data>
+  <data name="LivePreferSpeed" xml:space="preserve"><value>Faster updates</value></data>
+  <data name="LiveSpeedFirst" xml:space="preserve"><value>Speed first</value></data>
+  <data name="LivePolishServiceHint" xml:space="preserve"><value>Set up the subtitle polishing service</value></data>
+  <data name="LivePolishUnavailable" xml:space="preserve"><value>Polishing was interrupted. The original text is available.</value></data>
+  <data name="LiveTranslate" xml:space="preserve"><value>Translate subtitles</value></data>
+  <data name="LiveTranslationLanguage" xml:space="preserve"><value>Target language</value></data>
+  <data name="LiveTranslationLanguageExample" xml:space="preserve"><value>For example, French</value></data>
+  <data name="LiveCaptions" xml:space="preserve"><value>Caption overlay</value></data>
+  <data name="LiveCaptionLinger" xml:space="preserve"><value>Hide after (s)</value></data>
+  <data name="LiveCaptionSegments" xml:space="preserve"><value>Visible segments ({0})</value></data>
+  <data name="LiveCaptionOpacity" xml:space="preserve"><value>Background opacity ({0}%)</value></data>
+  <data name="LiveCaptionFontSize" xml:space="preserve"><value>Text size ({0})</value></data>
+  <data name="LiveCaptionWidth" xml:space="preserve"><value>Maximum width ({0}%)</value></data>
+  <data name="LiveOtherTaskActive" xml:space="preserve"><value>Wait for the current task to finish</value></data>
+  <data name="LiveAudioInterrupted" xml:space="preserve"><value>Audio capture was interrupted</value></data>
+  <data name="LiveBacklogLimit" xml:space="preserve"><value>Transcription fell behind and capture stopped</value></data>
+  <data name="LiveCaptureFailed" xml:space="preserve"><value>Live transcription stopped. Check the audio device and speech model.</value></data>
+  <data name="LiveExported" xml:space="preserve"><value>Transcript saved</value></data>
+  <data name="LiveExportedPending" xml:space="preserve"><value>Transcript saved. {0} pending segments used their original text.</value></data>
+  <data name="LiveExportName" xml:space="preserve"><value>Live transcript</value></data>
 </root>

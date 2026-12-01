@@ -47,7 +47,7 @@ public sealed partial class MainWindow
     private readonly List<MediaJob> _mediaQueue = [];
     private bool _savingSubtitles;
     private bool IsFfmpegReady => FfmpegTools.Find() is not null;
-    private bool CanChooseSubtitleFiles => !_quitting && _fileCancel is null && !_savingSubtitles;
+    private bool CanChooseSubtitleFiles => !_quitting && _fileCancel is null && !_savingSubtitles && !IsLiveBusy;
     private bool CanAddMediaFiles => CanChooseSubtitleFiles && IsFfmpegReady && _ffmpegDownloadCts is null;
     private MediaJob? SelectedMedia => _selectedMedia;
     private static readonly SubtitleFormat[] StandardExports = [SubtitleFormat.SubRip, SubtitleFormat.Text, SubtitleFormat.Timeline];
@@ -798,6 +798,7 @@ public sealed partial class MainWindow
 
     private void RefreshSubtitleActions()
     {
+        if (CurrentDestination == Destination.LiveTranscription) RefreshLiveTranscription();
         var running = _fileCancel is not null;
         var available = CanChooseSubtitleFiles;
         var hasFiles = _mediaQueue.Count != 0;

@@ -95,7 +95,7 @@ public sealed class ConfigurableSpeechRecognizer(
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var settings = options.Settings ?? getSettings() ?? new LocalSpeechSettings();
         var engine = ResolveSettings(settings);
-        var maximum = engine.Model.Engine == "qwen_asr" ? settings.QwenSegmentSeconds * SampleRate : MaxSamples;
+        var maximum = GetMaximumWindowSamples(settings, engine.Model);
         var language = string.Equals(options.Language, "auto", StringComparison.OrdinalIgnoreCase)
             ? settings.Language : options.Language;
         var hotwords = options.PreferredTerms?.Where(term => !string.IsNullOrWhiteSpace(term))
@@ -137,6 +137,10 @@ public sealed class ConfigurableSpeechRecognizer(
         }
         cancellationToken.ThrowIfCancellationRequested();
     }
+
+    internal static int GetMaximumWindowSamples(LocalSpeechSettings settings, SpeechModelDefinition? model = null) =>
+        (model ?? SpeechModelStore.GetModel(settings.ModelId)).Engine == "qwen_asr"
+            ? settings.QwenSegmentSeconds * SampleRate : MaxSamples;
 
     private static IReadOnlyList<SpeechToken> ConvertTokens(NativeWorkerToken[]? tokens, double duration, TimeSpan offset)
     {

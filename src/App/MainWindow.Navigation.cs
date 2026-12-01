@@ -9,7 +9,7 @@ namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
-    private enum Destination { Dictation, Speech, Roles, Services, Vocabulary, Subtitles, Settings, About }
+    private enum Destination { Dictation, Speech, Roles, Services, Vocabulary, LiveTranscription, Subtitles, Settings, About }
 
     private sealed record DestinationPage(Destination Id, string TitleKey, string Icon, Func<UIElement> Render,
         bool InFooter = false, Func<UIElement>? CreateAction = null, Func<bool>? CanEdit = null, Action? Refresh = null,
@@ -39,6 +39,8 @@ public sealed partial class MainWindow
                 CanEdit: CanEditRoles, SubtitleKey: "Settings.PageSubtitleProviders"),
             new(Destination.Vocabulary, "Settings.NavVocabulary", "\uE8F1", BuildWords,
                 SubtitleKey: "Settings.PageSubtitleVocabulary"),
+            new(Destination.LiveTranscription, "Desktop.LiveNavigation", "\uED1F", () => _liveView,
+                Refresh: RefreshLiveTranscription, SubtitleKey: "Desktop.LiveSubtitle"),
             new(Destination.Subtitles, "Settings.NavSubtitles", "\uE8B2", () => _files,
                 SubtitleKey: "Settings.PageSubtitleSubtitles"),
             new(Destination.Settings, "Settings.NavSettings", "\uE713", () => _settingsView, InFooter: true, Refresh: RefreshSettings,

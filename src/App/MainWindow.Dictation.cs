@@ -203,21 +203,21 @@ public sealed partial class MainWindow
         _home.QuickAction.Visibility = _heroQuickAction is null ? Visibility.Collapsed : Visibility.Visible;
         _home.SetHeroStatus(model.DisplayName, pillText, pillWarning);
         _home.SetShortcutState(Settings.DefaultShortcut is not null);
-        _home.ShortcutEditor.IsEnabled = !_quitting && _active is null && !_retrying;
+        _home.ShortcutEditor.IsEnabled = !_quitting && _active is null && !_retrying && !IsLiveBusy;
         var canCancel = _active is { Cancel.IsCancellationRequested: false } || _retryCancel is { IsCancellationRequested: false };
         _home.Cancel.Visibility = _active is null && !_retrying ? Visibility.Collapsed : Visibility.Visible;
         _home.Cancel.IsEnabled = canCancel;
         var hasLatest = _latestDictation is { Text.Length: > 0 };
-        var canCopyLatest = hasLatest && _active is null && !_retrying && !_quitting;
+        var canCopyLatest = hasLatest && _active is null && !_retrying && !_quitting && !IsLiveBusy;
         _home.LatestCopy.IsEnabled = canCopyLatest;
         _home.CopyTranscript.IsEnabled = _latestDictation is { Transcript.Length: > 0 } && _active is null && !_retrying && !_quitting;
         _home.CopySelection.IsEnabled = _latestDictation is { Selection.Length: > 0 } && _active is null && !_retrying && !_quitting;
         _tray.CanCopyLatest = canCopyLatest;
         _tray.CanCancel = canCancel;
-        _tray.CanToggleShortcuts = _active is null && !_retrying && !_capturingKey;
+        _tray.CanToggleShortcuts = _active is null && !_retrying && !_capturingKey && !IsLiveBusy;
         _tray.ShortcutsPaused = _shortcutsPaused;
         _home.Retry.Visibility = _retry is null ? Visibility.Collapsed : Visibility.Visible;
-        _home.Retry.IsEnabled = _active is null && !_retrying;
+        _home.Retry.IsEnabled = _active is null && !_retrying && !IsLiveBusy;
         _home.Sessions.Text = _totals.Sessions.ToString("N0");
         _home.Words.Text = _totals.Words.ToString("N0");
         var duration = _totals.AudioDuration;
@@ -225,6 +225,7 @@ public sealed partial class MainWindow
         _home.AverageDuration.Text = _totals.Sessions > 0
             ? DictationView.FormatDuration(TimeSpan.FromTicks(duration.Ticks / _totals.Sessions)) : "—";
         if (CurrentDestination == Destination.Speech) RefreshSettingsModelState();
+        if (CurrentDestination == Destination.LiveTranscription) RefreshLiveTranscription();
     }
 
     private static bool SpeechRuntimeFilesPresent() => ConfigurableSpeechRecognizer.IsNativeRuntimeAvailable();
@@ -581,7 +582,7 @@ public sealed partial class MainWindow
 
     private async Task RetryRoleAsync()
     {
-        if (_retry is not { } retry || _active is not null || _retrying) return;
+        if (_retry is not { } retry || _active is not null || _retrying || IsLiveBusy) return;
         DiscardPendingRecording();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _retryCancel = cancellation;

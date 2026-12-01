@@ -91,6 +91,7 @@ public sealed partial class MainWindow
 
     private bool IsModelPackageInUse(string directory) =>
         UsesModelPackage(_active?.Settings.Speech.ModelId, SpeechTask.Dictation, directory) ||
+        UsesModelPackage(_liveSession?.Speech.ModelId, SpeechTask.Dictation, directory) ||
         UsesModelPackage(_fileSpeechModelId, SpeechTask.File, directory) ||
         UsesModelPackage(_startupSpeechModelId, SpeechTask.Dictation, directory);
 
