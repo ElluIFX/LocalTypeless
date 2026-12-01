@@ -19,6 +19,11 @@ public sealed class MicrophoneRecorder : IDisposable
     public event Action<float>? LevelChanged;
     public event Action? CaptureEnded;
 
+    public bool IsCapturing
+    {
+        get { lock (_gate) return _input is not null; }
+    }
+
     public static IReadOnlyList<RecordingDevice> GetDevices()
     {
         using var enumerator = new MMDeviceEnumerator();

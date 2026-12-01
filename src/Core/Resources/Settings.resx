@@ -364,6 +364,8 @@
   <data name="Shortcuts" xml:space="preserve">
     <value>Shortcuts</value>
   </data>
+  <data name="CopyLastTranscriptOnDoubleTap" xml:space="preserve"><value>Copy the last transcript on double tap</value></data>
+  <data name="CopyLastTranscriptOnDoubleTapHelp" xml:space="preserve"><value>Tap the default shortcut twice within 400 ms</value></data>
   <data name="Solid" xml:space="preserve">
     <value>Solid</value>
   </data>

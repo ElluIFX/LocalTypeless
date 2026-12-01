@@ -20,6 +20,7 @@ public sealed record AppSettings
     public AppTheme Theme { get; init; }
     public AppMaterial Material { get; init; } = AppMaterial.Acrylic;
     public int HoldThresholdMilliseconds { get; init; } = DefaultHoldThresholdMilliseconds;
+    public bool CopyLastTranscriptOnDoubleTap { get; init; }
     public string? RecordingDeviceId { get; init; }
     public bool MuteMediaDuringDictation { get; init; }
     public TextDeliveryMode TextDeliveryMode { get; init; }

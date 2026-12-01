@@ -164,15 +164,12 @@ internal static class Program
                     case "ping":
                         outbound.Writer.TryWrite(new InputHostEvent("pong", Revision: engine.EditorInputRevision));
                         break;
-                    case "sync":
-                        engine.ApplySync(cmd);
-                        break;
-                    case "reinstall":
-                        engine.RequestReinstall();
-                        break;
                     case "shutdown":
                         cts.Cancel();
                         return 0;
+                    default:
+                        engine.ApplyCommand(cmd);
+                        break;
                 }
             }
 

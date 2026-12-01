@@ -12,7 +12,7 @@ using Windows.UI.ViewManagement;
 
 namespace LocalTypeless.Desktop;
 
-internal enum OverlayOutcome { Neutral, Success, Warning, Error, InputFailed }
+internal enum OverlayOutcome { Neutral, Success, Warning, Error, InputFailed, Copied }
 
 internal sealed class StatusOverlay : IDisposable
 {
@@ -661,15 +661,7 @@ internal sealed class StatusOverlay : IDisposable
         }
         else
         {
-            // Draw a crisp miniature clipboard icon.
-            var w = 8.4f * scale;
-            var h = 9.6f * scale;
-            var left = cx - w / 2f;
-            var top = cy - h / 2f + 0.8f * scale;
-            graphics.DrawRectangle(pen, left, top, w, h - 1.2f * scale);
-            var clipW = 4.2f * scale;
-            var clipH = 2.0f * scale;
-            graphics.DrawRectangle(pen, cx - clipW / 2f, top - clipH * 0.65f, clipW, clipH);
+            DrawClipboard(graphics, pen, cx, cy, scale);
         }
     }
 
@@ -744,14 +736,17 @@ internal sealed class StatusOverlay : IDisposable
         {
             _toneIndicator.Color = _outcome switch
             {
-                OverlayOutcome.Success => _successColor,
+                OverlayOutcome.Success or OverlayOutcome.Copied => _successColor,
                 OverlayOutcome.Warning or OverlayOutcome.InputFailed => _warningColor,
                 OverlayOutcome.Error => _errorColor,
                 _ => _neutralColor
             };
-            graphics.DrawEllipse(_toneIndicator, x - 6.5f, y - 6.5f, 13, 13);
+            if (_outcome != OverlayOutcome.Copied) graphics.DrawEllipse(_toneIndicator, x - 6.5f, y - 6.5f, 13, 13);
             switch (_outcome)
             {
+                case OverlayOutcome.Copied:
+                    DrawClipboard(graphics, _toneIndicator, x, y, 1.15f);
+                    break;
                 case OverlayOutcome.Success:
                     DrawCheckMark(graphics, _toneIndicator, x, y);
                     break;
@@ -771,6 +766,17 @@ internal sealed class StatusOverlay : IDisposable
     private static void DrawCheckMark(Graphics graphics, Pen pen, float x, float y, float scale = 1f) =>
         graphics.DrawLines(pen, [new PointF(x - 3.2f * scale, y + 0.2f * scale),
             new PointF(x - 0.8f * scale, y + 2.6f * scale), new PointF(x + 3.4f * scale, y - 2.3f * scale)]);
+
+    private static void DrawClipboard(Graphics graphics, Pen pen, float x, float y, float scale)
+    {
+        var width = 8.4f * scale;
+        var height = 9.6f * scale;
+        var top = y - height / 2f + 0.8f * scale;
+        graphics.DrawRectangle(pen, x - width / 2f, top, width, height - 1.2f * scale);
+        var clipWidth = 4.2f * scale;
+        var clipHeight = 2f * scale;
+        graphics.DrawRectangle(pen, x - clipWidth / 2f, top - clipHeight * 0.65f, clipWidth, clipHeight);
+    }
 
     private static void AddCapsule(GraphicsPath path, RectangleF bounds, bool vertical = false)
     {

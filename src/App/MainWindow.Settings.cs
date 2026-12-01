@@ -95,6 +95,8 @@ public sealed partial class MainWindow
             if (double.IsNaN(_settingsView.HoldThresholdChoice.Value))
                 _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
         };
+        _settingsView.CopyLastTranscriptOnDoubleTapChoice.Toggled += (_, _) =>
+            ChangeSetting(Settings with { CopyLastTranscriptOnDoubleTap = _settingsView.CopyLastTranscriptOnDoubleTapChoice.IsOn });
         _settingsView.PostDeliveryKeyChoice.ValueChanged += () =>
         {
             if (_refreshingSettings) return;
@@ -261,6 +263,7 @@ public sealed partial class MainWindow
             SelectInputOption(_settingsView.UpdateCheckFrequencyChoice, Settings.UpdateCheckFrequency);
             _settingsView.UpdateCheckFrequencyChoice.IsEnabled = Settings.AutoCheckUpdates;
             _settingsView.HoldThresholdChoice.Value = Settings.HoldThresholdMilliseconds;
+            _settingsView.CopyLastTranscriptOnDoubleTapChoice.IsOn = Settings.CopyLastTranscriptOnDoubleTap;
             var solidFallback = Settings.Material != AppMaterial.Solid && _appliedMaterial == AppMaterial.Solid;
             _settingsView.MaterialState.Text = SettingsText(solidFallback ? "SolidFallback" : "WindowBackgroundHelp");
             _settingsView.MaterialState.Visibility = Visibility.Visible;

@@ -1,8 +1,10 @@
-namespace LocalTypeless.Core;
+using LocalTypeless.Core;
 
-public sealed class RecordingGesture(TriggerMode mode, int holdThresholdMilliseconds = AppSettings.DefaultHoldThresholdMilliseconds)
+namespace LocalTypeless.InputHost;
+
+internal sealed class RecordingGesture(TriggerMode mode, int holdThresholdMilliseconds, bool released)
 {
-    private bool _released;
+    private bool _released = released;
     public bool ShouldFinish(bool down, TimeSpan elapsed)
     {
         if (mode == TriggerMode.Toggle) return down;

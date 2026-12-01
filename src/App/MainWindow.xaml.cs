@@ -1,5 +1,4 @@
 using System.Net.Http;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -40,7 +39,7 @@ public sealed partial class MainWindow : Window
     private AppSettings Settings { get; set; }
     private XamlRoot DialogRoot => Layout.XamlRoot;
     private DictationStatistics _totals;
-    private const int MainKey = 1, CancelKey = 2;
+    private const int MainKey = 1;
 
     public MainWindow()
     {
@@ -104,15 +103,17 @@ public sealed partial class MainWindow : Window
         var height = Math.Min((int)(810 * scale), work.Height);
         AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2,
             work.Y + (work.Height - height) / 2, width, height), display);
-        _hotkeys.Edge += OnHotkey;
-        _hotkeys.HoldPreparing += () =>
+        _hotkeys.RecordingAction += OnRecordingAction;
+        _hotkeys.BindingRejected += id =>
         {
-            if (!_quitting && !_capturingKey && !_retrying && _active is null && _onboardingDialog is null)
-                _overlay.PrepareRecordingFrame(L10n.Get("Desktop.Recording"));
+            if (!_registered.TryGetValue(id, out var binding)) return;
+            DiagnosticLog.Write("shortcuts.binding", "invalid-or-overlapping");
+            Inform(L10n.Get("Editor.RegistrationFailed", binding.Key, L10n.Get("Desktop.ShortcutOverlaps")), InfoBarSeverity.Warning);
         };
         _hotkeys.InputReset += () =>
         {
             if (_listening) CancelSession();
+            else DiscardPendingRecording();
         };
         _hotkeys.AvailabilityChanged += available =>
         {
@@ -120,8 +121,7 @@ public sealed partial class MainWindow : Window
             Inform(available ? L10n.Get("Editor.ShortcutsRecovered") : L10n.Get("Editor.ShortcutsUnavailable"),
                 available ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         };
-        _hotkeys.CaptureMouseEdge += (key, down) => _captureField?.CaptureEdge(key, down);
-        _hotkeys.CaptureKeyboardEdge += (key, down) => _captureField?.CaptureEdge(key, down);
+        _hotkeys.CaptureEdge += (key, down) => _captureField?.CaptureEdge(key, down);
         _tray.Invoked += command => DispatcherQueue.TryEnqueue(() => ExecuteTrayCommand(command));
         ShortcutField.CaptureChanged += CaptureChanged;
         AppWindow.Closing += (_, e) =>
@@ -289,42 +289,27 @@ public sealed partial class MainWindow : Window
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
-    private IEnumerable<(int Id, Hotkey Key, Guid? Role)> Bindings(AppSettings settings)
+    private IEnumerable<(InputHostBindingDto Binding, Guid? Role)> Bindings(AppSettings settings)
     {
         if (_shortcutsPaused || _onboardingDialog is not null) yield break;
-        if (settings.DefaultShortcut is { } shortcut) yield return (MainKey, shortcut, null);
+        if (settings.DefaultShortcut is { } shortcut)
+            yield return (new(MainKey, shortcut, settings.CopyLastTranscriptOnDoubleTap), null);
         foreach (var role in settings.Roles.Where(r => r.Kind == RoleKind.Custom && r.Enabled && r.Shortcut is not null))
         {
             if (!_roleIds.TryGetValue(role.Id, out var id)) _roleIds[role.Id] = id = _nextRoleId++;
-            yield return (id, role.Shortcut!, role.Id);
+            yield return (new(id, role.Shortcut!), role.Id);
         }
     }
 
-    private void ApplyBindings(AppSettings settings, bool continueOnError = false)
+    private void ApplyBindings(AppSettings settings)
     {
-        _hotkeys.HoldThresholdMilliseconds = settings.HoldThresholdMilliseconds;
         var bindings = Bindings(settings).ToArray();
-        foreach (var id in _registered.Keys.Where(id => !bindings.Any(b => b.Id == id && b.Key == _registered[id].Key)).ToArray())
-        {
-            _hotkeys.Remove(id);
-            _registered.Remove(id);
-        }
-        foreach (var (id, key, role) in bindings)
-        {
-            if (_registered.ContainsKey(id)) continue;
-            if (!_hotkeys.TrySet(id, key, out var error))
-            {
-                DiagnosticLog.Write("shortcuts.binding", "invalid-or-overlapping");
-                var reason = L10n.Get("Editor.RegistrationFailed", key, error);
-                if (!continueOnError) throw new InvalidOperationException(reason);
-                Inform(reason, InfoBarSeverity.Warning);
-                continue;
-            }
-            _registered[id] = (key, role);
-        }
+        _registered.Clear();
+        foreach (var (binding, role) in bindings) _registered.Add(binding.Id, (binding.Shortcut, role));
+        _hotkeys.Configure(bindings.Select(item => item.Binding).ToArray(), settings.HoldThresholdMilliseconds);
     }
 
-    private void StartupShortcuts() => ApplyBindings(Settings, continueOnError: true);
+    private void StartupShortcuts() => ApplyBindings(Settings);
 
     private void SaveSettings(AppSettings next)
     {
@@ -356,21 +341,9 @@ public sealed partial class MainWindow : Window
         _tray.CanToggleShortcuts = !_capturingKey && _active is null;
     }
 
-    private void OnHotkey(int id, bool down, long timestamp)
-    {
-        if (_quitting || _capturingKey) return;
-        if (id == CancelKey) { if (down) CancelSession(); return; }
-        if (!_registered.TryGetValue(id, out var binding)) return;
-        if (_active is not null)
-        {
-            if (!_listening || id != _active.BindingId) return;
-            if (_active.Gesture.ShouldFinish(down, Stopwatch.GetElapsedTime(_active.StartStamp, timestamp)))
-                _ = FinishRecordingAsync();
-            return;
-        }
-        if (Layout.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count > 0) return;
-        if (down) BeginRecording(binding.Role, id, binding.Key.Mode, timestamp);
-    }
+    private bool CanBeginRecording() =>
+        !_quitting && !_capturingKey && !_shortcutsPaused && _onboardingDialog is null && _active is null && !_retrying &&
+        (Layout.XamlRoot is not { } root || VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count == 0);
 
     private void ExecuteTrayCommand(TrayCommand command)
     {
@@ -415,7 +388,7 @@ public sealed partial class MainWindow : Window
         try
         {
             while (_active is not null || _fileCancel is not null || _modelTransfers.Count > 0 ||
-                _retrying || _savingSubtitles || _loginStartupBusy || !_historyPolicyUpdate.IsCompleted)
+                _retrying || _savingSubtitles || _loginStartupBusy || !_historyPolicyUpdate.IsCompleted || !_recordingCleanup.IsCompleted)
                 await Task.Delay(50);
             ShortcutField.CaptureChanged -= CaptureChanged;
             _hotkeys.Dispose();

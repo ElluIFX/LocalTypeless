@@ -42,14 +42,14 @@
 | `LocalTypeless.Core` | 配置持久化、DPAPI 凭据、历史与统计、角色路由、提示词生成、热词规则、本地化、自动更新、InputHost 管道协议与 LLM 客户端 | `src/Core/AppSettings.cs`, `RolePipeline.cs`, `ProviderClient.cs`, `AppUpdater.cs`, `InputHostProtocol.cs`, `L10n.cs` |
 | `LocalTypeless.Speech` | 模型目录管理与校验、分段下载、WASAPI 录音、FFmpeg 解码、纯 C# 字幕对齐与四套全原生推理引擎 | `src/Speech/SpeechModelStore.cs`, `ConfigurableSpeechRecognizer.cs`, `src/Speech/Native/` |
 | `LocalTypeless.SpeechHost` | 普通权限独立语音推理与 `--aligner-worker` 强制对齐宿主进程 | `src/SpeechHost/Program.cs` |
-| `LocalTypeless.InputHost` | 自提权全局键鼠 Hook 宿主进程与命名管道客户端 | `src/InputHost/Program.cs`, `src/InputHost/InputHookEngine.cs` |
+| `LocalTypeless.InputHost` | 自提权全局键鼠 Hook、快捷键序列注册与手势判定，经命名管道向主进程发送录音和复制动作 | `src/InputHost/Program.cs`, `src/InputHost/InputHookEngine.cs`, `src/InputHost/RecordingGesture.cs` |
 | `LocalTypeless` (App) | 普通权限 WinUI 3 主窗口、导航与设置注册、InputHost 保活监督、状态浮层、选区读取与文本投递、系统托盘 | `src/App/Program.cs`, `MainWindow.xaml.cs`, `src/App/Desktop/InputHostSupervisor.cs`, `src/App/Desktop/NativeHotkeys.cs` |
 | 构建与发布脚本 | 原生启动器与自包含应用构建、原生运行库组装、FFmpeg 构建及便携发布打包 | `src/Launcher/main.cpp`, `scripts/build.ps1`, `scripts/release.ps1`, `scripts/build-native-runtime.ps1`, `scripts/build-ffmpeg.sh` |
 
 运行链路：
 
-1. 全局输入 Hook（`NativeHotkeys`）按已配置绑定监听键鼠组合，区分左右 Ctrl/Alt/Shift，支持长按说话、点击切换与两者均可三种手势；长按判定默认 `150 ms`。
-2. 录音启动时捕获前台目标窗口与控件身份（`TargetSnapshot`），显示底部被动状态浮层（`StatusOverlay`），音量指示跟随实际采集电平；`Escape` 取消当前会话。
+1. `InputHost` 注册全局快捷键并监听键鼠组合，区分左右 Ctrl/Alt/Shift，支持长按说话、点击切换与两者均可三种手势。长按判定默认 `150 ms`。启用双击复制后，两次默认快捷键短按的间隔上限为 `400 ms`，复制最近一次原始转录。主进程通过 `NativeHotkeys` 同步配置并接收动作。
+2. 长按与均可模式在快捷键按下时启动采集。确认手势后捕获前台目标窗口与控件身份（`TargetSnapshot`），显示底部被动状态浮层（`StatusOverlay`）。取消待确认的手势时释放暂存音频。`Escape` 取消当前会话。
 3. 录音结束后优先按专用快捷键匹配角色，其次按最长句首触发词匹配已启用自定义角色，最后按自动润色开关决定是否进入内置润色角色；普通听写默认直接投递本地转写结果。
 4. 角色仅读取提示词实际引用的上下文变量（`{{input}}`、`{{selection}}`、`{{clipboard}}`、`{{hotword}}`），单次听写最多调用一次 LLM 请求。
 5. 自动、模拟按键和剪贴板粘贴模式核对原输入目标后投递。强制模拟按键直接向当前焦点发送结果。听写结果保留在主页供复制。

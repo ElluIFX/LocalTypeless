@@ -185,7 +185,8 @@ internal sealed class InputHostSupervisor : IDisposable
         catch (IOException) { }
         finally
         {
-            if (shutdownToken.IsCancellationRequested && pipe.IsConnected)
+            if (!shutdownToken.IsCancellationRequested) _onEvent(new InputHostEvent("inputReset"));
+            else if (pipe.IsConnected)
             {
                 try
                 {

@@ -17,6 +17,7 @@ public sealed class SettingsView : UserControl
     internal ComboBox CloseBehaviorChoice { get; } = Choice(nameof(CloseBehaviorChoice));
     internal ComboBox HistoryRetentionChoice { get; } = Choice(nameof(HistoryRetentionChoice));
     internal ToggleSwitch MuteMediaDuringDictationChoice { get; } = new() { Name = nameof(MuteMediaDuringDictationChoice) };
+    internal ToggleSwitch CopyLastTranscriptOnDoubleTapChoice { get; } = new() { Name = nameof(CopyLastTranscriptOnDoubleTapChoice) };
     internal TextBlock MaterialState { get; } = SettingsPageRegistry.Description();
     internal TextBlock RecordingDeviceStatus { get; } = SettingsPageRegistry.Description(live: true);
     internal TextBlock TextDeliveryHelp { get; } = SettingsPageRegistry.Description();
@@ -123,6 +124,11 @@ public sealed class SettingsView : UserControl
         {
             DescriptionKey = "Settings.HoldThresholdHelp",
             Icon = new FontIcon { Glyph = "\uE823", FontSize = 20 }
+        });
+        shortcuts.RegisterRow(new("Settings.CopyLastTranscriptOnDoubleTap", CopyLastTranscriptOnDoubleTapChoice)
+        {
+            DescriptionKey = "Settings.CopyLastTranscriptOnDoubleTapHelp",
+            Icon = new SymbolIcon { Symbol = Symbol.Paste }
         });
 
         var history = registry.RegisterGroup("Settings.DictationHistory");

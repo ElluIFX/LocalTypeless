@@ -13,18 +13,64 @@ namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
-    private sealed class Dictation(AppSettings settings, Guid? roleId, int bindingId, TriggerMode mode, long timestamp, NativeHotkeys hotkeys)
+    private sealed class RecordingCapture
+    {
+        private volatile bool _stopRequested;
+
+        public RecordingCapture(int bindingId, long timestamp, string? deviceId, Task previousCleanup)
+        {
+            BindingId = bindingId;
+            Timestamp = timestamp;
+            DeviceId = deviceId;
+            Started = Task.Run(async () =>
+            {
+                await previousCleanup.ConfigureAwait(false);
+                if (!_stopRequested) Recorder.Start(deviceId);
+            });
+        }
+
+        public int BindingId { get; }
+        public long Timestamp { get; }
+        public string? DeviceId { get; }
+        public MicrophoneRecorder Recorder { get; } = new();
+        public Task Started { get; }
+        public (TargetSnapshot? Target, uint ClipboardSequence)? Context { get; set; }
+
+        public bool Matches(int bindingId, long timestamp) => BindingId == bindingId && Timestamp == timestamp;
+
+        public async Task<float[]> StopAsync()
+        {
+            _stopRequested = true;
+            await Started.ConfigureAwait(false);
+            return await Recorder.StopAsync().ConfigureAwait(false);
+        }
+
+        public Task DiscardAsync()
+        {
+            var stopped = StopAsync();
+            return Task.Run(async () =>
+            {
+                try
+                {
+                    using (Recorder) await stopped.ConfigureAwait(false);
+                }
+                catch (Exception) { /* The gesture was discarded before there was a dictation session. */ }
+            });
+        }
+    }
+
+    private sealed class Dictation(AppSettings settings, Guid? roleId, RecordingCapture capture, NativeHotkeys hotkeys)
     {
         private float _peakLevel;
         public Guid Id { get; } = Guid.NewGuid();
         public AppSettings Settings { get; } = settings;
         public Guid? RoleId { get; } = roleId;
-        public int BindingId { get; } = bindingId;
-        public long StartStamp { get; } = timestamp;
-        public RecordingGesture Gesture { get; } = new(mode, settings.HoldThresholdMilliseconds);
-        public TargetSnapshot? Target { get; } = TargetSnapshot.Capture(hotkeys);
-        public uint ClipboardSequence { get; } = DesktopClipboard.Sequence;
-        public MicrophoneRecorder Recorder { get; } = new();
+        public int BindingId { get; } = capture.BindingId;
+        public long StartStamp { get; } = capture.Timestamp;
+        public TargetSnapshot? Target { get; } = capture.Context is { } context ? context.Target : TargetSnapshot.Capture(hotkeys);
+        public uint ClipboardSequence { get; } = capture.Context?.ClipboardSequence ?? DesktopClipboard.Sequence;
+        public RecordingCapture Capture { get; } = capture;
+        public MicrophoneRecorder Recorder => Capture.Recorder;
         public PlaybackMuteScope? PlaybackMute { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
         public Task? Preparation { get; set; }
@@ -44,6 +90,8 @@ public sealed partial class MainWindow
     }
 
     private sealed record RecoverableRole(Guid SessionId, Guid RoleId, string Input, string Original, string? Selection, string? Clipboard);
+    private RecordingCapture? _pendingRecording;
+    private Task _recordingCleanup = Task.CompletedTask;
     private Dictation? _active;
     private RecoverableRole? _retry;
     private DictationDetails? _latestDictation;
@@ -190,12 +238,74 @@ public sealed partial class MainWindow
         return SpeechRuntimeFilesPresent() ? null : L10n.Get("Desktop.EngineUnavailable");
     }
 
-    private void BeginRecording(Guid? roleId, int bindingId, TriggerMode mode, long timestamp)
+    private void OnRecordingAction(InputHostAction action, int bindingId, long timestamp)
     {
-        if (_active is not null || _quitting || _retrying) return;
+        switch (action)
+        {
+            case InputHostAction.PrepareRecording:
+            case InputHostAction.PrepareRecordingWithTarget:
+                PrepareRecording(bindingId, timestamp, captureTarget: action == InputHostAction.PrepareRecordingWithTarget);
+                break;
+            case InputHostAction.DiscardRecording:
+                if (_pendingRecording?.Matches(bindingId, timestamp) == true) DiscardPendingRecording();
+                break;
+            case InputHostAction.StartRecording:
+                _ = BeginRecordingAsync(bindingId, timestamp);
+                break;
+            case InputHostAction.StopRecording:
+                if (_listening && MatchesActiveRecording(bindingId, timestamp)) _ = FinishRecordingAsync();
+                break;
+            case InputHostAction.CancelRecording:
+                if (bindingId == 0 || MatchesActiveRecording(bindingId, timestamp)) CancelSession();
+                break;
+            case InputHostAction.CopyLastTranscript:
+                if (CanBeginRecording() && _registered.ContainsKey(bindingId) && _latestDictation is { Transcript.Length: > 0 } latest &&
+                    DesktopClipboard.WriteText(latest.Transcript, _hwnd))
+                    EndOverlay(L10n.Get("Desktop.OverlayCopied"), OverlayOutcome.Copied);
+                break;
+        }
+    }
+
+    private bool MatchesActiveRecording(int bindingId, long timestamp) =>
+        _active is { } session && session.BindingId == bindingId && session.StartStamp == timestamp;
+
+    private void PrepareRecording(int bindingId, long timestamp, bool captureTarget)
+    {
+        if (!CanBeginRecording() || !_registered.ContainsKey(bindingId)) return;
+        if (_pendingRecording is not { } capture || !capture.Matches(bindingId, timestamp))
+        {
+            if (DictationReadinessIssue(_models.IsReady(Settings.Speech.ModelId, SpeechTask.Dictation)) is not null) return;
+            DiscardPendingRecording();
+            capture = StartCapture(bindingId, timestamp);
+            _pendingRecording = capture;
+            _overlay.PrepareRecordingFrame(L10n.Get("Desktop.Recording"));
+        }
+        if (captureTarget) capture.Context ??= (TargetSnapshot.Capture(_hotkeys), DesktopClipboard.Sequence);
+    }
+
+    private RecordingCapture StartCapture(int bindingId, long timestamp) =>
+        new(bindingId, timestamp, Settings.RecordingDeviceId, _recordingCleanup);
+
+    private void DiscardPendingRecording()
+    {
+        if (_pendingRecording is not { } capture) return;
+        _pendingRecording = null;
+        _recordingCleanup = capture.DiscardAsync();
+    }
+
+    private async Task BeginRecordingAsync(int bindingId, long timestamp)
+    {
+        if (!CanBeginRecording() || !_registered.TryGetValue(bindingId, out var binding))
+        {
+            if (_pendingRecording?.Matches(bindingId, timestamp) == true) DiscardPendingRecording();
+            _hotkeys.CompleteRecording(bindingId, timestamp);
+            return;
+        }
         var modelReady = _models.IsReady(Settings.Speech.ModelId, SpeechTask.Dictation);
         if (DictationReadinessIssue(modelReady) is { } issue)
         {
+            DiscardPendingRecording();
+            _hotkeys.CompleteRecording(bindingId, timestamp);
             var blocking = IsModelTransferBlocking(Settings.Speech.ModelId, SpeechTask.Dictation);
             EndOverlay(L10n.Get(blocking ? "Desktop.OverlayModelInstalling"
                 : modelReady ? "Desktop.OverlayRuntimeMissing" : "Desktop.OverlayModelMissing"),
@@ -207,8 +317,24 @@ public sealed partial class MainWindow
             RefreshHome();
             return;
         }
-        var session = new Dictation(Settings, roleId, bindingId, mode, timestamp, _hotkeys);
+
+        var prepared = _pendingRecording?.Matches(bindingId, timestamp) == true ? _pendingRecording : null;
+        RecordingCapture capture;
+        if (prepared is not null && prepared.DeviceId == Settings.RecordingDeviceId)
+        {
+            capture = prepared;
+            _pendingRecording = null;
+        }
+        else
+        {
+            DiscardPendingRecording();
+            capture = StartCapture(bindingId, timestamp);
+            capture.Context = prepared?.Context;
+        }
+
+        var session = new Dictation(Settings, binding.Role, capture, _hotkeys);
         _active = session;
+        _listening = true;
         ResetSpeechIdleTime();
         try
         {
@@ -217,31 +343,42 @@ public sealed partial class MainWindow
             {
                 if (_active == session && _listening) _ = FinishRecordingAsync();
             });
-            var recording = L10n.Get("Desktop.Recording");
-            _overlay.Show(recording, listening: true);
-            session.Recorder.Start(session.Settings.RecordingDeviceId);
+            _hotkeys.SetCancelEnabled(true);
+            await capture.Started;
+            if (_active != session || !_listening) return;
+            if (!session.Recorder.IsCapturing)
+            {
+                _ = FinishRecordingAsync();
+                return;
+            }
             if (session.Settings.MuteMediaDuringDictation)
                 session.PlaybackMute = PlaybackMuteScope.Start(DispatcherQueue);
-            _listening = true;
-            _hotkeys.SetCancelEnabled(CancelKey, true);
-            var role = Settings.Roles.FirstOrDefault(r => r.Id == roleId);
-            SetPhase(role is null ? recording : L10n.Get("Desktop.RecordingRole", role.Name), true, recording, showOverlay: false);
+            var recording = L10n.Get("Desktop.Recording");
+            var role = session.Settings.Roles.FirstOrDefault(r => r.Id == session.RoleId);
+            SetPhase(role is null ? recording : L10n.Get("Desktop.RecordingRole", role.Name), true, recording);
             var preparationToken = session.Cancel.Token;
             session.Preparation = Task.Run(() => _recognizer.PrepareAsync(session.Settings.Speech, preparationToken), preparationToken);
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Failure("dictation.microphone", ex);
-            var message = L10n.Get("Desktop.RecordingNotStarted");
+            if (_active != session || !_listening) return;
+            var message = ReportMicrophoneFailure(ex);
             CompleteSession(session, message, OverlayOutcome.Error);
             _phase = message;
             RefreshHome();
-            Inform(L10n.Get("Desktop.MicrophoneUnavailable", ex.Message), InfoBarSeverity.Error);
         }
+    }
+
+    private string ReportMicrophoneFailure(Exception error)
+    {
+        DiagnosticLog.Failure("dictation.microphone", error);
+        Inform(L10n.Get("Desktop.MicrophoneUnavailable", error.Message), InfoBarSeverity.Error);
+        return L10n.Get("Desktop.RecordingNotStarted");
     }
 
     private void CancelSession()
     {
+        DiscardPendingRecording();
         var cancellation = _active?.Cancel ?? _retryCancel;
         if (cancellation is null || cancellation.IsCancellationRequested) return;
         cancellation.Cancel();
@@ -266,10 +403,18 @@ public sealed partial class MainWindow
         int? terminalDelay = null;
         try
         {
+            var stopped = session.Capture.StopAsync();
             SetPhase(L10n.Get(token.IsCancellationRequested ? "Desktop.Cancelling" : "Desktop.Transcribing"),
                 cancellable: !token.IsCancellationRequested);
             float[] samples;
-            try { samples = await session.Recorder.StopAsync(); }
+            try { samples = await stopped; }
+            catch (Exception ex) when (session.Capture.Started.IsFaulted)
+            {
+                token.ThrowIfCancellationRequested();
+                terminal = ReportMicrophoneFailure(ex);
+                terminalOutcome = OverlayOutcome.Error;
+                return;
+            }
             finally { session.PlaybackMute?.Dispose(); }
             token.ThrowIfCancellationRequested();
             if (!SpeechWindow.HasSignal(samples))
@@ -439,9 +584,10 @@ public sealed partial class MainWindow
     private async Task RetryRoleAsync()
     {
         if (_retry is not { } retry || _active is not null || _retrying) return;
+        DiscardPendingRecording();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _retryCancel = cancellation;
-        _hotkeys.SetCancelEnabled(CancelKey, true);
+        _hotkeys.SetCancelEnabled(true);
         try
         {
             var role = Settings.Roles.Find(r => r.Id == retry.RoleId);
@@ -483,23 +629,21 @@ public sealed partial class MainWindow
         finally
         {
             _retryCancel = null;
-            _hotkeys.SetCancelEnabled(CancelKey, false);
+            _hotkeys.SetCancelEnabled(false);
             _phase = L10n.Get("Desktop.DictationReady");
             RefreshHome();
             ShowPendingOnboarding();
         }
     }
 
-    private void SetPhase(string phase, bool recording = false, string? overlayText = null, bool showOverlay = true,
-        bool cancellable = false)
+    private void SetPhase(string phase, bool recording = false, string? overlayText = null, bool cancellable = false)
     {
         _overlayVersion++;
         _phase = phase;
         _home.SetRecording(recording);
         if (recording) _meterTimer.Start();
         else _meterTimer.Stop();
-        if (showOverlay)
-            _overlay.Show(overlayText ?? phase, recording, cancellable: cancellable);
+        _overlay.Show(overlayText ?? phase, recording, cancellable: cancellable);
         RefreshHome();
     }
 
@@ -509,7 +653,8 @@ public sealed partial class MainWindow
         _listening = false;
         _meterTimer.Stop();
         _active = null;
-        _hotkeys.SetCancelEnabled(CancelKey, false);
+        _hotkeys.SetCancelEnabled(false);
+        _hotkeys.CompleteRecording(session.BindingId, session.StartStamp);
         _tray.CanCancel = false;
         session.PlaybackMute?.Dispose();
         session.Recorder.Dispose();
@@ -528,7 +673,7 @@ public sealed partial class MainWindow
         int version = ++_overlayVersion;
         var waitForPointer = preview is not null;
         _overlay.Show(terminal, working: false, outcome: outcome, preview: preview);
-        var delay = delayMilliseconds ?? (outcome == OverlayOutcome.Success ? 850 : 1400);
+        var delay = delayMilliseconds ?? (outcome is OverlayOutcome.Success or OverlayOutcome.Copied ? 850 : 1400);
         await Task.Delay(delay);
         while (version == _overlayVersion && !_quitting && waitForPointer && _overlay.IsPointerOver())
             await Task.Delay(50);

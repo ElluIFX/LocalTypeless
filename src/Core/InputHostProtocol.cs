@@ -3,15 +3,21 @@ using System.Text.Json.Serialization;
 
 namespace LocalTypeless.Core;
 
-public sealed record InputHostBindingDto(int Id, byte[] Keys, TriggerMode Mode);
+public sealed record InputHostBindingDto(int Id, Hotkey Shortcut, bool CopyOnDoubleTap = false);
+
+public enum InputHostAction
+{
+    PrepareRecording, PrepareRecordingWithTarget, DiscardRecording, StartRecording, StopRecording, CancelRecording, CopyLastTranscript
+}
 
 public sealed record InputHostCommand(
     string Type,
     InputHostBindingDto[]? Bindings = null,
     int? HoldThresholdMilliseconds = null,
     bool? IsSuspended = null,
-    int? CancelId = null,
-    bool? CancelEnabled = null);
+    bool? CancelEnabled = null,
+    int Id = 0,
+    long Timestamp = 0);
 
 public sealed record InputHostEvent(
     string Type,
@@ -22,7 +28,8 @@ public sealed record InputHostEvent(
     bool Available = false,
     long Revision = 0,
     int Pid = 0,
-    bool IsElevated = false);
+    bool IsElevated = false,
+    InputHostAction? Action = null);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
