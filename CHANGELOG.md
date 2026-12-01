@@ -4,7 +4,7 @@ All notable changes to LocalTypeless are documented in this file.
 
 The project uses date-based versions in `YYYY.MM.DD[.revision]` format.
 
-## [2026.12.02] - 2026-12-02
+## [2026.12.02.1] - 2026-12-02
 
 ### 简体中文
 
