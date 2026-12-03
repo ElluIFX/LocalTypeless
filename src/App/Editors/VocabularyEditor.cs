@@ -7,12 +7,23 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using LocalTypeless.Core;
+using LocalTypeless.Desktop;
 using Windows.System;
 
 namespace LocalTypeless;
 
 public sealed partial class MainWindow
 {
+    private static readonly int[] VocabularyPageSizes = [10, 20, 50, 100, 0];
+    private readonly VocabularyPaging _termPaging = new();
+    private readonly VocabularyPaging _rulePaging = new();
+
+    private sealed class VocabularyPaging
+    {
+        public int Page { get; set; }
+        public int Size { get; set; } = 20;
+    }
+
     private sealed class VocabularyRowState(VocabularyEntry entry)
     {
         public VocabularyEntry Entry { get; set; } = entry;
@@ -24,78 +35,184 @@ public sealed partial class MainWindow
     private UIElement BuildWords()
     {
         var page = new StackPanel { Spacing = 24 };
-        var terms = Settings.Vocabulary.Where(entry => entry.Kind == VocabularyEntryKind.Term).ToList();
-        var rules = Settings.Vocabulary.Where(entry => entry.Kind != VocabularyEntryKind.Term).ToList();
-
         page.Children.Add(BuildVocabularySection(
             L10n.Get("Editor.Terms"),
             L10n.Get("Editor.VocabularyIntro"),
-            BuildTermQuickAddBar(),
-            terms,
+            _termPaging,
             isRules: false));
 
         page.Children.Add(BuildVocabularySection(
             L10n.Get("Editor.VocabularyRules"),
             L10n.Get("Editor.VocabularyRulesIntro"),
-            BuildRuleQuickAddBar(),
-            rules,
+            _rulePaging,
             isRules: true));
 
         return EditorPage(page);
     }
 
-    private FrameworkElement BuildVocabularySection(string headingText, string description, FrameworkElement quickAddBar,
-        List<VocabularyEntry> entries, bool isRules)
+    private FrameworkElement BuildVocabularySection(string headingText, string description, VocabularyPaging paging, bool isRules)
     {
         var heading = EditorText(headingText);
         heading.Style = (Style)Application.Current.Resources["SectionHeadingText"];
+        heading.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
 
-        var header = new StackPanel { Spacing = 4, Children = { heading, EditorText(description, secondary: true) } };
+        var rows = new Border();
+        var pageSize = new ComboBox
+        {
+            ItemsSource = VocabularyPageSizes.Select(size => size == 0 ? L10n.Get("Editor.VocabularyUnlimited") : size.ToString()).ToArray(),
+            SelectedIndex = Array.IndexOf(VocabularyPageSizes, paging.Size),
+            MinWidth = 82
+        };
+        var pageSizeLabel = EditorText(L10n.Get("Editor.VocabularyPageSize"), secondary: true);
+        pageSizeLabel.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetLabeledBy(pageSize, pageSizeLabel);
+        var sizeControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pageSizeLabel, pageSize } };
+        var pageNumber = EditorText("", secondary: true);
+        pageNumber.VerticalAlignment = VerticalAlignment.Center;
+        var previous = EditorIconButton(L10n.Get("Editor.PreviousPage"), "\uE76B");
+        var next = EditorIconButton(L10n.Get("Editor.NextPage"), "\uE76C");
+        var pageControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { previous, pageNumber, next } };
+        var pager = new Grid
+        {
+            Padding = new Thickness(14, 8, 14, 0),
+            ColumnSpacing = 12,
+            Children = { sizeControls, pageControls }
+        };
+        pager.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        pager.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        Grid.SetColumn(pageControls, 1);
 
-        var cardContent = new StackPanel();
-        cardContent.Children.Add(new Border
+        var csvActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children =
+            {
+                EditorAction(L10n.Get("Editor.VocabularyCsvImport"), () => ImportVocabularyCsvAsync(isRules, OnImported), glyph: "\uE8B5"),
+                EditorAction(L10n.Get("Editor.VocabularyCsvExport"), () => ExportVocabularyCsvAsync(isRules, headingText), glyph: "\uEDE1")
+            }
+        };
+        var title = new Grid { ColumnSpacing = 12, Children = { heading, csvActions } };
+        title.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        title.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        Grid.SetColumn(csvActions, 1);
+        var header = new StackPanel { Spacing = 4, Children = { title, EditorText(description, secondary: true) } };
+
+        var quickAddBar = isRules ? BuildRuleQuickAddBar(ShowLastPage) : BuildTermQuickAddBar(ShowLastPage);
+        var quickAdd = new Border
         {
             Padding = new Thickness(14, 12, 14, 12),
             Child = quickAddBar
-        });
-
-        cardContent.Children.Add(new Rectangle { Style = (Style)Application.Current.Resources["SettingsGroupDivider"] });
-
-        if (entries.Count == 0)
+        };
+        var cardContent = new StackPanel
         {
-            var emptyText = EditorText(L10n.Get(isRules ? "Editor.VocabularyRulesEmpty" : "Editor.VocabularyTermsEmpty"), secondary: true);
-            cardContent.Children.Add(new Border
+            Children =
             {
-                Padding = new Thickness(16, 16, 16, 16),
-                Child = emptyText
-            });
-        }
-        else
+                quickAdd, new Rectangle { Style = (Style)Application.Current.Resources["SettingsGroupDivider"] }, pager, rows
+            }
+        };
+        var card = new Border { Style = (Style)Application.Current.Resources["SettingsGroupCard"], Child = cardContent };
+        RefreshRows();
+        pageSize.SelectionChanged += (_, _) =>
         {
-            var rowsPanel = new StackPanel { Spacing = 4, Padding = new Thickness(8, 8, 8, 8) };
-            foreach (var entry in entries)
+            if (pageSize.SelectedIndex < 0) return;
+            paging.Size = VocabularyPageSizes[pageSize.SelectedIndex];
+            paging.Page = 0;
+            RefreshRows();
+        };
+        previous.Click += (_, _) => { paging.Page--; RefreshRows(); };
+        next.Click += (_, _) => { paging.Page++; RefreshRows(); };
+        return new StackPanel { Spacing = 12, Children = { header, card } };
+
+        void ShowLastPage() => RefreshRows(lastPage: true);
+
+        void OnImported()
+        {
+            if (rows.IsLoaded) ShowLastPage();
+            else if (CurrentDestination == Destination.Vocabulary) RefreshPage();
+        }
+
+        void RefreshRows(bool lastPage = false)
+        {
+            var entries = VocabularyEntries(isRules).ToList();
+            var count = entries.Count;
+            var pages = paging.Size == 0 || count == 0 ? 1 : (count - 1) / paging.Size + 1;
+            paging.Page = lastPage ? pages - 1 : Math.Clamp(paging.Page, 0, pages - 1);
+            pageNumber.Text = L10n.Get("Editor.VocabularyPageNumber", paging.Page + 1, pages);
+            pageControls.Visibility = pages > 1 ? Visibility.Visible : Visibility.Collapsed;
+            previous.IsEnabled = paging.Page > 0;
+            next.IsEnabled = paging.Page < pages - 1;
+            if (count == 0)
+            {
+                rows.Child = new Border
+                {
+                    Padding = new Thickness(16),
+                    Child = EditorText(L10n.Get(isRules ? "Editor.VocabularyRulesEmpty" : "Editor.VocabularyTermsEmpty"), secondary: true)
+                };
+                return;
+            }
+
+            var rowsPanel = new StackPanel { Spacing = 4, Padding = new Thickness(8) };
+            foreach (var entry in entries.Skip(paging.Page * paging.Size).Take(paging.Size == 0 ? count : paging.Size))
             {
                 var state = new VocabularyRowState(entry);
                 var rowCard = isRules
-                    ? CreateInlineRuleRow(state, rowsPanel)
-                    : CreateInlineTermRow(state, rowsPanel);
+                    ? CreateInlineRuleRow(state, rowsPanel, () => RefreshRows())
+                    : CreateInlineTermRow(state, rowsPanel, () => RefreshRows());
                 rowCard.Tag = state;
                 rowCard.RenderTransform = state.Transform;
                 rowsPanel.Children.Add(rowCard);
             }
-            cardContent.Children.Add(rowsPanel);
+            rows.Child = rowsPanel;
         }
-
-        var card = new Border
-        {
-            Style = (Style)Application.Current.Resources["SettingsGroupCard"],
-            Child = cardContent
-        };
-        return new StackPanel { Spacing = 12, Children = { header, card } };
     }
 
-    private FrameworkElement BuildTermQuickAddBar()
+    private IEnumerable<VocabularyEntry> VocabularyEntries(bool isRules) =>
+        Settings.Vocabulary.Where(entry => (entry.Kind != VocabularyEntryKind.Term) == isRules);
+
+    private async Task ImportVocabularyCsvAsync(bool isRules, Action imported)
+    {
+        if (NativeDialogs.OpenVocabularyCsv(_hwnd) is not { } path) return;
+        var token = _closing.Token;
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var current = Settings.Vocabulary;
+                var updated = await Task.Run(() => VocabularyCsv.Import(path, isRules, current, token), token);
+                if (token.IsCancellationRequested) return;
+                if (!ReferenceEquals(Settings.Vocabulary, current)) continue;
+
+                var count = updated.Count - current.Count;
+                if (count > 0)
+                {
+                    SaveSettings(Settings with { Vocabulary = updated });
+                    imported();
+                }
+                if (CurrentDestination == Destination.Vocabulary)
+                    Inform(L10n.Get("Editor.VocabularyCsvImported", count), InfoBarSeverity.Success);
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private async Task ExportVocabularyCsvAsync(bool isRules, string headingText)
+    {
+        if (NativeDialogs.SaveVocabularyCsv(_hwnd, headingText + ".csv") is not { } path) return;
+        var entries = VocabularyEntries(isRules).ToArray();
+        var token = _closing.Token;
+        try
+        {
+            await Task.Run(() => VocabularyCsv.Export(path, isRules, entries, token), token);
+            if (!token.IsCancellationRequested && CurrentDestination == Destination.Vocabulary)
+                Inform(L10n.Get("Editor.VocabularyCsvExported"), InfoBarSeverity.Success);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private FrameworkElement BuildTermQuickAddBar(Action added)
     {
         var termBox = new TextBox
         {
@@ -119,8 +236,9 @@ public sealed partial class MainWindow
             try
             {
                 SaveVocabularyEntry(null, new VocabularyEntry { Replacement = term, Aliases = aliases });
+                termBox.Text = aliasesBox.Text = "";
                 Inform("");
-                RefreshPage();
+                added();
             }
             catch (Exception exception) { Inform(exception.Message, InfoBarSeverity.Error); }
         }
@@ -145,7 +263,7 @@ public sealed partial class MainWindow
         return grid;
     }
 
-    private FrameworkElement BuildRuleQuickAddBar()
+    private FrameworkElement BuildRuleQuickAddBar(Action added)
     {
         var kind = new ComboBox { MinWidth = 104 };
         kind.Items.Add(L10n.Get("Editor.VocabularyLiteral"));
@@ -187,8 +305,9 @@ public sealed partial class MainWindow
                     Pattern = patternBox.Text,
                     Replacement = replaceBox.Text
                 });
+                patternBox.Text = replaceBox.Text = "";
                 Inform("");
-                RefreshPage();
+                added();
             }
             catch (Exception exception) { Inform(exception.Message, InfoBarSeverity.Error); }
         }
@@ -219,11 +338,11 @@ public sealed partial class MainWindow
         return grid;
     }
 
-    private Border CreateInlineTermRow(VocabularyRowState state, StackPanel container)
+    private Border CreateInlineTermRow(VocabularyRowState state, StackPanel container, Action removed)
     {
         var rowBorder = CreateVocabularyItemShell();
         var handle = CreateDragGripHandle();
-        AttachSmoothDragReorder(handle, rowBorder, state, container, isRules: false);
+        AttachSmoothDragReorder(handle, rowBorder, state, container);
 
         var termBox = new TextBox
         {
@@ -274,7 +393,7 @@ public sealed partial class MainWindow
             var updated = state.Entry with { Enabled = value };
             state.Entry = SaveVocabularyEntry(state.Entry, updated, preserveEnabled: false);
         });
-        var delete = EditorAction(L10n.Get("Editor.Delete"), () => DeleteVocabularyEntryAsync(state.Entry), glyph: "\uE74D");
+        var delete = EditorAction(L10n.Get("Editor.Delete"), () => DeleteVocabularyEntryAsync(state.Entry, removed), glyph: "\uE74D");
 
         var grid = new Grid { ColumnSpacing = 8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -295,11 +414,11 @@ public sealed partial class MainWindow
         return rowBorder;
     }
 
-    private Border CreateInlineRuleRow(VocabularyRowState state, StackPanel container)
+    private Border CreateInlineRuleRow(VocabularyRowState state, StackPanel container, Action removed)
     {
         var rowBorder = CreateVocabularyItemShell();
         var handle = CreateDragGripHandle();
-        AttachSmoothDragReorder(handle, rowBorder, state, container, isRules: true);
+        AttachSmoothDragReorder(handle, rowBorder, state, container);
 
         var patternBox = new TextBox
         {
@@ -366,7 +485,7 @@ public sealed partial class MainWindow
             var updated = state.Entry with { Enabled = value };
             state.Entry = SaveVocabularyEntry(state.Entry, updated, preserveEnabled: false);
         });
-        var delete = EditorAction(L10n.Get("Editor.Delete"), () => DeleteVocabularyEntryAsync(state.Entry), glyph: "\uE74D");
+        var delete = EditorAction(L10n.Get("Editor.Delete"), () => DeleteVocabularyEntryAsync(state.Entry, removed), glyph: "\uE74D");
 
         var grid = new Grid { ColumnSpacing = 8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -472,7 +591,7 @@ public sealed partial class MainWindow
         };
     }
 
-    private void AttachSmoothDragReorder(FrameworkElement handle, Border rowCard, VocabularyRowState state, StackPanel container, bool isRules)
+    private void AttachSmoothDragReorder(FrameworkElement handle, Border rowCard, VocabularyRowState state, StackPanel container)
     {
         var dragging = false;
         var startIndex = -1;
@@ -547,7 +666,7 @@ public sealed partial class MainWindow
             {
                 container.Children.RemoveAt(startIndex);
                 container.Children.Insert(targetIndex, rowCard);
-                PersistStackOrder(container, isRules);
+                PersistStackOrder(container);
             }
         }
 
@@ -577,7 +696,7 @@ public sealed partial class MainWindow
         storyboard.Begin();
     }
 
-    private void PersistStackOrder(StackPanel container, bool isRules)
+    private void PersistStackOrder(StackPanel container)
     {
         var reordered = container.Children
             .OfType<FrameworkElement>()
@@ -586,11 +705,11 @@ public sealed partial class MainWindow
             .Cast<VocabularyEntry>()
             .ToList();
 
-        var other = Settings.Vocabulary
-            .Where(entry => isRules ? entry.Kind == VocabularyEntryKind.Term : entry.Kind != VocabularyEntryKind.Term)
-            .ToList();
-
-        var merged = isRules ? [.. other, .. reordered] : (List<VocabularyEntry>)[.. reordered, .. other];
+        var visible = new HashSet<VocabularyEntry>(reordered, ReferenceEqualityComparer.Instance);
+        var vocabulary = Settings.Vocabulary;
+        if (vocabulary.Count(visible.Contains) != reordered.Count) return;
+        var index = 0;
+        var merged = vocabulary.Select(entry => visible.Contains(entry) ? reordered[index++] : entry).ToList();
         SaveSettings(Settings with { Vocabulary = merged });
         Inform("");
     }
@@ -616,7 +735,7 @@ public sealed partial class MainWindow
         return index >= 0 ? index : vocabulary.FindIndex(item => item == target);
     }
 
-    private async Task DeleteVocabularyEntryAsync(VocabularyEntry entry)
+    private async Task DeleteVocabularyEntryAsync(VocabularyEntry entry, Action removed)
     {
         var term = entry.Kind == VocabularyEntryKind.Term;
         var name = term ? entry.Replacement : entry.Pattern;
@@ -627,6 +746,6 @@ public sealed partial class MainWindow
         if (index < 0) return;
         vocabulary.RemoveAt(index);
         SaveSettings(Settings with { Vocabulary = vocabulary });
-        RefreshPage();
+        removed();
     }
 }

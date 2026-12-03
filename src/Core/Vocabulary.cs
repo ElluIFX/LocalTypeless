@@ -12,6 +12,7 @@ public static partial class Vocabulary
         {
             if (string.IsNullOrWhiteSpace(entry.Replacement)) throw new ArgumentException(L10n.Get("Core.VocabularyTermRequired"));
             var aliases = NormalizeAliases(entry.Aliases).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (aliases.Count == 0) return;
             foreach (var other in otherEntries.Where(item => item.Kind == VocabularyEntryKind.Term))
             {
                 if (string.Equals(other.Replacement, entry.Replacement, StringComparison.OrdinalIgnoreCase)) continue;

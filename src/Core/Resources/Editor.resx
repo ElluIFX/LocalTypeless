@@ -149,6 +149,20 @@
   <data name="ProviderParamsHintAnthropic" xml:space="preserve"><value>Temperature 0–1; max tokens defaults to 2048. Prefer setting either Temperature or Top P.</value></data>
   <data name="VocabularyTermsEmpty" xml:space="preserve"><value>No preferred terms added yet</value></data>
   <data name="VocabularyRulesEmpty" xml:space="preserve"><value>No replacement rules added yet</value></data>
+  <data name="VocabularyPageSize" xml:space="preserve"><value>Per page</value></data>
+  <data name="VocabularyUnlimited" xml:space="preserve"><value>All</value></data>
+  <data name="VocabularyPageNumber" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="PreviousPage" xml:space="preserve"><value>Previous page</value></data>
+  <data name="NextPage" xml:space="preserve"><value>Next page</value></data>
+  <data name="VocabularyCsvImport" xml:space="preserve"><value>Import CSV</value></data>
+  <data name="VocabularyCsvExport" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="VocabularyCsvFiles" xml:space="preserve"><value>CSV files</value></data>
+  <data name="VocabularyCsvHeader" xml:space="preserve"><value>Use the CSV columns {0}</value></data>
+  <data name="VocabularyCsvInvalidRecord" xml:space="preserve"><value>Check the format of CSV record {0}</value></data>
+  <data name="VocabularyCsvEntryError" xml:space="preserve"><value>Check CSV record {0}. {1}</value></data>
+  <data name="VocabularyCsvEncoding" xml:space="preserve"><value>Save the CSV file as UTF-8</value></data>
+  <data name="VocabularyCsvImported" xml:space="preserve"><value>Imported {0} items</value></data>
+  <data name="VocabularyCsvExported" xml:space="preserve"><value>CSV exported</value></data>
   <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>Preferred term (e.g., LocalTypeless)</value></data>
   <data name="VocabularyAliasesPlaceholder" xml:space="preserve"><value>Aliases, comma-separated (optional)</value></data>
   <data name="VocabularyPatternPlaceholder" xml:space="preserve"><value>Text or regex to match</value></data>

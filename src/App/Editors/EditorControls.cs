@@ -314,15 +314,8 @@ public sealed partial class MainWindow
     private Button EditorAction(string label, Func<Task> action, bool accent = false, bool inDialog = false,
         string? glyph = null, bool enabled = true)
     {
-        var button = new Button { Content = label, IsEnabled = enabled };
-        if (glyph is not null)
-        {
-            button.Content = new FontIcon { Glyph = glyph, FontSize = 15 };
-            button.Padding = new Thickness(8, 5, 8, 5);
-            button.MinWidth = 34;
-            AutomationProperties.SetName(button, label);
-            ToolTipService.SetToolTip(button, label);
-        }
+        var button = glyph is null ? new Button { Content = label } : EditorIconButton(label, glyph);
+        button.IsEnabled = enabled;
         if (accent && Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style))
             button.Style = (Style)style;
         button.Click += async (_, _) =>
@@ -333,6 +326,19 @@ public sealed partial class MainWindow
             catch (Exception exception) { Inform(exception.Message, InfoBarSeverity.Error); }
             finally { if (!inDialog) _editorPageActionPending = false; }
         };
+        return button;
+    }
+
+    private static Button EditorIconButton(string label, string glyph)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon { Glyph = glyph, FontSize = 15 },
+            Padding = new Thickness(8, 5, 8, 5),
+            MinWidth = 34
+        };
+        AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, label);
         return button;
     }
 

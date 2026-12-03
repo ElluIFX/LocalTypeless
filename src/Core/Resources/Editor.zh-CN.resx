@@ -149,6 +149,20 @@
   <data name="ProviderParamsHintAnthropic" xml:space="preserve"><value>温度范围 0–1，最大输出留空时默认 2048；建议仅设置温度或 Top P 其中一项</value></data>
   <data name="VocabularyTermsEmpty" xml:space="preserve"><value>暂未添加任何首选词</value></data>
   <data name="VocabularyRulesEmpty" xml:space="preserve"><value>暂未添加任何替换规则</value></data>
+  <data name="VocabularyPageSize" xml:space="preserve"><value>每页</value></data>
+  <data name="VocabularyUnlimited" xml:space="preserve"><value>不限</value></data>
+  <data name="VocabularyPageNumber" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="PreviousPage" xml:space="preserve"><value>上一页</value></data>
+  <data name="NextPage" xml:space="preserve"><value>下一页</value></data>
+  <data name="VocabularyCsvImport" xml:space="preserve"><value>导入 CSV</value></data>
+  <data name="VocabularyCsvExport" xml:space="preserve"><value>导出 CSV</value></data>
+  <data name="VocabularyCsvFiles" xml:space="preserve"><value>CSV 文件</value></data>
+  <data name="VocabularyCsvHeader" xml:space="preserve"><value>请使用以下 CSV 列名 {0}</value></data>
+  <data name="VocabularyCsvInvalidRecord" xml:space="preserve"><value>请检查 CSV 第 {0} 条记录的格式</value></data>
+  <data name="VocabularyCsvEntryError" xml:space="preserve"><value>请检查 CSV 第 {0} 条记录。{1}</value></data>
+  <data name="VocabularyCsvEncoding" xml:space="preserve"><value>请将 CSV 文件另存为 UTF-8 编码</value></data>
+  <data name="VocabularyCsvImported" xml:space="preserve"><value>已导入 {0} 项</value></data>
+  <data name="VocabularyCsvExported" xml:space="preserve"><value>CSV 已导出</value></data>
   <data name="PreferredSpellingPlaceholder" xml:space="preserve"><value>首选词（如 LocalTypeless）</value></data>
   <data name="VocabularyAliasesPlaceholder" xml:space="preserve"><value>误识别别名，逗号分隔（可选）</value></data>
   <data name="VocabularyPatternPlaceholder" xml:space="preserve"><value>查找内容或正则</value></data>

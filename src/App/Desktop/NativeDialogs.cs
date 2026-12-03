@@ -47,6 +47,13 @@ public static class NativeDialogs
     public static string? OpenSavedTranscript(nint owner) => ShowSingle((IFileDialog)new FileOpenDialog(), owner,
         [new(L10n.Get("Desktop.SavedTranscriptFiles"), "*.srt;*.txt;*.json")], FileMustExist);
 
+    public static string? OpenVocabularyCsv(nint owner) => ShowSingle((IFileDialog)new FileOpenDialog(), owner,
+        [new(L10n.Get("Editor.VocabularyCsvFiles"), "*.csv")], FileMustExist);
+
+    public static string? SaveVocabularyCsv(nint owner, string suggestedName) =>
+        ShowSingle((IFileDialog)new FileSaveDialog(), owner, [new(L10n.Get("Editor.VocabularyCsvFiles"), "*.csv")],
+            OverwritePrompt, suggestedName, "csv");
+
     public static string? SaveSubtitles(nint owner, string suggestedName, SubtitleFormat format)
     {
         var extension = SubtitleFile.Extension(format);
