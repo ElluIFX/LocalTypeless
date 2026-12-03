@@ -14,6 +14,7 @@ internal sealed class InputHookEngine : IDisposable
     private const uint ReinstallMessage = 0x8001;
     private const uint PressExpiredMessage = 0x8002;
     private const uint TapExpiredMessage = 0x8003;
+    private const uint ReplayTapMessage = 0x8004;
     private static readonly TimeSpan DoubleTapWindow = TimeSpan.FromMilliseconds(400);
 
     private readonly nint _ownerWindow;
@@ -26,6 +27,7 @@ internal sealed class InputHookEngine : IDisposable
     private readonly bool[] _consumed = new bool[256];
     private readonly bool[] _capturedMouse = new bool[7];
     private readonly bool[] _capturedKeyboard = new bool[256];
+    private readonly Queue<(PendingPress Press, Input Release)> _tapReplays = new();
     private readonly object _gate = new();
     private readonly Thread _thread;
     private readonly uint _threadId;
@@ -201,6 +203,7 @@ internal sealed class InputHookEngine : IDisposable
                         result = GetMessage(out message, 0, 0, 0);
                         if (result > 0 && message.Id == PressExpiredMessage) ResolvePressTimeout();
                         if (result > 0 && message.Id == TapExpiredMessage) ResolveTapTimeout();
+                        if (result > 0 && message.Id == ReplayTapMessage) ReplayTap();
                     } while (result > 0 && message.Id != ReinstallMessage);
                     if (result == 0) return;
                     ResetInputs();
@@ -451,6 +454,12 @@ internal sealed class InputHookEngine : IDisposable
     {
         if (!CanForwardPress(pending)) return consumed;
         var sameRelease = physical == pending.Physical && !isDown;
+        // Replay a completed tap after the hook has processed the physical release.
+        if (sameRelease && PostThreadMessage(_threadId, ReplayTapMessage, 0, 0))
+        {
+            _tapReplays.Enqueue((pending, current));
+            return true;
+        }
         var press = Forwarded(pending.Press);
         var sent = sameRelease || !consumed ? NativeInput.Send(press, Forwarded(current)) : NativeInput.Send(press);
         if (sent == 0) return consumed;
@@ -458,6 +467,16 @@ internal sealed class InputHookEngine : IDisposable
         _consumed[pending.Physical] = false;
         if (sameRelease && sent == 1) return false;
         return consumed || sent == 2;
+    }
+
+    private void ReplayTap()
+    {
+        if (!_tapReplays.TryDequeue(out var tap) || !CanForwardPress(tap.Press)) return;
+        var release = Forwarded(tap.Release);
+        var sent = NativeInput.Send(Forwarded(tap.Press.Press), release);
+        if (sent == 0) return;
+        if (sent == 1) NativeInput.Send(release);
+        BumpEditorRevision();
     }
 
     private bool FinishTap(PendingPress press)
@@ -621,7 +640,7 @@ internal sealed class InputHookEngine : IDisposable
     private static Input KeyboardHookInput(byte key, ushort scan, int flags, bool down)
     {
         var inputFlags = (uint)(flags & 1) | (down ? 0u : 2u);
-        return scan == 0 || key is 0x13 or 0x14 or 0x90 or 0x91
+        return scan == 0 || key == 0x13
             ? NativeInput.Keyboard(key, 0, inputFlags)
             : NativeInput.Keyboard(0, scan, inputFlags | 8u);
     }
