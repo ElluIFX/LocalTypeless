@@ -43,16 +43,22 @@ public sealed partial class MainWindow
                 EditorAction(L10n.Get("Editor.AddService"), () => EditProviderAsync(null), accent: true)));
             return EditorPage(content);
         }
+        foreach (var (provider, iconTone) in ProvidersWithIconTones())
+            content.Children.Add(ProviderRow(provider, iconTone));
+        try { foreach (var usage in _providerUsage.Load()) UpdateProviderUsage(usage); }
+        catch (Exception exception) { DiagnosticLog.Failure("provider.usage.load", exception); }
+        return EditorPage(content);
+    }
+
+    private IEnumerable<(ProviderSettings Provider, BadgeTone IconTone)> ProvidersWithIconTones()
+    {
         BadgeTone? previousIconTone = null;
         foreach (var provider in Settings.Providers)
         {
             var iconTone = NamedEditorIconTone(provider.Name, previousIconTone);
-            content.Children.Add(ProviderRow(provider, iconTone));
+            yield return (provider, iconTone);
             previousIconTone = iconTone;
         }
-        try { foreach (var usage in _providerUsage.Load()) UpdateProviderUsage(usage); }
-        catch (Exception exception) { DiagnosticLog.Failure("provider.usage.load", exception); }
-        return EditorPage(content);
     }
 
     private static BadgeTone ProtocolTone(ProviderProtocol protocol) => protocol switch

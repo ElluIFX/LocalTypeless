@@ -30,6 +30,9 @@ public sealed partial class MainWindow
 
         var builtIn = Settings.Roles.Where(role => role.Kind == RoleKind.Polish).ToArray();
         var custom = Settings.Roles.Where(role => role.Kind != RoleKind.Polish).ToArray();
+        var providers = new Dictionary<Guid, (ProviderSettings Provider, BadgeTone IconTone)>();
+        foreach (var provider in ProvidersWithIconTones())
+            providers.TryAdd(provider.Provider.Id, provider);
 
         if (builtIn.Length > 0)
         {
@@ -38,7 +41,7 @@ public sealed partial class MainWindow
             heading.Style = (Style)Application.Current.Resources["SectionHeadingText"];
             AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
             section.Children.Add(heading);
-            foreach (var role in builtIn) section.Children.Add(RoleRow(role, BadgeTone.Accent));
+            foreach (var role in builtIn) section.Children.Add(RoleRow(role, BadgeTone.Accent, providers));
             content.Children.Add(section);
         }
 
@@ -61,7 +64,7 @@ public sealed partial class MainWindow
             foreach (var role in custom)
             {
                 var iconTone = NamedEditorIconTone(role.Name, previousIconTone);
-                customSection.Children.Add(RoleRow(role, iconTone));
+                customSection.Children.Add(RoleRow(role, iconTone, providers));
                 previousIconTone = iconTone;
             }
         }
@@ -69,10 +72,11 @@ public sealed partial class MainWindow
         return EditorPage(content);
     }
 
-    private FrameworkElement RoleRow(RoleSettings role, BadgeTone iconTone)
+    private FrameworkElement RoleRow(RoleSettings role, BadgeTone iconTone,
+        IReadOnlyDictionary<Guid, (ProviderSettings Provider, BadgeTone IconTone)> providers)
     {
-        var provider = Settings.Providers.Find(item => item.Id == role.ProviderId);
-        var hasModel = provider is not null && !string.IsNullOrWhiteSpace(provider.Model);
+        var (service, providerTone) = role.ProviderId is Guid providerId ? providers.GetValueOrDefault(providerId) : default;
+        var provider = string.IsNullOrWhiteSpace(service?.Model) ? null : service;
         var isBuiltIn = role.Kind == RoleKind.Polish;
 
         var iconTile = EditorIconTile(isBuiltIn ? "\uE734" : "\uE716", iconTone);
@@ -85,7 +89,7 @@ public sealed partial class MainWindow
         titleRow.Children.Add(isBuiltIn
             ? EditorBadge(L10n.Get("Editor.BuiltInRoleTag"), BadgeTone.Accent)
             : EditorBadge(L10n.Get("Editor.CustomRoleTag"), BadgeTone.Info));
-        if (!hasModel)
+        if (provider is null)
             titleRow.Children.Add(EditorBadge(L10n.Get("Editor.NoModel"), BadgeTone.Warning, "\uE7BA"));
 
         var infoStack = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -96,7 +100,8 @@ public sealed partial class MainWindow
         {
             if (role.Shortcut is { } shortcut)
             {
-                metaRow.Children.Add(EditorBadge(shortcut.ToString(), BadgeTone.Neutral, "\uE765"));
+                var shortcutTone = provider is not null && providerTone == BadgeTone.Violet ? BadgeTone.Amber : BadgeTone.Violet;
+                metaRow.Children.Add(EditorBadge(shortcut.ToString(), shortcutTone, "\uE765"));
                 metaRow.Children.Add(EditorBadge(TriggerModeLabel(shortcut.Mode), BadgeTone.Info));
             }
             if (role.TriggerPrefix.Length > 0)
@@ -108,9 +113,8 @@ public sealed partial class MainWindow
             if (role.Shortcut is null && role.TriggerPrefix.Length == 0)
                 metaRow.Children.Add(EditorBadge(L10n.Get("Editor.TriggerUnset"), BadgeTone.Warning, "\uE7BA"));
         }
-        if (hasModel)
+        if (provider is not null)
         {
-            var providerTone = ProtocolTone(provider!.Protocol);
             var providerBadge = EditorBadge(provider.Name, providerTone, "\uE909");
             ToolTipService.SetToolTip(providerBadge, provider.Model);
             metaRow.Children.Add(providerBadge);
