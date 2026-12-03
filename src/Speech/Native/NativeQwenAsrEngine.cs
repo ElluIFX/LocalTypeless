@@ -8,6 +8,7 @@ namespace LocalTypeless.Speech.Native;
 internal sealed class NativeQwenAsrEngine : IDisposable
 {
     private const string TranscriptTag = "<asr_text>";
+    private const string HotwordHeading = "Technical terms";
 
     private static readonly Dictionary<string, string> LanguageAliases = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -105,7 +106,7 @@ internal sealed class NativeQwenAsrEngine : IDisposable
         {
             0 => null,
             1 => hotwords[0],
-            _ => $"Technical terms: {string.Join(", ", hotwords)}."
+            _ => $"{HotwordHeading}: {string.Join(", ", hotwords)}."
         };
 
         sw.Restart();
@@ -115,6 +116,19 @@ internal sealed class NativeQwenAsrEngine : IDisposable
         {
             var (fullEmbd, nTotal) = BuildPromptEmbeddings(audioEmbd, audioFrames, audioDim, context, langName);
             text = DecodeWithRetry(fullEmbd, nTotal, temperature);
+            if (hotwords.Length > 1 && IsHotwordPromptEcho(text, context!))
+            {
+                // Let Qwen emit its language and no-speech header before attempting a transcript.
+                var (unbiased, unbiasedTokens) = BuildPromptEmbeddings(audioEmbd, audioFrames, audioDim,
+                    context: null, language: null, prefillTranscriptTag: false);
+                text = DecodeWithRetry(unbiased, unbiasedTokens, initialTemp: 0, requireTranscriptTag: true);
+                if (langName is not null && text.Length > 0)
+                {
+                    var (forced, forcedTokens) = BuildPromptEmbeddings(audioEmbd, audioFrames, audioDim,
+                        context: null, language: langName);
+                    text = DecodeWithRetry(forced, forcedTokens, initialTemp: 0);
+                }
+            }
         }
         var decodeMs = sw.ElapsedMilliseconds;
         if (string.IsNullOrWhiteSpace(text))
@@ -202,7 +216,7 @@ internal sealed class NativeQwenAsrEngine : IDisposable
         return (fullEmbd, nTotal);
     }
 
-    private string DecodeWithRetry(float[] fullEmbd, int nTotal, float initialTemp)
+    private string DecodeWithRetry(float[] fullEmbd, int nTotal, float initialTemp, bool requireTranscriptTag = false)
     {
         var positions = CreatePositions(nTotal);
         var temp = initialTemp;
@@ -221,12 +235,24 @@ internal sealed class NativeQwenAsrEngine : IDisposable
             if (!aborted)
             {
                 var tag = decoded.IndexOf(TranscriptTag, StringComparison.Ordinal);
+                if (requireTranscriptTag && (tag < 0 || IsNoSpeechHeader(decoded.AsSpan(0, tag)))) return "";
                 return (tag < 0 ? decoded : decoded[(tag + TranscriptTag.Length)..]).Trim();
             }
             temp += 0.3f;
         }
         return "";
     }
+
+    private static bool IsHotwordPromptEcho(string text, string context)
+    {
+        if (!text.StartsWith(HotwordHeading, StringComparison.OrdinalIgnoreCase)) return false;
+        var transcript = TextSignature(text);
+        if (transcript.Length <= TextSignature(HotwordHeading).Length) return false;
+        var prompt = TextSignature(context);
+        return prompt.StartsWith(transcript, StringComparison.Ordinal) || transcript.StartsWith(prompt, StringComparison.Ordinal);
+    }
+
+    private static string TextSignature(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     private bool ConfirmsNoSpeechWithoutHotwords(float[] audioEmbd, int audioFrames, int audioDim)
     {

@@ -35,8 +35,6 @@ public sealed class LiveTranscriber(ISpeechRecognizer recognizer, LiveTranscript
         var segmentLimit = Math.Min(settings.SegmentLimitSeconds * SampleRate, decodeLimit - 2 * OverlapSamples);
         var pauseSamples = settings.SegmentPauseMilliseconds * SampleRate / 1000;
         var backlogLimit = Math.Max(MaximumQueuedSamples, 2 * (segmentLimit + 2 * OverlapSamples));
-        var hotwordPrompt = options.PreferredTerms is { Count: > 1 } terms
-            ? TextSignature("Technical terms: " + string.Join(", ", terms)) : null;
         int queuedSamples = 0, previewPending = 0, previewInterval = MinimumPreviewSamples;
         long finalized = 0;
         var recognize = RecognizeAsync();
@@ -174,12 +172,6 @@ public sealed class LiveTranscriber(ISpeechRecognizer recognizer, LiveTranscript
                         if (!window.IsFinal && (window.Id <= Interlocked.Read(ref finalized) || Volatile.Read(ref queuedSamples) > 0))
                             continue;
                         var value = await DecodeAsync(window.Audio, options).ConfigureAwait(false);
-                        if (hotwordPrompt is not null && value.StartsWith("Technical terms", StringComparison.OrdinalIgnoreCase) &&
-                            TextSignature(value) == hotwordPrompt)
-                        {
-                            value = window.IsFinal
-                                ? await DecodeAsync(window.Audio, options with { PreferredTerms = null }).ConfigureAwait(false) : "";
-                        }
                         var text = window.HasLeftContext ? TrimOverlap(previous, value) : value;
                         if (window.IsFinal) previous = value;
                         if (window.IsFinal || window.Id > Interlocked.Read(ref finalized) && text.Length != 0)
@@ -219,8 +211,6 @@ public sealed class LiveTranscriber(ISpeechRecognizer recognizer, LiveTranscript
             return text.ToString().ReplaceLineEndings(" ").Trim();
         }
     }
-
-    private static string TextSignature(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     private static string TrimOverlap(string previous, string current)
     {
