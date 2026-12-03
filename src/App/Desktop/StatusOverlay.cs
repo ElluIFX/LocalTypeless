@@ -39,6 +39,13 @@ internal sealed class StatusOverlay : IDisposable
     private const int MeterSteps = 48;
     private const uint BaseExtendedStyle = 0x08080088; // No activate, layered, tool window, topmost.
     private const uint WsExTransparent = 0x00000020;
+    private const uint MonitorDefaultToNearest = 2;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoRedraw = 0x0008;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpShowWindow = 0x0040;
     private static readonly TimeSpan MotionFrame = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan ActivityFrame = TimeSpan.FromMilliseconds(33);
 
@@ -89,6 +96,7 @@ internal sealed class StatusOverlay : IDisposable
     private Color _actionFillRest, _actionFillHover, _actionFillPressed, _actionGlyphColor;
 
     private LayeredOverlaySurface? _surface;
+    private nint _monitor;
     private Point _origin;
     private float _scale = 1;
     private int _maximumPreviewWidth;
@@ -241,7 +249,11 @@ internal sealed class StatusOverlay : IDisposable
 
     public void PrepareRecordingFrame(string text)
     {
-        if (_visible || _recordingFrameReady || !RefreshEnvironment()) return;
+        if (_visible) return;
+        var monitor = FocusMonitor();
+        if (_recordingFrameReady && _monitor == monitor) return;
+        _recordingFrameReady = false;
+        if (!RefreshEnvironment(monitor)) return;
         _text = text;
         _recording = true;
         _current = GetTargetMotion();
@@ -252,6 +264,7 @@ internal sealed class StatusOverlay : IDisposable
     public void Show(string text, bool listening = false, bool working = true, OverlayOutcome outcome = OverlayOutcome.Neutral,
         bool cancellable = false, string? preview = null)
     {
+        var monitor = FocusMonitor();
         _caption = null;
         if (listening || string.IsNullOrWhiteSpace(preview)) preview = null;
         var alreadyVisible = _visible;
@@ -260,7 +273,8 @@ internal sealed class StatusOverlay : IDisposable
         var nextAction = preview is not null ? OverlayAction.Copy :
             !listening && cancellable ? OverlayAction.Cancel : OverlayAction.None;
         var changedAction = nextAction != _action || changedPreview;
-        var revealPreparedFrame = !alreadyVisible && listening && !changedText && nextAction == OverlayAction.None && _recordingFrameReady;
+        var revealPreparedFrame = !alreadyVisible && listening && !changedText && nextAction == OverlayAction.None &&
+            _recordingFrameReady && _monitor == monitor && _scale == GetDpiForWindow(_window) / 96f;
         _recordingFrameReady = false;
         _text = text;
         _preview = preview;
@@ -281,12 +295,11 @@ internal sealed class StatusOverlay : IDisposable
         if (revealPreparedFrame)
         {
             SetWindowText(_window, text);
-            ShowWindow(_window, 4);
-            NotifyWinEvent(0x800C, _window, 0, 0);
+            if (ShowTopmost()) NotifyWinEvent(0x800C, _window, 0, 0);
             return;
         }
         if (!alreadyVisible) _current = new(CollapsedWidth, CollapsedHeight, 0);
-        if (!RefreshEnvironment()) return;
+        if (!RefreshEnvironment(monitor)) return;
         if (changedAction)
         {
             _actionAnimStart = HasAction && _animate ? Stopwatch.GetTimestamp() : 0;
@@ -295,8 +308,7 @@ internal sealed class StatusOverlay : IDisposable
         var announce = changedText || changedPreview || !alreadyVisible;
         if (announce) SetWindowText(_window, text);
         MoveTo(GetTargetMotion(), alreadyVisible ? 210 : 230);
-        if (!_visible) return;
-        if (!alreadyVisible) ShowWindow(_window, 4); // SW_SHOWNOACTIVATE
+        if (!_visible || !ShowTopmost()) return;
         if (announce) NotifyWinEvent(0x800C, _window, 0, 0); // EVENT_OBJECT_NAMECHANGE
     }
 
@@ -308,7 +320,12 @@ internal sealed class StatusOverlay : IDisposable
             return;
         }
         var caption = new CaptionDisplay(text, opacity, fontSize, width);
-        if (_caption == caption && _visible && !_dismissing) return;
+        var monitor = FocusMonitor();
+        if (_caption == caption && _visible && !_dismissing && _monitor == monitor)
+        {
+            ShowTopmost();
+            return;
+        }
         var alreadyVisible = _visible;
         var firstCaption = _caption is null || !alreadyVisible;
         _caption = caption;
@@ -327,10 +344,20 @@ internal sealed class StatusOverlay : IDisposable
         ResetActionPointer();
         SetClickThrough(true);
         if (!alreadyVisible) _current = new(CollapsedWidth, CollapsedHeight, 0);
-        if (!RefreshEnvironment()) return;
+        if (!RefreshEnvironment(monitor)) return;
         if (firstCaption) SetWindowText(_window, L10n.Get("Desktop.LiveCaptions"));
         MoveTo(GetTargetMotion(), alreadyVisible ? 210 : 230);
-        if (!alreadyVisible && _visible) ShowWindow(_window, 4);
+        if (_visible) ShowTopmost();
+    }
+
+    private bool ShowTopmost()
+    {
+        const int hwndTopmost = -1;
+        if (SetWindowPos(_window, hwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow))
+            return true;
+        DiagnosticLog.Failure("overlay.show", new Win32Exception(Marshal.GetLastWin32Error()));
+        HideImmediately();
+        return false;
     }
 
     public void SetLevel(float level)
@@ -521,7 +548,7 @@ internal sealed class StatusOverlay : IDisposable
     private void RefreshVisibleEnvironment()
     {
         _recordingFrameReady = false;
-        if (!_visible || !RefreshEnvironment()) return;
+        if (!_visible || !RefreshEnvironment(FocusMonitor())) return;
         if ((_preview is not null || _caption is not null) && !_dismissing)
         {
             var target = GetTargetMotion();
@@ -534,14 +561,31 @@ internal sealed class StatusOverlay : IDisposable
         Tick(redraw: true);
     }
 
-    private bool RefreshEnvironment()
+    private static nint FocusMonitor()
+    {
+        var window = NativeInput.TryReadGuiThread(0, out var thread) && thread.Focus != 0
+            ? thread.Focus : GetForegroundWindow();
+        var monitor = window == 0 ? 0 : MonitorFromWindow(window, MonitorDefaultToNearest);
+        return monitor != 0 ? monitor :
+            MonitorFromPoint(GetCursorPos(out var point) ? point : Point.Empty, MonitorDefaultToNearest);
+    }
+
+    private bool RefreshEnvironment(nint monitor)
     {
         try
         {
-            var monitor = MonitorFromPoint(new Point(0, 0), 1);
             var bounds = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
             if (!GetMonitorInfo(monitor, ref bounds)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (MonitorFromWindow(_window, MonitorDefaultToNearest) != monitor)
+            {
+                // Move the per-monitor-aware HWND before querying its DPI and rendering the new surface.
+                var centerX = bounds.Work.Left + (bounds.Work.Right - bounds.Work.Left) / 2;
+                var centerY = bounds.Work.Top + (bounds.Work.Bottom - bounds.Work.Top) / 2;
+                if (!SetWindowPos(_window, 0, centerX, centerY, 1, 1, SwpNoZOrder | SwpNoRedraw | SwpNoActivate))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
             var dpi = GetDpiForWindow(_window);
+            _monitor = monitor;
             _scale = dpi == 0 ? 1f : dpi / 96f;
             _maximumPreviewWidth = Math.Max(1, (int)((bounds.Monitor.Right - bounds.Monitor.Left) / (8 * _scale)));
             var width = _preview is null ? Math.Max(MaximumWidth, _current.Width) : _maximumPreviewWidth;
@@ -981,7 +1025,11 @@ internal sealed class StatusOverlay : IDisposable
     [DllImport("user32.dll")] private static extern bool TrackMouseEvent(ref TrackMouseEventStruct eventTrack);
     [DllImport("user32.dll")] private static extern void NotifyWinEvent(uint eventId, nint hwnd, int objectId, int childId);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowPos(nint hwnd, nint insertAfter,
+        int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint hwnd, uint flags);
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(Point point, uint flags);
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", SetLastError = true)]
     private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
